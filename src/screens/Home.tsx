@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
-import { askBlob, useBlob } from '../lib/blob'
+import { askBlob, setBlob, useBlob } from '../lib/blob'
 import { checkMaths } from '../lib/check'
 import { makePlan } from '../lib/planner'
 import { go, setFocus } from '../lib/nav'
@@ -8,12 +8,16 @@ import { useAlar } from '../lib/store'
 import { Rich } from '../components/Rich'
 import { ArrowUp } from '../components/icons'
 
-/** Home is the chat. Empty: Blob, the next thing, Start. Once you ask: Blob moves up, the talk happens here. */
+/** Home: subject folders with their notes in the sidebar; the stage shows the next thing, the chat, or an open note. Blob is always in the ask box. */
 export function Home() {
   const s = useAlar((x) => x)
   const b = useBlob()
   const [text, setText] = useState('')
   const [checks, setChecks] = useState<Record<string, string[]>>({})
+  const [side, setSide] = useState(() => new URLSearchParams(location.search).has('side'))
+  const [openSub, setOpenSub] = useState<string | null>(null)
+  const [noteId, setNoteId] = useState<string | null>(null)
+  const note = s.sources.find((x) => x.id === noteId)
   const end = useRef<HTMLDivElement>(null)
   const next = useMemo(() => makePlan(s, Date.now())[0], [s])
   const chatting = b.msgs.length > 0
@@ -21,7 +25,7 @@ export function Home() {
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [b.msgs.length, b.mood])
 
-  const send = (t: string) => { if (t.trim()) { void askBlob(t.trim()); setText('') } }
+  const send = (t: string) => { if (t.trim()) { void askBlob(t.trim(), note?.subjectId); setText(''); setNoteId(null) } }
   const start = () => {
     if (!next) return
     if (next.kind === 'task') setFocus({ taskTitle: next.title, subjectId: next.subjectId, startedAt: Date.now() })
@@ -30,8 +34,38 @@ export function Home() {
   const blob = <LiquidBlob mood={b.status ? 'thinking' : b.mood} size={chatting ? 64 : 180} />
 
   return (
-    <div className={`home ${chatting ? 'chatting' : ''}`}>
-      {chatting ? (
+    <div className={`home ${side ? 'side-open' : ''}`}>
+      <button className="side-btn" onClick={() => setSide(!side)} aria-label={side ? 'Hide sidebar' : 'Show sidebar'} aria-expanded={side}><span /><span /></button>
+      {side && (
+        <nav className="sidebar" aria-label="Subjects">
+          <div className="sb-brand">alar</div>
+          <button className="sb-new" onClick={() => { setBlob({ msgs: [] }); setNoteId(null) }}>New chat</button>
+          <div className="sb-head">Subjects</div>
+          {s.subjects.map((sub) => {
+            const notes = s.sources.filter((x) => x.subjectId === sub.id)
+            const open = openSub === sub.id
+            return (
+              <div key={sub.id}>
+                <button className={`sb-folder ${open ? 'open' : ''}`} onClick={() => setOpenSub(open ? null : sub.id)} aria-expanded={open}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+                  <span className="grow">{sub.name}</span><span className="sb-count">{notes.length}</span>
+                </button>
+                {open && notes.map((n) => (
+                  <button key={n.id} className={`sb-note ${noteId === n.id ? 'on' : ''}`} onClick={() => { setNoteId(n.id); if (innerWidth < 700) setSide(false) }}>{n.title}</button>
+                ))}
+              </div>
+            )
+          })}
+        </nav>
+      )}
+      <main className={`stage ${chatting || note ? 'chatting' : ''}`}>
+      {note ? (
+        <article className="note">
+          <div className="note-sub">{s.subjects.find((x) => x.id === note.subjectId)?.name}</div>
+          <h1>{note.title}</h1>
+          {note.text.split('\n').filter(Boolean).map((l, i) => <p key={i}><Rich text={l} subjectId={note.subjectId} /></p>)}
+        </article>
+      ) : chatting ? (
         <>
           <header className="chat-top">{blob}<span className="chat-name">{name}</span></header>
           <div className="chat">
@@ -60,11 +94,12 @@ export function Home() {
 
       <div className="composer-wrap">
         <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text) }}>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Ask ${name}`} aria-label={`Ask ${name}`} />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={note ? `Ask ${name} about this note` : `Ask ${name}`} aria-label={`Ask ${name}`} />
           <button className="round-send" disabled={!text.trim()} aria-label="Send"><ArrowUp /></button>
         </form>
         {chatting && <div className="warn">{name} can make mistakes. Check important answers.</div>}
       </div>
+      </main>
     </div>
   )
 }
