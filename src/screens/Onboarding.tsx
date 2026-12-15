@@ -12,6 +12,7 @@ export function Onboarding() {
   const [name, setName] = useState('Blob')
   const [file, setFile] = useState<Awaited<ReturnType<typeof readFile>> | null>(null)
   const [busy, setBusy] = useState(false)
+  const [paste, setPaste] = useState<string | null>(null)
   const blobName = name.trim() || 'Blob'
 
   const take = async (f?: File) => {
@@ -47,16 +48,31 @@ export function Onboarding() {
           <button className="cap blue onb-go">Next</button>
         </form>}
 
-        {step === 2 && !file && <>
+        {step === 2 && !file && paste === null && <>
           <h1>Now give me something to study.</h1>
           <label className={`onb-drop ${busy ? 'busy' : ''}`}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); void take(e.dataTransfer.files[0]) }}>
             <input type="file" accept=".pdf,.txt,.md" hidden onChange={(e) => void take(e.target.files?.[0])} />
-            {busy ? `${blobName} is reading...` : 'Drop notes or a PDF here, or click to choose'}
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M12 17v-6m-3 3 3-3 3 3" />
+            </svg>
+            <b>{busy ? `${blobName} is reading...` : 'Drop a file here'}</b>
+            <span>or click to choose</span>
           </label>
+          <div className="onb-opts">
+            <span className="onb-opt"><b>PDF</b>textbook, worksheet</span>
+            <span className="onb-opt"><b>TXT / MD</b>typed notes</span>
+            <button className="onb-opt" onClick={() => setPaste('')}><b>Paste</b>copy from anywhere</button>
+          </div>
           <button className="onb-link" onClick={useSample}>Use sample notes instead</button>
         </>}
+
+        {step === 2 && !file && paste !== null && <form onSubmit={(e) => { e.preventDefault(); if (paste.trim()) setFile({ title: paste.trim().split('\n')[0].slice(0, 40), kind: 'text', text: paste }) }}>
+          <h1>Paste your notes.</h1>
+          <textarea className="onb-paste" value={paste} onChange={(e) => setPaste(e.target.value)} autoFocus rows={7} aria-label="Notes" />
+          <button className="cap blue onb-go" disabled={!paste.trim()}>Next</button>
+        </form>}
 
         {step === 2 && file && <>
           <h1>Which subject is “{file.title}”?</h1>

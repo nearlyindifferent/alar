@@ -65,13 +65,16 @@ function Focus() {
   )
 }
 
+// ?reset wipes saved data so the first run shows again
+if (new URLSearchParams(location.search).has('reset')) { localStorage.removeItem('alar.state.v1'); location.replace('/') }
+
 export default function App() {
   const onboarded = useAlar((s) => s.settings.onboarded)
   const theme = useAlar((s) => s.settings.theme)
   useEffect(() => { applyTheme(theme) }, [theme])
   // ponytail: old sidebar shell kept behind ?old until the new shell replaces it
   if (new URLSearchParams(location.search).has('old')) return <OldShell />
-  return onboarded ? <><Home /><BlobBarShot /></> : <Onboarding />
+  return onboarded ? <Home /> : <Onboarding />
 }
 
 function OldShell() {
@@ -116,7 +119,3 @@ function OldShell() {
   )
 }
 
-// Shot mode: Blob's panel without the top capsule (the home has its own Blob).
-function BlobBarShot() {
-  return <div className="shot-blob"><BlobBar /></div>
-}

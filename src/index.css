@@ -341,12 +341,11 @@ input, textarea { caret-color: var(--accent); }
 .home-center { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: -60px; padding: 0 24px; }
 .home-line { font-size: clamp(30px, 4vw, 46px); line-height: 1.1; letter-spacing: -0.045em; font-weight: 500; margin: 28px 0 28px; text-wrap: balance; max-width: 18ch; }
 .home-go { font-size: 16px; padding: 14px 34px; }
-.composer { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); width: min(680px, calc(100vw - 32px)); display: flex; align-items: center; gap: 8px;
+.composer-wrap { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); width: min(680px, calc(100vw - 32px)); text-align: center; }
+.composer { display: flex; align-items: center; gap: 8px;
   padding: 7px 7px 7px 24px; border-radius: 999px; background: rgb(255 255 255 / 0.6); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
   border: 1px solid rgb(255 255 255 / 0.9); box-shadow: 0 1px 0 #fff inset, 0 18px 50px -18px rgb(0 0 0 / 0.22), 0 0 0 1px rgb(0 0 0 / 0.05); }
 .composer input { flex: 1; border: 0; outline: none; background: none; font-size: 16px; padding: 12px 0; }
-.shot-blob .pill { display: none; }
-.shot-blob .blob-wrap { left: 50%; top: 20px; }
 
 /* ===== Onboarding: one question per screen ===== */
 .onb { position: fixed; inset: 0; background: #fff; display: grid; place-items: center; padding: 24px; }
@@ -355,7 +354,18 @@ input, textarea { caret-color: var(--accent); }
 .onb h1 { font-size: clamp(30px, 4vw, 46px); line-height: 1.1; letter-spacing: -0.045em; font-weight: 500; margin: 32px 0 28px; max-width: 16ch; text-wrap: balance; }
 .onb-go { font-size: 16px; padding: 14px 34px; }
 .onb-name { font: inherit; font-size: 28px; letter-spacing: -0.03em; text-align: center; width: min(360px, 80vw); border: 0; border-bottom: 2px solid var(--ink); outline: none; padding: 6px 0; margin-bottom: 28px; background: none; }
-.onb-drop { width: min(520px, 86vw); padding: 56px 24px; border: 1.5px dashed #c9c9c6; border-radius: 28px; color: var(--ink-2); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.onb-drop { width: min(520px, 86vw); padding: 44px 24px; border: 1.5px dashed color-mix(in oklch, var(--accent) 45%, white); border-radius: 28px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--accent); background: color-mix(in oklch, var(--accent) 5%, white);
+  transition: border-color 0.2s, background 0.2s, transform 0.2s; }
+.onb-drop b { color: var(--ink); font-size: 18px; font-weight: 600; margin-top: 8px; letter-spacing: -0.02em; }
+.onb-drop span { color: var(--ink-2); font-size: 14px; }
+.onb-drop:hover { transform: translateY(-2px); }
+.onb-opts { display: flex; gap: 10px; margin-top: 14px; width: min(520px, 86vw); }
+.onb-opt { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 18px; background: #fff; font: inherit; font-size: 12px; color: var(--ink-2); text-align: left; }
+.onb-opt b { font-size: 14px; color: var(--ink); font-weight: 600; }
+button.onb-opt { cursor: pointer; } button.onb-opt:hover { border-color: var(--accent); }
+.onb-paste { width: min(520px, 86vw); font: inherit; font-size: 15px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 20px; outline: none; resize: vertical; margin-bottom: 24px; }
+.onb-paste:focus { border-color: var(--accent); }
 .onb-drop:hover, .onb-drop.busy { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
 .onb-link { margin-top: 18px; background: none; border: 0; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; }
 .onb-chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 520px; }
@@ -366,3 +376,10 @@ input, textarea { caret-color: var(--accent); }
 .onb-dots i.on { background: var(--ink); transform: scale(1.3); }
 @keyframes onb-in { from { opacity: 0; transform: translateY(18px) scale(0.98); filter: blur(6px); } }
 @media (prefers-reduced-motion: reduce) { .onb-step { animation: none; } }
+
+/* Home once you ask: Blob moves up (Aris style), the talk fills the page */
+.home.chatting { display: block; }
+.chat-top { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; padding: 14px 0 18px;
+  background: linear-gradient(#fff 70%, rgb(255 255 255 / 0)); }
+.chat-name { font-size: 13px; font-weight: 600; margin-top: -2px; }
+.chat { position: absolute; inset: 0; overflow-y: auto; padding: 120px max(20px, calc(50% - 340px)) 150px; display: flex; flex-direction: column; gap: 22px; font-size: 16px; line-height: 1.55; }
