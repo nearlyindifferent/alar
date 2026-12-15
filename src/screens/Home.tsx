@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
+import { FileGlyph } from '../anim/FileGlyph'
 import { MotionHome } from '../anim/MotionHome'
 import { reduced, useSidebar } from '../anim/motion'
 import { askBlob, setBlob, useBlob } from '../lib/blob'
@@ -19,14 +20,16 @@ export function Home() {
   const [text, setText] = useState('')
   const [checks, setChecks] = useState<Record<string, string[]>>({})
   const [side, setSide] = useState(() => new URLSearchParams(location.search).has('side'))
-  const sidebar = useSidebar(side)
   const [subId, setSubId] = useState(() => s.subjects[0]?.id ?? '')
+  const sidebar = useSidebar(side, subId)
   const [pick, setPick] = useState(false)
   const [q, setQ] = useState('')
   const [tabs, setTabs] = useState<string[]>([])
   const [noteId, setNoteId] = useState<string | null>(null)
   const sub = s.subjects.find((x) => x.id === subId)
-  const notes = s.sources.filter((x) => x.subjectId === subId && x.title.toLowerCase().includes(q.toLowerCase()))
+  const subjectNotes = s.sources.filter((x) => x.subjectId === subId)
+  const newest = subjectNotes.reduce<Source | undefined>((last, n) => !last || n.addedAt > last.addedAt ? n : last, undefined)
+  const notes = subjectNotes.filter((x) => x.title.toLowerCase().includes(q.toLowerCase()))
   const openNote = (id: string) => { setNoteId(id); setTabs((t) => (t.includes(id) ? t : [...t, id])); if (innerWidth < 700) setSide(false) }
   const closeTab = (id: string) => { setTabs((t) => t.filter((x) => x !== id)); if (noteId === id) setNoteId(null) }
   const note = s.sources.find((x) => x.id === noteId)
@@ -68,8 +71,9 @@ export function Home() {
           <button className="sb-row sb-new" onClick={() => { setBlob({ msgs: [] }); setNoteId(null) }}>New chat</button>
           <div className="sb-list" key={subId}>
             {notes.map((n) => (
-              <button key={n.id} className={`sb-row ${noteId === n.id ? 'on' : ''}`} onClick={() => openNote(n.id)}>
-                <span className="grow">{n.title}</span><span className="sb-kind">{n.kind === 'text' ? 'NOTE' : n.kind.toUpperCase()}</span>
+              <button key={n.id} data-newest={n === newest || undefined} className={`sb-row ${noteId === n.id ? 'on' : ''}`} onClick={() => openNote(n.id)}>
+                <FileGlyph kind="file" />
+                <span className="grow">{n.title}</span>
               </button>
             ))}
             {!notes.length && <div className="sb-empty">{q ? 'No notes match.' : 'No notes yet.'}</div>}
@@ -96,7 +100,7 @@ export function Home() {
             const t = s.sources.find((x) => x.id === id)
             return t && (
               <div key={id} role="tab" aria-selected={noteId === id} className={`tab ${noteId === id ? 'on' : ''}`}>
-                <button onClick={() => setNoteId(id)}>{t.title}</button>
+                <button onClick={() => setNoteId(id)}><FileGlyph kind="file" height={17} />{t.title}</button>
                 <button className="tab-x" onClick={() => closeTab(id)} aria-label={`Close ${t.title}`}>×</button>
               </div>
             )

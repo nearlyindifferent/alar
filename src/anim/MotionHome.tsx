@@ -1,5 +1,5 @@
 import { Component, createRef, type ReactNode } from 'react'
-import { centre, offset, play, reduced, stagger } from './motion'
+import { centre, offset, panelDuration, play, reduced, stagger } from './motion'
 
 function box(el: HTMLElement) {
   return { el, rect: el.getBoundingClientRect() }
@@ -28,13 +28,13 @@ function resize({ el, rect }: Box) {
   const next = el.getBoundingClientRect()
   if (!next.width || !next.height || rect.width === next.width && rect.x === next.x && rect.height === next.height) return
   const sx = rect.width / next.width, sy = rect.height / next.height
-  play(el, [{ transform: `${offset(rect, next)} scale(${sx},${sy})` }, { transform: 'none' }], 320).id = 'resize'
+  play(el, [{ transform: `${offset(rect, next)} scale(${sx},${sy})` }, { transform: 'none' }], panelDuration).id = 'resize'
   if (sx === 1 && sy === 1) return
   const inverse = Array.from({ length: 13 }, (_, i) => {
     const t = 1 - i / 12
     return { transform: `scale(${1 / (1 + (sx - 1) * t)},${1 / (1 + (sy - 1) * t)})`, composite: 'add' as const }
   })
-  for (const child of el.children) play(child, inverse, 320).id = 'resize'
+  for (const child of el.children) play(child, inverse, panelDuration).id = 'resize'
 }
 
 const folded = { clipPath: 'inset(0 100% 0 0 round 12px)', opacity: 0 }
@@ -81,37 +81,36 @@ export class MotionHome extends Component<Props> {
       const button = centre(root.querySelector('.sb-subject')!.getBoundingClientRect())
       const rect = menu.getBoundingClientRect()
       menu.style.transformOrigin = `${button.x - rect.x}px ${button.y - rect.y}px`
-      play(menu, [{ opacity: 0, transform: 'scale(.84,.25)' }, card], 260)
-      stagger(menu.children, 52)
+      play(menu, [{ opacity: 0, transform: 'scale(.84,.25)' }, card], 440)
+      stagger(menu.children, 90)
     }
     if (before.list) {
       const list = root.querySelector('.sb-list')!
-      depart(before.list, [card, { transform: 'translateX(-32px)', opacity: 0 }], 180, before.list.rect)
-      play(list, [{ transform: 'translateX(32px)', opacity: 0 }, card], 220, 90)
-      stagger(list.children, 100)
+      depart(before.list, [card, { transform: 'translateX(-32px)', opacity: 0 }], 320, before.list.rect)
+      play(list, [{ transform: 'translateX(32px)', opacity: 0 }, card], 380, 150)
     }
     if (before.tabs) {
       const tabs = root.querySelectorAll<HTMLElement>('.tab')
       for (const tab of before.tabs) {
-        if (!tab.el.isConnected) depart(tab, [full, folded], 200, before.port)
+        if (!tab.el.isConnected) depart(tab, [full, folded], 340, before.port)
         else if (!before.panels.length) {
           const dx = tab.rect.x - tab.el.getBoundingClientRect().x
-          if (dx) play(tab.el, [{ transform: `translateX(${dx}px)` }, { transform: 'none' }], 220)
+          if (dx) play(tab.el, [{ transform: `translateX(${dx}px)` }, { transform: 'none' }], 380)
         }
       }
       for (const tab of tabs) {
-        if (!before.tabs.some(t => t.el === tab)) play(tab, [folded, full], 240)
+        if (!before.tabs.some(t => t.el === tab)) play(tab, [folded, full], 420)
       }
     }
     const split = root.querySelector('.side-card')
     if (before.origin && split?.clientWidth) {
-      play(split, [atButton(before.origin, split.getBoundingClientRect()), card], 320)
+      play(split, [atButton(before.origin, split.getBoundingClientRect()), card], panelDuration)
     }
     const target = root.querySelector('main .split-btn')?.getBoundingClientRect()
     for (const panel of before.panels) {
       if (panel.el.isConnected) resize(panel)
       else if (panel.rect.width) {
-        depart(panel, [card, target ? atButton(target, panel.rect) : { opacity: 0, transform: 'scale(.92)' }], 280)
+        depart(panel, [card, target ? atButton(target, panel.rect) : { opacity: 0, transform: 'scale(.92)' }], 480)
       }
     }
   }

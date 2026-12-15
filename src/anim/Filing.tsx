@@ -1,14 +1,17 @@
 import { useRef } from 'react'
 import { accent } from '../lib/theme'
 import type { Subject } from '../lib/types'
+import { FileGlyph } from './FileGlyph'
 import { offset, play, reduced } from './motion'
+
+const stagger = 70
 
 // The subject question replaces the drop target before we know where to file.
 export function useFiling(subjects: Subject[], next: () => void) {
   const origin = useRef<DOMRect | undefined>(undefined)
   const tray = useRef<HTMLDivElement>(null)
   function remember() {
-    origin.current = document.querySelector('.onb-drop, .onb-paste')?.getBoundingClientRect()
+    origin.current = document.querySelector('.onb-drop .file-glyph, .onb-paste')?.getBoundingClientRect()
   }
 
   function fileInto(id?: string) {
@@ -20,7 +23,6 @@ export function useFiling(subjects: Subject[], next: () => void) {
     const folders = Array.from(layer.children) as HTMLElement[]
     for (const folder of folders) folder.hidden = !!id && folder.dataset.id !== id
     const visible = folders.filter(folder => !folder.hidden)
-    play(layer, [{ opacity: 0 }, { opacity: 1 }], 160)
     visible.forEach((folder, i) => {
       const svg = folder.querySelector('svg')!
       const paper = svg.querySelector('.filing-paper')!
@@ -28,23 +30,24 @@ export function useFiling(subjects: Subject[], next: () => void) {
       const end = paper.getBoundingClientRect()
       const units = svg.viewBox.baseVal.width / svg.getBoundingClientRect().width
       const from = offset(origin.current ?? end, end, units)
-      const delay = i * 46
-      play(folder, [
-        { transform: 'translateY(14px) scale(.9)', opacity: 0 },
-        { transform: 'none', opacity: 1 },
-      ], 220, delay)
+      const delay = i * stagger
+      const appear = { transform: `${from} scale(.92) rotate(-7deg)`, opacity: 1 }
+      const above = { transform: 'translateY(-98px) scale(1.25) rotate(-4deg)' }
+      // Sample sheets start as one crisp outline, then fan out to their subjects.
       play(paper, [
-        { transform: `${from} scale(.55) rotate(-9deg)`, opacity: 0 },
-        { transform: 'translateY(-108px) scale(1.1) rotate(-5deg)', opacity: 1 },
-      ], 300, delay + 60)
-      play(paper, [
-        { transform: 'translateY(-108px) scale(1.1) rotate(-5deg)' },
-        { transform: 'none' },
-      ], 240, delay + 360, 'none')
-      play(lid, [{ transform: 'scaleY(.42)' }, { transform: 'none' }], 220, delay + 480)
-      play(folder, [{ transform: 'translateY(0)' }, { transform: 'translateY(6px)' }], 180, delay + 570, 'forwards')
+        { transform: `${from} scale(.55) rotate(-7deg)`, opacity: 0 }, appear,
+      ], 320, 100, 'both')
+      play(paper, [appear, above], 550, delay + 420, 'forwards')
+      play(paper, [above, { transform: 'none' }], 420, delay + 1070, 'forwards')
+      for (const part of folder.querySelectorAll('.filing-back, b')) {
+        play(part, [{ opacity: 0 }, { opacity: 1 }], 360, delay + 530)
+      }
+      // Only show the lid once the back is opaque so they read as one flat shape.
+      play(lid, [{ opacity: 0 }, { opacity: 1 }], 100, delay + 890)
+      play(lid, [{ transform: 'scaleY(.32)' }, { transform: 'none' }], 360, delay + 1430)
+      play(folder, [{ transform: 'none' }, { transform: 'translateY(5px)' }], 320, delay + 1490, 'forwards')
     })
-    const fade = play(layer, [{ opacity: 1 }, { opacity: 0 }], 160, 790 + (visible.length - 1) * 46, 'forwards')
+    const fade = play(layer, [{ opacity: 1 }, { opacity: 0 }], 180, 2010 + (visible.length - 1) * stagger, 'forwards')
     fade.onfinish = () => {
       if (layer.isConnected) next()
     }
@@ -54,14 +57,7 @@ export function useFiling(subjects: Subject[], next: () => void) {
     <div ref={tray} className="filing" hidden aria-hidden>
       {subjects.map(subject => (
         <div key={subject.id} data-id={subject.id} style={{ color: accent(subject.color) }}>
-          <svg viewBox="0 0 100 80" fill="currentColor" overflow="visible">
-            <path d="M2 13Q2 5 10 5H36Q40 5 44 9L50 15H90Q98 15 98 23V68Q98 76 90 76H10Q2 76 2 68Z" />
-            <g className="filing-paper" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M26 68V10Q26 6 30 6H59L74 21V68Z" fill="white" />
-              <path d="M59 6V21H74M36 30H63M36 39H56" fill="none" />
-            </g>
-            <path className="filing-lid" stroke="white" strokeWidth="3" d="M0 35Q0 27 8 27H92Q100 27 100 35V70Q100 78 92 78H8Q0 78 0 70Z" />
-          </svg>
+          <FileGlyph kind="folder" />
           <b>{subject.name}</b>
         </div>
       ))}

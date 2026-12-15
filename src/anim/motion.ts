@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
-const ease = 'cubic-bezier(.2,.8,.2,1)'
+const ease = 'cubic-bezier(.22,.6,.35,1)'
+export const panelDuration = 540
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function centre(rect: DOMRect) {
@@ -17,8 +18,9 @@ export function play(el: Element, frames: Keyframe[], duration: number, delay = 
 }
 
 // Keep the real nav (including its scroll position) until the slide finishes.
-export function useSidebar(open: boolean) {
+export function useSidebar(open: boolean, subject: string) {
   const ref = useRef<HTMLElement>(null)
+  const seen = useRef(new Set<string>())
   const [mounted, mount] = useState(open)
   if (open && !mounted) mount(true)
   if (!open && mounted && reduced()) mount(false)
@@ -33,17 +35,25 @@ export function useSidebar(open: boolean) {
       ? { transform: current.transform, opacity: current.opacity }
       : open ? hidden : shown
     nav.getAnimations().forEach(a => a.cancel())
-    const motion = play(nav, [from, open ? shown : hidden], 320, 0, open ? 'none' : 'forwards')
-    if (open) stagger(nav.querySelector('.sb-list')!.children, 72)
-    else motion.onfinish = () => mount(false)
+    const motion = play(nav, [from, open ? shown : hidden], panelDuration, 0, open ? 'none' : 'forwards')
+    if (!open) motion.onfinish = () => mount(false)
     return () => { motion.onfinish = null }
   }, [open])
+
+  useLayoutEffect(() => {
+    if (!open || !ref.current || reduced()) return
+    const list = ref.current.querySelector('.sb-list')!
+    const arrival = seen.current.has(subject) ? null : list.querySelector('[data-newest]')
+    stagger(list.children, 160, arrival)
+    if (arrival) seen.current.add(subject)
+  }, [open, subject])
   return { ref, mounted }
 }
 
-export function stagger(items: HTMLCollection, delay: number) {
+export function stagger(items: HTMLCollection, delay: number, arrival: Element | null = null) {
   Array.from(items).forEach((item, i) => {
-    play(item, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
-      220, delay + Math.min(i, 6) * 24)
+    const transform = item === arrival ? 'translateY(-16px) scale(.96)' : 'translateY(8px)'
+    play(item, [{ opacity: 0, transform }, { opacity: 1, transform: 'none' }],
+      item === arrival ? 480 : 360, delay + Math.min(i, 6) * 42)
   })
 }

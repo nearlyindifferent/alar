@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
+import { FileGlyph } from '../anim/FileGlyph'
 import { useFiling } from '../anim/Filing'
 import { setState, uid } from '../lib/store'
 import { emptyState, sampleState } from '../lib/sample'
@@ -61,9 +62,7 @@ export function Onboarding() {
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); void take(e.dataTransfer.files[0]) }}>
             <input type="file" accept=".pdf,.txt,.md" hidden onChange={(e) => void take(e.target.files?.[0])} />
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M12 17v-6m-3 3 3-3 3 3" />
-            </svg>
+            <FileGlyph kind="file" height={40} />
             <b>{busy ? `${blobName} is reading...` : 'Drop a file here'}</b>
             <span>or click to choose</span>
           </label>
