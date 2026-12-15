@@ -1,0 +1,23 @@
+import type { ThemeName } from './types'
+
+// Same lightness/chroma as brand blue (#1737E0 ~ oklch(0.48 0.27 266)); only the hue turns.
+export const THEMES: Record<ThemeName, { hue: number; chroma: number; label: string }> = {
+  blue: { hue: 266, chroma: 0.27, label: 'Blue' },
+  violet: { hue: 295, chroma: 0.25, label: 'Violet' },
+  pink: { hue: 350, chroma: 0.22, label: 'Pink' },
+  red: { hue: 25, chroma: 0.21, label: 'Red' },
+  orange: { hue: 50, chroma: 0.18, label: 'Orange' },
+  green: { hue: 150, chroma: 0.17, label: 'Green' },
+  teal: { hue: 195, chroma: 0.13, label: 'Teal' },
+  graphite: { hue: 266, chroma: 0.03, label: 'Graphite' },
+}
+
+export const accent = (t: ThemeName, l = 0.48) => `oklch(${l} ${THEMES[t].chroma} ${THEMES[t].hue})`
+export const accentSoft = (t: ThemeName) => `oklch(0.96 ${Math.min(0.04, THEMES[t].chroma)} ${THEMES[t].hue})`
+
+export function applyTheme(t: ThemeName) {
+  const r = document.documentElement.style
+  r.setProperty('--accent', accent(t))
+  r.setProperty('--accent-strong', accent(t, 0.4))
+  r.setProperty('--accent-soft', accentSoft(t))
+}

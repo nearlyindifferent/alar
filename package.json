@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "brain": "node server/brain.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "brain:dev": "node --env-file-if-exists=.env.dev server/brain.mjs"
   },
   "dependencies": {
     "chrono-node": "^2.10.3",

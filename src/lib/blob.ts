@@ -1,0 +1,204 @@
+import { useSyncExternalStore } from 'react'
+import { getState, setState, uid } from './store'
+import { makePlan, topicScores } from './planner'
+import type { AppState, QuizQuestion } from './types'
+
+// ---------- Blob's UI state (one character: chat + status + mood) ----------
+export type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy'
+export interface Msg {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  brain?: 'openrouter' | 'codex' | 'rules'
+  subjectId?: string
+}
+interface BlobUI {
+  open: boolean
+  mood: Mood
+  status: string // background work line, '' when idle
+  msgs: Msg[]
+}
+let ui: BlobUI = { open: false, mood: 'idle', status: '', msgs: [] }
+const subs = new Set<() => void>()
+export function setBlob(p: Partial<BlobUI>) {
+  ui = { ...ui, ...p }
+  subs.forEach((f) => f())
+}
+export const useBlob = () =>
+  useSyncExternalStore(
+    (f) => (subs.add(f), () => subs.delete(f)),
+    () => ui,
+  )
+
+// ---------- prompt ----------
+const STYLE: Record<AppState['settings']['answerStyle'], string> = {
+  socratic: 'Teach Socratically: do not give the final answer at first. Ask ONE short guiding question or give one hint. Only if the student says "show me" or asks for the full working, give the full step-by-step working.',
+  concise: 'Be concise: answer directly in as few words as possible, then stop.',
+  friendly: 'Be warm and encouraging, like a kind older student. Explain simply.',
+  critique: 'Act as a strict examiner: point out mistakes and missing marks precisely, then say how to fix them.',
+}
+
+export function sourcesFor(s: AppState, subjectId?: string) {
+  return s.sources.filter((x) => !subjectId || x.subjectId === subjectId)
+}
+
+export function systemPrompt(s: AppState, subjectId?: string) {
+  const srcs = sourcesFor(s, subjectId).slice(0, 8)
+  const plan = makePlan(s, Date.now())
+  const subj = s.subjects.find((x) => x.id === subjectId)
+  return [
+    `You are ${s.settings.blobName}, the study companion inside Alar, a study app for an O Level student.`,
+    STYLE[s.settings.answerStyle],
+    'Rules: keep replies under 120 words unless showing full working. Write maths in LaTeX between $ signs, e.g. $x^2+3x=10$. When showing working, put each step on its own line.',
+    'When you use a fact from the SOURCES, cite it as [n] using the source number. If the sources do not cover it, say so briefly and answer from general knowledge.',
+    'Never claim to be a doctor or give medical advice. No emoji.',
+    subj ? `The student is in the subject: ${subj.name}.` : `Subjects: ${s.subjects.map((x) => x.name).join(', ')}.`,
+    `Today's plan (made by rules, explain it if asked): ${plan.map((b) => `${b.title} (${b.reason})`).join('; ') || 'nothing urgent'}.`,
+    'SOURCES:',
+    ...srcs.map((x, i) => `[${i + 1}] ${x.title}\n${x.text.slice(0, 3000)}`),
+  ].join('\n')
+}
+
+// ---------- calling the brain ----------
+export class BrainDown extends Error {
+  limit = false
+}
+
+async function callBrain(system: string, messages: { role: string; content: string }[], json = false, slow = false) {
+  const r = await fetch('/api/blob', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ system, messages, json, slow }),
+  }).catch(() => null)
+  if (!r || !r.ok) {
+    const e = new BrainDown('brain unavailable')
+    try {
+      e.limit = !!(await r?.json())?.limit
+    } catch { /* ignore */ }
+    throw e
+  }
+  return (await r.json()) as { text: string; brain: 'openrouter' | 'codex' }
+}
+
+export async function askBlob(text: string, subjectId?: string) {
+  const s = getState()
+  const user: Msg = { id: uid(), role: 'user', content: text, subjectId }
+  setBlob({ open: true, msgs: [...ui.msgs, user], mood: 'thinking' })
+  let reply: Msg
+  try {
+    const history = [...ui.msgs].slice(-10).map((m) => ({ role: m.role, content: m.content }))
+    const r = await callBrain(systemPrompt(s, subjectId), history)
+    reply = { id: uid(), role: 'assistant', content: r.text, brain: r.brain, subjectId }
+  } catch (e) {
+    const note = e instanceof BrainDown && e.limit ? '\n\n(Live AI has hit its usage limit, so I am in offline mode for now. Try again later.)' : ''
+    reply = { id: uid(), role: 'assistant', content: rulesReply(text, s, subjectId) + note, brain: 'rules', subjectId }
+  }
+  setBlob({ msgs: [...ui.msgs, reply], mood: 'talking' })
+  speak(reply.content)
+  setTimeout(() => ui.mood === 'talking' && setBlob({ mood: 'idle' }), 2500)
+}
+
+// ---------- rules mode: reacts to the actual input, no AI service needed ----------
+const words = (t: string) => t.toLowerCase().match(/[a-z0-9²]+/g) ?? []
+
+export function rulesReply(input: string, s: AppState, subjectId?: string): string {
+  const t = input.toLowerCase()
+  if (/what should i|what do i|don.?t know how|where do i start|plan|study next|stuck on what/.test(t)) {
+    const plan = makePlan(s, Date.now())
+    if (!plan.length) return 'Nothing is urgent right now. A good move: take a 10-minute quiz on any subject to keep it fresh.'
+    return `Here is your plan for the next ${s.settings.minutesToday} minutes:\n` + plan.map((b, i) => `${i + 1}. ${b.title} (${b.minutes} min). ${b.reason}`).join('\n') + '\nStart with number 1. You can do this.'
+  }
+  const quad = input.replace(/\s/g, '').match(/^(-?\d*)x(?:\^2|²)([+-]\d*)x([+-]\d+)=0$/i)
+  if (quad) {
+    const a = quad[1] === '' ? 1 : quad[1] === '-' ? -1 : +quad[1]
+    const b = quad[2] === '+' ? 1 : quad[2] === '-' ? -1 : +quad[2]
+    const c = +quad[3]
+    if (s.settings.answerStyle === 'socratic' && !/show me/.test(t))
+      return `Let's find it together. ${a === 1 ? `What two numbers multiply to $${c}$ and add up to $${b}$?` : `Work out the discriminant first: what is $b^2 - 4ac$ here?`} Type "show me" if you want the full working.`
+    const d = b * b - 4 * a * c
+    if (d < 0) return `$b^2-4ac = ${d}$, which is negative, so there are no real solutions.`
+    const r1 = (-b + Math.sqrt(d)) / (2 * a), r2 = (-b - Math.sqrt(d)) / (2 * a)
+    return `Use the quadratic formula.\n$b^2-4ac = ${b * b} - ${4 * a * c} = ${d}$\n$x = \\frac{${-b} \\pm \\sqrt{${d}}}{${2 * a}}$\n$x = ${+r1.toFixed(3)}$ or $x = ${+r2.toFixed(3)}$`
+  }
+  // find the best matching sentence in the student's own sources
+  const srcs = sourcesFor(s, subjectId)
+  const q = new Set(words(input).filter((w) => w.length > 2))
+  let best = { score: 0, sentence: '', n: 0 }
+  srcs.forEach((src, i) =>
+    src.text.split(/(?<=[.!?])\s+|\n/).forEach((sentence) => {
+      const score = words(sentence).filter((w) => q.has(w)).length
+      if (score > best.score) best = { score, sentence: sentence.trim(), n: i + 1 }
+    }),
+  )
+  if (best.score > 0) {
+    const weak = topicScores(s).find((w) => w.pct < 0.7 && (!subjectId || w.subjectId === subjectId))
+    return `From your notes [${best.n}]: "${best.sentence}"\n\nCan you explain that back to me in your own words?${weak ? ` Then try a quick quiz on ${weak.topic}.` : ''}`
+  }
+  return `I couldn't find that in your notes. Add a source for this topic and I'll answer from it, or ask "what should I study next?"`
+}
+
+// ---------- voice out (browser speech; Gemini TTS later) ----------
+export function speak(text: string) {
+  if (!getState().settings.voice || !('speechSynthesis' in window)) return
+  const clean = text.replace(/\$[^$]*\$/g, ' the formula ').replace(/\[\d+\]/g, '')
+  const u = new SpeechSynthesisUtterance(clean.slice(0, 600))
+  u.rate = 1.05
+  speechSynthesis.cancel()
+  speechSynthesis.speak(u)
+}
+
+// ---------- "main course": background jobs ----------
+export async function makeQuizFromSource(sourceId: string) {
+  const s = getState()
+  const src = s.sources.find((x) => x.id === sourceId)
+  if (!src) return 0
+  const subj = s.subjects.find((x) => x.id === src.subjectId)
+  setBlob({ status: `Making a quiz from "${src.title}"`, mood: 'thinking' })
+  let qs: QuizQuestion[] = []
+  try {
+    const r = await callBrain(
+      'You write multiple-choice quiz questions for an O Level student, ONLY from the given notes. Reply with JSON: {"topic": string, "questions": [{"q": string, "options": [4 strings], "answer": index 0-3, "why": string}]}. Exactly 5 questions.',
+      [{ role: 'user', content: `Subject: ${subj?.name}\nNotes:\n${src.text.slice(0, 6000)}` }],
+      true,
+      true,
+    )
+    qs = parseQuiz(r.text, src.subjectId)
+    if (!qs.length) throw new Error('bad json')
+  } catch {
+    qs = clozeQuiz(src.text, src.subjectId, src.title)
+  }
+  setState((st) => ({ ...st, questions: [...st.questions, ...qs] }))
+  setBlob({ status: '', mood: 'happy' })
+  setTimeout(() => ui.mood === 'happy' && setBlob({ mood: 'idle' }), 2000)
+  return qs.length
+}
+
+export function parseQuiz(text: string, subjectId: string): QuizQuestion[] {
+  try {
+    const j = JSON.parse(text.replace(/^```(json)?|```$/g, '').trim())
+    const topic = String(j.topic || 'Notes')
+    return (j.questions || [])
+      .filter((q: any) => typeof q.q === 'string' && Array.isArray(q.options) && q.options.length === 4 && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < 4)
+      .map((q: any) => ({ id: uid(), subjectId, topic, q: q.q, options: q.options.map(String), answer: q.answer, why: String(q.why || ''), origin: 'ai' as const }))
+  } catch {
+    return []
+  }
+}
+
+/** Offline fallback: fill-the-gap questions built from the student's own sentences. */
+export function clozeQuiz(text: string, subjectId: string, title: string): QuizQuestion[] {
+  const sentences = text.split(/(?<=[.!?])\s+|\n/).map((x) => x.trim()).filter((x) => x.split(' ').length >= 6)
+  const vocab = [...new Set(words(text).filter((w) => w.length > 5))]
+  const topic = title.split(/[—-]/)[0].trim() || 'Notes'
+  const out: QuizQuestion[] = []
+  for (const sent of sentences) {
+    const key = words(sent).filter((w) => w.length > 5).sort((a, b) => b.length - a.length)[0]
+    if (!key) continue
+    const wrong = vocab.filter((w) => w !== key).sort(() => Math.random() - 0.5).slice(0, 3)
+    if (wrong.length < 3) continue
+    const options = [key, ...wrong].sort(() => Math.random() - 0.5)
+    out.push({ id: uid(), subjectId, topic, q: 'Fill the gap: ' + sent.replace(new RegExp(key, 'i'), '_____'), options, answer: options.indexOf(key), why: sent, origin: 'ai' })
+    if (out.length === 5) break
+  }
+  return out
+}

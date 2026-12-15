@@ -22,7 +22,8 @@ function loadEnv() {
   return { ...env, ...process.env }
 }
 const ENV = loadEnv()
-const OR_KEY = ENV.OPENROUTER_API_KEY || ''
+// ALAR_OPENROUTER=0 while building: no paid calls (Areeb: test live AI once, at the end)
+const OR_KEY = ENV.ALAR_OPENROUTER === '0' ? '' : ENV.OPENROUTER_API_KEY || ''
 const OR_MODEL = ENV.ALAR_MODEL || 'deepseek/deepseek-v4.1-flash-1214'
 const MAX_TOKENS = 900 // ponytail: per-answer cap; set an OpenRouter key credit limit too
 const USE_CODEX = ENV.ALAR_CODEX !== '0'
