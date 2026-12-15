@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/logo-mark.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <title>Motion lab · alar</title>
+    <style>
+      :root { --accent: oklch(0.48 0.27 266); font-family: 'Space Grotesk', system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      body, h1, h2 { margin: 0; }
+      .lab {
+        --bg: #fff; --ink: #000; --line: #e3e3e3; --quiet: #676767; --grid: #dedede;
+        --hover: #f3f3f3;
+        color: var(--ink); background: var(--bg); min-height: 100svh;
+        padding: 0 clamp(16px, 5vw, 84px) 32px;
+      }
+      .lab.black {
+        --bg: #000; --ink: #fff; --line: #2e2e2e; --quiet: #aaa; --grid: #292929;
+        --hover: #1b1b1b;
+      }
+      button {
+        display: inline-flex; align-items: center; justify-content: center;
+        color: inherit; background: none; border: none; border-radius: 99px;
+        padding: 0; font: inherit; font-weight: 500; cursor: pointer;
+      }
+      button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+      button:hover { background: var(--hover); }
+      header, main { max-width: 1180px; margin: auto; }
+      header, .brand, nav, h2, .hint { display: flex; align-items: center; }
+      header { height: clamp(82px, 11svh, 112px); justify-content: space-between; }
+      .brand { font-size: 35px; font-weight: 500; letter-spacing: -.075em; line-height: 1; gap: 6px; }
+      h1 {
+        font-size: 18px; font-weight: 500; line-height: 24px; letter-spacing: -.04em;
+        margin-left: 14px; padding-left: 20px; border-left: 1px solid var(--line);
+      }
+      nav { gap: 12px; }
+      .circle { height: 40px; width: 40px; border: 1px solid var(--line); }
+      .switch {
+        display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 2px;
+        border-radius: 99px; padding: 4px; background: var(--bg); border: 1px solid var(--line);
+      }
+      .switch button { gap: 7px; height: 36px; padding: 0 16px; font-size: 14px; letter-spacing: -.02em; }
+      .switch button[aria-pressed=true] { color: var(--bg); background: var(--ink); }
+      nav .switch button { height: 30px; font-size: 13px; padding: 0 12px; }
+      nav .switch svg { width: 16px; }
+      main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+      section {
+        position: relative; isolation: isolate; border-radius: 22px; border: 1px solid var(--line);
+        display: grid; grid-template-rows: 42px 1fr 46px; padding: 12px 18px 22px;
+        height: clamp(270px, 37svh, 410px);
+      }
+      section:first-child { grid-column: 1 / -1; height: clamp(340px, 46svh, 550px); }
+      section::before {
+        content: ''; z-index: -1; position: absolute; inset: 0; border-radius: inherit;
+        background: radial-gradient(circle, var(--grid) .85px, transparent 1px) center / 20px 20px;
+        mask-image: linear-gradient(transparent, black 25%, black 74%, transparent);
+      }
+      h2 { font-size: 21px; font-weight: 500; letter-spacing: -.045em; gap: 12px; padding-left: 6px; }
+      h2 small { font-size: 12px; letter-spacing: .06em; font-weight: 500; color: var(--quiet); }
+      .expand { width: 36px; height: 36px; position: absolute; top: 15px; right: 14px; color: var(--quiet); }
+      .expand:hover { color: var(--ink); }
+      .stage { position: relative; display: grid; place-items: center; }
+      .stage > svg {
+        position: absolute; width: 88%; height: 85%; max-width: 100%; overflow: visible;
+      }
+      section:first-child .stage > svg { width: 100%; height: 94%; }
+      footer { display: flex; align-items: center; justify-content: center; }
+      .hint { font-size: 14px; color: var(--quiet); gap: 8px; letter-spacing: -.02em; }
+      main:has(.expanded) section:not(.expanded) { display: none; }
+      main section.expanded { grid-column: 1/-1; height: calc(100svh - clamp(82px, 11svh, 112px) - 32px); min-height: 370px; }
+      .expanded .stage button { scale: 2; }
+      @media (max-width: 800px) {
+        .switch button { padding: 0 11px; }
+        .lab { padding-inline: 16px; }
+        main { gap: 14px; }
+        section { padding-inline: 10px; }
+      }
+      @media (max-width: 700px) {
+        main { grid-template-columns: minmax(0, 1fr); }
+        header { height: 74px; }
+        .brand { font-size: 28px; gap: 3px; }
+        .brand svg { width: 29px; }
+        h1 { font-size: 16px; margin-left: 7px; padding-left: 10px; }
+        nav { gap: 6px; }
+        nav .switch button { padding: 0; width: 30px; }
+        nav .switch span { display: none; }
+        section:first-child { height: 320px; }
+        section { height: 278px; border-radius: 18px; padding: 8px 10px 16px; }
+        .expand { top: 11px; right: 10px; }
+        .switch button { padding: 0 10px; font-size: 13px; }
+        .switch button svg { width: 16px; }
+        h2 { font-size: 19px; }
+        main section.expanded { height: calc(100svh - 94px); }
+      }
+      @media (max-width: 560px) {
+        .expanded .stage button { scale: 1.4; }
+        section:first-child .switch { width: 100%; max-width: 400px; padding: 3px; border-radius: 17px; gap: 0; }
+        section:first-child .switch button {
+          flex: 1; height: 52px; flex-direction: column; gap: 3px; padding: 0;
+          font-size: clamp(10px, 2.9vw, 13px); border-radius: 14px;
+        }
+        section:first-child { grid-template-rows: 42px 1fr 60px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/anim/lab.tsx"></script>
+  </body>
+</html>
