@@ -15,8 +15,15 @@ export function Home() {
   const [text, setText] = useState('')
   const [checks, setChecks] = useState<Record<string, string[]>>({})
   const [side, setSide] = useState(() => new URLSearchParams(location.search).has('side'))
-  const [openSub, setOpenSub] = useState<string | null>(null)
+  const [subId, setSubId] = useState(() => s.subjects[0]?.id ?? '')
+  const [pick, setPick] = useState(false)
+  const [q, setQ] = useState('')
+  const [tabs, setTabs] = useState<string[]>([])
   const [noteId, setNoteId] = useState<string | null>(null)
+  const sub = s.subjects.find((x) => x.id === subId)
+  const notes = s.sources.filter((x) => x.subjectId === subId && x.title.toLowerCase().includes(q.toLowerCase()))
+  const openNote = (id: string) => { setNoteId(id); setTabs((t) => (t.includes(id) ? t : [...t, id])); if (innerWidth < 700) setSide(false) }
+  const closeTab = (id: string) => { setTabs((t) => t.filter((x) => x !== id)); if (noteId === id) setNoteId(null) }
   const note = s.sources.find((x) => x.id === noteId)
   const end = useRef<HTMLDivElement>(null)
   const next = useMemo(() => makePlan(s, Date.now())[0], [s])
@@ -37,28 +44,46 @@ export function Home() {
     <div className={`home ${side ? 'side-open' : ''}`}>
       <button className="side-btn" onClick={() => setSide(!side)} aria-label={side ? 'Hide sidebar' : 'Show sidebar'} aria-expanded={side}><span /><span /></button>
       {side && (
-        <nav className="sidebar" aria-label="Subjects">
-          <div className="sb-brand">alar</div>
-          <button className="sb-new" onClick={() => { setBlob({ msgs: [] }); setNoteId(null) }}>New chat</button>
-          <div className="sb-head">Subjects</div>
-          {s.subjects.map((sub) => {
-            const notes = s.sources.filter((x) => x.subjectId === sub.id)
-            const open = openSub === sub.id
-            return (
-              <div key={sub.id}>
-                <button className={`sb-folder ${open ? 'open' : ''}`} onClick={() => setOpenSub(open ? null : sub.id)} aria-expanded={open}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
-                  <span className="grow">{sub.name}</span><span className="sb-count">{notes.length}</span>
-                </button>
-                {open && notes.map((n) => (
-                  <button key={n.id} className={`sb-note ${noteId === n.id ? 'on' : ''}`} onClick={() => { setNoteId(n.id); if (innerWidth < 700) setSide(false) }}>{n.title}</button>
-                ))}
-              </div>
-            )
-          })}
+        <nav className="sidebar" aria-label="Notes">
+          <input className="sb-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes" aria-label="Search notes" />
+          <button className="sb-row sb-new" onClick={() => { setBlob({ msgs: [] }); setNoteId(null) }}>New chat</button>
+          <div className="sb-list">
+            {notes.map((n) => (
+              <button key={n.id} className={`sb-row ${noteId === n.id ? 'on' : ''}`} onClick={() => openNote(n.id)}>
+                <span className="grow">{n.title}</span><span className="sb-kind">{n.kind === 'text' ? 'NOTE' : n.kind.toUpperCase()}</span>
+              </button>
+            ))}
+            {!notes.length && <div className="sb-empty">{q ? 'No notes match.' : 'No notes yet.'}</div>}
+          </div>
+          {pick && (
+            <div className="sb-pick" role="listbox" aria-label="Subjects">
+              {s.subjects.map((x) => (
+                <button key={x.id} role="option" aria-selected={x.id === subId} className={`sb-row ${x.id === subId ? 'on' : ''}`} onClick={() => { setSubId(x.id); setPick(false) }}>{x.name}</button>
+              ))}
+            </div>
+          )}
+          <button className="sb-subject" onClick={() => setPick(!pick)} aria-expanded={pick}>
+            <b>{sub?.name ?? 'No subjects'}</b>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="m7 15 5-5 5 5" /></svg>
+            <span>{((n) => `${n} note${n === 1 ? '' : 's'}`)(s.sources.filter((x) => x.subjectId === subId).length)}</span>
+          </button>
         </nav>
       )}
       <main className={`stage ${chatting || note ? 'chatting' : ''}`}>
+      {tabs.length > 0 && (
+        <div className="tabs" role="tablist">
+          <button role="tab" aria-selected={!note} className={`tab ${!note ? 'on' : ''}`} onClick={() => setNoteId(null)}>{name}</button>
+          {tabs.map((id) => {
+            const t = s.sources.find((x) => x.id === id)
+            return t && (
+              <div key={id} role="tab" aria-selected={noteId === id} className={`tab ${noteId === id ? 'on' : ''}`}>
+                <button onClick={() => setNoteId(id)}>{t.title}</button>
+                <button className="tab-x" onClick={() => closeTab(id)} aria-label={`Close ${t.title}`}>×</button>
+              </div>
+            )
+          })}
+        </div>
+      )}
       {note ? (
         <article className="note">
           <div className="note-sub">{s.subjects.find((x) => x.id === note.subjectId)?.name}</div>
