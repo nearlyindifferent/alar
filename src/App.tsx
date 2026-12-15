@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BlobBar } from './components/BlobBar'
 import { Today } from './screens/Today'
 import { Home } from './screens/Home'
+import { Onboarding } from './screens/Onboarding'
 import { go, setFocus, useFocus, useRoute, type Screen } from './lib/nav'
 import { resetToSample, setState, useAlar } from './lib/store'
 import { applyTheme } from './lib/theme'
@@ -65,7 +66,15 @@ function Focus() {
 }
 
 export default function App() {
-  if (new URLSearchParams(location.search).get('shot') === 'home') return <><Home /><BlobBarShot /></>
+  const onboarded = useAlar((s) => s.settings.onboarded)
+  const theme = useAlar((s) => s.settings.theme)
+  useEffect(() => { applyTheme(theme) }, [theme])
+  // ponytail: old sidebar shell kept behind ?old until the new shell replaces it
+  if (new URLSearchParams(location.search).has('old')) return <OldShell />
+  return onboarded ? <><Home /><BlobBarShot /></> : <Onboarding />
+}
+
+function OldShell() {
   const r = useRoute()
   const theme = useAlar((s) => s.settings.theme)
   const toast = useToast()
