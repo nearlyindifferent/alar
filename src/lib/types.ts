@@ -1,0 +1,86 @@
+export type ThemeName = 'blue' | 'violet' | 'pink' | 'red' | 'orange' | 'green' | 'teal' | 'graphite'
+
+export interface Subject {
+  id: string
+  name: string
+  color: ThemeName
+  mode: 'notes' | 'freeform'
+}
+
+export interface Source {
+  id: string
+  subjectId: string
+  title: string
+  kind: 'text' | 'pdf' | 'youtube'
+  text: string
+  addedAt: number
+}
+
+export interface Task {
+  id: string
+  subjectId: string
+  title: string
+  kind: 'homework' | 'test'
+  due: number // epoch ms
+  done: boolean
+  doneAt?: number
+}
+
+export interface QuizQuestion {
+  id: string
+  subjectId: string
+  topic: string
+  q: string
+  options: string[]
+  answer: number // index into options
+  why: string
+  hard?: boolean
+  origin: 'checked' | 'ai' // brief: AI-made content must be labelled / checked
+}
+
+export interface QuizAttempt {
+  id: string
+  subjectId: string
+  topic: string
+  score: number
+  total: number
+  hard: boolean
+  at: number
+}
+
+export interface Mark {
+  id: string
+  subjectId: string
+  label: string
+  percent: number
+  at: number
+}
+
+export interface ArchivedItem {
+  kind: 'task' | 'source' | 'subject'
+  item: Task | Source | Subject
+  archivedAt: number
+}
+
+export interface Settings {
+  studentName: string
+  blobName: string
+  theme: ThemeName
+  answerStyle: 'socratic' | 'concise' | 'friendly' | 'critique'
+  voice: boolean
+  minutesToday: number
+  onboarded: boolean
+}
+
+export interface AppState {
+  version: 1
+  settings: Settings
+  subjects: Subject[]
+  sources: Source[]
+  tasks: Task[]
+  questions: QuizQuestion[]
+  attempts: QuizAttempt[]
+  marks: Mark[]
+  focusLog: { subjectId: string | null; minutes: number; at: number }[]
+  archive: ArchivedItem[]
+}

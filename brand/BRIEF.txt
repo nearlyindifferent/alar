@@ -1,0 +1,204 @@
+glentech.exe x
+I
+GLENTECH
+SUMMIT
+SEGMENT GUIDE
+AI HACKATHON
+
+
+=====PAGE=====
+glentech_summit.exe x
+// problem_statement.doc
+GlenTech Summit I - AI Hackathon Problem 
+Statement
+Welcome to the Artificial Intelligence (AI) Hackathon, where even participants with no coding experience can 
+build working software. In this segment, you may be asked to build a platform as large as a search engine or a 
+social network. These are difficult tasks, but they are achievable with the right approach. You will code, build 
+and innovate. You should not simply copy code from the internet; you should learn from it and implement your 
+own solution. The best part is that you may use AI tools to help.
+Here, you will be given a problem statement. You are then expected to build demo software or a web application 
+that solves the problem. You can use any available resources to build the project that solves your problem. After 
+building it, you will submit your application to the judges by following the submission guidelines.
+Remember, the AI Hackathon judges your creativity and curiosity, not your prior coding experience.
+The Challenge
+The problem statement for this segment is
+“Your Smart Study Space”
+Students struggle to manage homework, exams and time. Their work is scattered across notebooks, chat groups 
+and informal reminders, and nothing helps them know what to study next.
+Build a website or web project that works as a student’s all-in-one study space: one place where they organise 
+their subjects, track their work, learn the material and get intelligent support from AI.
+Background
+Most students manage homework from several subjects, upcoming tests, clubs, family duties and free time, all 
+at once. Common problems include:
+> Forgetting deadlines or submitting work late > Not knowing where to start when exams are 
+close
+> Leaving everything until the night before > Studying for hours without retaining much
+> Feeling stressed and overwhelmed, with no clear 
+plan
+> Having notes, tasks and reminders spread 
+across many places
+Your task is to understand one of these problems and build a solution that genuinely helps a real student.
+01 / 05
+
+
+=====PAGE=====
+glentech_summit.exe x
+Your Task
+The task has four steps.
+01 Pick your user
+Who are you helping? For example, a Grade 
+5 student with many subjects, or a Grade 
+10 student preparing for big exams such as 
+Mock Tests or O Level Exams.
+02 Pick the pain point
+Which specific struggle will you focus on?
+03 Build the solution
+A working website or web project in 
+Scratch, Python, or any tool you like.
+04 Demonstrate the benefit
+Show how a real student would use it from 
+start to finish.
+1. Study Space Requirements
+What Your Study Space Should Include
+Your project should bring these five parts together into a single, connected space. Keep each part simple. A 
+small, working version of every part is better than one elaborate feature and the rest missing. Level 1 requires My 
+Subjects, My Work, My Learning and the AI Helper; My Progress is part of Level 2.
+Part What it means Beginner-friendly example
+My Subjects
+Level 1
+A place for the student to add and 
+view their subjects
+A home page with a card for each 
+subject
+My Work
+Level 1
+Homework, tests and deadlines in one 
+place
+A task list with due dates and a button 
+to mark each task as done or not done
+My Learning
+Level 1
+Material the student can study from Notes, flashcards, or a short quiz for each subject
+My Progress
+Level 2
+Shows how the student is doing Completed tasks count, quiz scores, or a progress bar
+AI Helper (required)
+Level 1
+At least one feature powered by AI See the ideas below
+02 / 05
+
+
+=====PAGE=====
+glentech_summit.exe x
+The AI Requirement
+Every project must include at least one AI-powered feature that makes the study space more capable. Ideas:
+Quiz maker Study planner Note summariser Study buddy chat
+Teams that use Scratch or lack access to an AI service may build a “simple AI” using rules, a question bank, or a 
+pre-trained tool, as long as it responds to the student’s actual input (not fixed, pre-written replies) and they can 
+explain how it makes decisions. Every team member must be able to explain where the AI part is and how it 
+works.
+Levels
+Level 1
+Required
+A Level 1 project includes:
+At least three working 
+screens, covering subjects, 
+work tracking and one 
+learning feature
+One working AI feature
+Clear instructions so that a 
+new user understands it in 
+under a minute
+Level 2
+Good
+A Level 2 project adds:
+Saved data (tasks and scores 
+stay after a refresh)
+Personalisation (the student 
+enters their own subjects and 
+dates)
+A clear, pleasant, easy-to-
+read design
+A progress view
+A Grade Tracker where 
+students can see their current 
+grades and predict their 
+future grades
+Level 3
+Stretch
+A Level 3 project can add:
+Multiple users (for example, a 
+student view and a teacher or 
+parent view)
+Charts that show study habits 
+or progress
+Accessibility options such as 
+large text or high contrast
+Several AI features working 
+together
+HARD MODE
+The system can also have a “hard mode” in which the quiz question set, designed to test students’ 
+assessments, is harder and has a shorter time limit.
+FOCUS MODE
+The user interface (UI) can have a focus mode in which actual study time is logged and tracked as 
+“Progress” for further assessment of the student. Teachers and parents may use this from their access 
+point to see the student’s progress.
+Note. Level 1 alone can score well. Levels 2 and 3 earn bonus credit on top of the 100-point rubric score, 
+so no team is disadvantaged for being a beginner.
+03 / 05
+
+
+=====PAGE=====
+glentech_summit.exe x
+2. Rules and Judging
+Rules
+// Tools and Credit
+Any tool or language is allowed (Scratch, Python, or others). The tool you choose does not affect your rubric 
+score. AI tools are welcome for ideas, explanations and debugging, but every team member must be able to 
+explain how the project works. Credit any code, images or sounds you did not create.
+// Data and Safety
+Use sample data only. Do not collect real names, passwords, or photos. While “student profile sample data” is 
+required for privacy, AI responses cannot be hardcoded. AI-generated study content (such as pre-made 
+quizzes or notes) must be checked by the team for mistakes before it is shown to users, and live AI responses 
+must tell users that AI can make mistakes. If your project offers study or well-being tips, keep them simple and 
+safe, and do not claim to provide medical advice.
+// Evaluation and Ties
+All submissions will be evaluated under a single unified rubric, though teams must disclose their grade levels 
+and technical stack at the start of their presentation so judges can calibrate technical ambition relative to age 
+and experience. In the event of a tie, judges will use the “age-to-complexity benchmark”, balancing foundational 
+logic from younger participants against advanced implementation like state persistence and live application 
+programming interface (API) handling from senior students to determine the winner.
+Judging Rubric (100 Points)
+Criteria What judges look for Points
+Works properly and meets 
+Level 1 No major bugs, all Level 1 parts present 20
+Solves the student’s problem 
+as one connected space
+Parts work together and clearly help a student plan 
+and study
+20
+Quality and usefulness of the 
+AI feature
+AI is meaningful, explained, and its limits are 
+understood
+20
+Creativity A fresh idea or an original approach 10
+User experience and design Easy to understand and pleasant to use 10
+Demo and explanation Clear, confident and honest 10
+Honest AI disclosure and 
+teamwork Truthful about AI use, and everyone contributed 10
+04 / 05
+
+
+=====PAGE=====
+glentech_summit.exe x
+3. Tips for Beginners
+Beginners can follow these tips:
+01 Start small, because a simple part that works beats an elaborate part that does not.
+02 Draw your screens on paper before you build.
+03 Ask an AI tool to explain errors in simple words, then try fixing them yourself.
+04 Test with someone who has not seen your project.
+05 Save your work often.
+Guidelines for submission will be released very soon. If you have any queries, please let us know 
+through our communication channels.
+05 / 05

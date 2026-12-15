@@ -1,0 +1,55 @@
+import { useSyncExternalStore } from 'react'
+import type { AppState } from './types'
+import { emptyState, sampleState } from './sample'
+
+const KEY = 'alar.state.v1'
+const ARCHIVE_DAYS = 30
+
+function load(): AppState {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) {
+      const s = JSON.parse(raw) as AppState
+      if (s.version === 1) {
+        const cutoff = Date.now() - ARCHIVE_DAYS * 86_400_000
+        return { ...s, archive: s.archive.filter((a) => a.archivedAt > cutoff) }
+      }
+    }
+  } catch {
+    /* private mode or corrupt data: fall through to sample */
+  }
+  return sampleState(Date.now())
+}
+
+let state: AppState = load()
+const subs = new Set<() => void>()
+
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state))
+  } catch {
+    /* storage full or blocked: app keeps working in memory */
+  }
+}
+
+export function getState() {
+  return state
+}
+
+export function setState(fn: (s: AppState) => AppState) {
+  state = fn(state)
+  save()
+  subs.forEach((f) => f())
+}
+
+export function useAlar<T>(pick: (s: AppState) => T): T {
+  return useSyncExternalStore(
+    (f) => (subs.add(f), () => subs.delete(f)),
+    () => pick(state),
+  )
+}
+
+export const resetToSample = () => setState(() => sampleState(Date.now()))
+export const startFresh = () => setState(() => emptyState(Date.now()))
+
+export const uid = () => Math.random().toString(36).slice(2, 10)
