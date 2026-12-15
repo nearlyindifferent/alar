@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
+import { useFiling } from '../anim/Filing'
 import { setState, uid } from '../lib/store'
 import { emptyState, sampleState } from '../lib/sample'
 import { readFile } from '../lib/readFile'
@@ -14,21 +15,27 @@ export function Onboarding() {
   const [busy, setBusy] = useState(false)
   const [paste, setPaste] = useState<string | null>(null)
   const blobName = name.trim() || 'Blob'
+  const filing = useFiling(SUBJECTS, () => setStep(3))
 
   const take = async (f?: File) => {
     if (!f) return
+    filing.remember()
     setBusy(true)
     try { setFile(await readFile(f)) } catch { setFile(null) } finally { setBusy(false) }
   }
-  const useSample = () => { setState((s) => ({ ...sampleState(Date.now()), settings: { ...s.settings, blobName } })); setStep(3) }
-  const useFile = (subjectId: string) => {
+  const useSample = () => {
+    filing.remember()
+    setState((s) => ({ ...sampleState(Date.now()), settings: { ...s.settings, blobName } }))
+    filing.fileInto()
+  }
+  const addFile = (subjectId: string) => {
     if (!file) return
     const subject = SUBJECTS.find((x) => x.id === subjectId)!
     setState((s) => {
       const e = emptyState(Date.now())
       return { ...e, settings: { ...s.settings, blobName }, subjects: [subject], sources: [{ id: uid(), subjectId, title: file.title, kind: file.kind, text: file.text, addedAt: Date.now() }] }
     })
-    setStep(3)
+    filing.fileInto(subjectId)
   }
   const finish = () => setState((s) => ({ ...s, settings: { ...s.settings, onboarded: true } }))
 
@@ -68,7 +75,7 @@ export function Onboarding() {
           <button className="onb-link" onClick={useSample}>Use sample notes instead</button>
         </>}
 
-        {step === 2 && !file && paste !== null && <form onSubmit={(e) => { e.preventDefault(); if (paste.trim()) setFile({ title: paste.trim().split('\n')[0].slice(0, 40), kind: 'text', text: paste }) }}>
+        {step === 2 && !file && paste !== null && <form onSubmit={(e) => { e.preventDefault(); filing.remember(); if (paste.trim()) setFile({ title: paste.trim().split('\n')[0].slice(0, 40), kind: 'text', text: paste }) }}>
           <h1>Paste your notes.</h1>
           <textarea className="onb-paste" value={paste} onChange={(e) => setPaste(e.target.value)} autoFocus rows={7} aria-label="Notes" />
           <button className="cap blue onb-go" disabled={!paste.trim()}>Next</button>
@@ -77,7 +84,7 @@ export function Onboarding() {
         {step === 2 && file && <>
           <h1>Which subject is “{file.title}”?</h1>
           <div className="onb-chips">
-            {SUBJECTS.map((x) => <button key={x.id} className="cap" onClick={() => useFile(x.id)}>{x.name}</button>)}
+            {SUBJECTS.map((x) => <button key={x.id} className="cap" onClick={() => addFile(x.id)}>{x.name}</button>)}
           </div>
         </>}
 
@@ -91,6 +98,7 @@ export function Onboarding() {
           <button className="cap blue onb-go" onClick={finish}>Start studying</button>
         </>}
       </div>
+      {step === 2 && filing.animation}
       <div className="onb-dots" aria-hidden>{[0, 1, 2, 3].map((i) => <i key={i} className={i === step ? 'on' : ''} />)}</div>
     </div>
   )

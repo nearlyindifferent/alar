@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
+import { MotionHome } from '../anim/MotionHome'
+import { reduced, useSidebar } from '../anim/motion'
 import { askBlob, setBlob, useBlob } from '../lib/blob'
 import { checkMaths } from '../lib/check'
 import { makePlan } from '../lib/planner'
@@ -17,6 +19,7 @@ export function Home() {
   const [text, setText] = useState('')
   const [checks, setChecks] = useState<Record<string, string[]>>({})
   const [side, setSide] = useState(() => new URLSearchParams(location.search).has('side'))
+  const sidebar = useSidebar(side)
   const [subId, setSubId] = useState(() => s.subjects[0]?.id ?? '')
   const [pick, setPick] = useState(false)
   const [q, setQ] = useState('')
@@ -35,7 +38,7 @@ export function Home() {
   const chatting = b.msgs.length > 0
   const name = s.settings.blobName
 
-  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [b.msgs.length, b.mood])
+  useEffect(() => { end.current?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth' }) }, [b.msgs.length, b.mood])
 
   const send = (t: string) => { if (t.trim()) { void askBlob(t.trim(), note?.subjectId); setText(''); setNoteId(null) } }
   const start = () => {
@@ -57,13 +60,13 @@ export function Home() {
   )
 
   return (
-    <div className={`home ${side ? 'side-open' : ''}`}>
+    <MotionHome side={side} split={!!note && !!split} tabs={tabs} subject={subId} pick={pick}>
       <button className="side-btn" onClick={() => setSide(!side)} aria-label={side ? 'Hide sidebar' : 'Show sidebar'} aria-expanded={side}><span /><span /></button>
-      {side && (
-        <nav className="sidebar" aria-label="Notes">
+      {sidebar.mounted && (
+        <nav ref={sidebar.ref} inert={!side} className="sidebar" aria-label="Notes">
           <input className="sb-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes" aria-label="Search notes" />
           <button className="sb-row sb-new" onClick={() => { setBlob({ msgs: [] }); setNoteId(null) }}>New chat</button>
-          <div className="sb-list">
+          <div className="sb-list" key={subId}>
             {notes.map((n) => (
               <button key={n.id} className={`sb-row ${noteId === n.id ? 'on' : ''}`} onClick={() => openNote(n.id)}>
                 <span className="grow">{n.title}</span><span className="sb-kind">{n.kind === 'text' ? 'NOTE' : n.kind.toUpperCase()}</span>
@@ -160,6 +163,6 @@ export function Home() {
         </section>
       )}
       {custom && <BlobSettings onClose={() => setCustom(false)} />}
-    </div>
+    </MotionHome>
   )
 }

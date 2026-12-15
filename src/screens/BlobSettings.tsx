@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
+import { useBlobMotion } from '../anim/blobMotion'
 import { setState, useAlar } from '../lib/store'
 import { THEMES, accent } from '../lib/theme'
 import type { Settings, ThemeName } from '../lib/types'
@@ -17,12 +18,13 @@ const tint = (t: ThemeName) => ({ '--accent': accent(t) }) as CSSProperties
 export function BlobSettings({ onClose }: { onClose: () => void }) {
   const saved = useAlar((s) => s.settings)
   const [d, setD] = useState(saved)
+  const { ref, dismiss, fillColour } = useBlobMotion()
   const save = () => { setState((s) => ({ ...s, settings: { ...s.settings, ...d, blobName: d.blobName.trim() || 'Blob' } })); onClose() }
 
   return (
-    <div className="bs" role="dialog" aria-label="Customise Blob" style={tint(d.theme)}>
-      <button className="bs-btn" onClick={onClose} aria-label="Cancel"><Close /></button>
-      <button className="bs-btn bs-ok" onClick={save} aria-label="Save"><Check /></button>
+    <div ref={ref} className="bs" role="dialog" aria-label="Customise Blob" style={tint(d.theme)}>
+      <button className="bs-btn" onClick={() => dismiss(onClose)} aria-label="Cancel"><Close /></button>
+      <button className="bs-btn bs-ok" onClick={() => dismiss(save, saved.theme !== d.theme)} aria-label="Save"><Check /></button>
 
       <div className="bs-hero">
         <LiquidBlob mood="happy" size={300} />
@@ -33,7 +35,9 @@ export function BlobSettings({ onClose }: { onClose: () => void }) {
         <h2>Colour</h2>
         <div className="bs-grid">
           {(Object.keys(THEMES) as ThemeName[]).map((t) => (
-            <button key={t} className={`bs-tile ${d.theme === t ? 'on' : ''}`} style={tint(t)} onClick={() => setD({ ...d, theme: t })} aria-label={THEMES[t].label} aria-pressed={d.theme === t}>
+            <button key={t} className={`bs-tile ${d.theme === t ? 'on' : ''}`} style={tint(t)}
+              onClick={e => { if (d.theme !== t) fillColour(e, () => setD({ ...d, theme: t })) }}
+              aria-label={THEMES[t].label} aria-pressed={d.theme === t}>
               <LiquidBlob mood="idle" size={92} followPointer={false} />
             </button>
           ))}
