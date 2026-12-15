@@ -6,8 +6,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')))
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 function loadEnv() {
   const env = {}
   for (const f of ['.env', '.env.local']) {
@@ -22,7 +23,7 @@ function loadEnv() {
 }
 const ENV = loadEnv()
 const OR_KEY = ENV.OPENROUTER_API_KEY || ''
-const OR_MODEL = ENV.ALAR_MODEL || 'google/gemini-2.5-flash'
+const OR_MODEL = ENV.ALAR_MODEL || 'deepseek/deepseek-v4.1-flash-1214'
 const MAX_TOKENS = 900 // ponytail: per-answer cap; set an OpenRouter key credit limit too
 const USE_CODEX = ENV.ALAR_CODEX !== '0'
 
