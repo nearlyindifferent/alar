@@ -6,7 +6,9 @@ import { makePlan } from '../lib/planner'
 import { go, setFocus } from '../lib/nav'
 import { useAlar } from '../lib/store'
 import { Rich } from '../components/Rich'
-import { ArrowUp } from '../components/icons'
+import { ArrowUp, Close } from '../components/icons'
+import { BlobSettings } from './BlobSettings'
+import type { Source } from '../lib/types'
 
 /** Home: subject folders with their notes in the sidebar; the stage shows the next thing, the chat, or an open note. Blob is always in the ask box. */
 export function Home() {
@@ -25,6 +27,9 @@ export function Home() {
   const openNote = (id: string) => { setNoteId(id); setTabs((t) => (t.includes(id) ? t : [...t, id])); if (innerWidth < 700) setSide(false) }
   const closeTab = (id: string) => { setTabs((t) => t.filter((x) => x !== id)); if (noteId === id) setNoteId(null) }
   const note = s.sources.find((x) => x.id === noteId)
+  const [custom, setCustom] = useState(false)
+  const [split, setSplit] = useState<string | null | 'pick'>(null)
+  const splitNote = s.sources.find((x) => x.id === split)
   const end = useRef<HTMLDivElement>(null)
   const next = useMemo(() => makePlan(s, Date.now())[0], [s])
   const chatting = b.msgs.length > 0
@@ -38,7 +43,18 @@ export function Home() {
     if (next.kind === 'task') setFocus({ taskTitle: next.title, subjectId: next.subjectId, startedAt: Date.now() })
     else go({ screen: 'learning', quiz: { subjectId: next.subjectId, topic: next.topic, count: 3 } })
   }
-  const blob = <LiquidBlob mood={b.status ? 'thinking' : b.mood} size={chatting ? 64 : 180} />
+  const blob = (
+    <button className="blob-btn" onClick={() => setCustom(true)} aria-label={`Customise ${name}`}>
+      <LiquidBlob mood={b.status ? 'thinking' : b.mood} size={chatting ? 64 : 180} />
+    </button>
+  )
+  const noteBody = (n: Source) => (
+    <>
+      <div className="note-sub">{s.subjects.find((x) => x.id === n.subjectId)?.name}</div>
+      <h1>{n.title}</h1>
+      {n.text.split('\n').filter(Boolean).map((l, i) => <p key={i}><Rich text={l} subjectId={n.subjectId} /></p>)}
+    </>
+  )
 
   return (
     <div className={`home ${side ? 'side-open' : ''}`}>
@@ -85,11 +101,14 @@ export function Home() {
         </div>
       )}
       {note ? (
-        <article className="note">
-          <div className="note-sub">{s.subjects.find((x) => x.id === note.subjectId)?.name}</div>
-          <h1>{note.title}</h1>
-          {note.text.split('\n').filter(Boolean).map((l, i) => <p key={i}><Rich text={l} subjectId={note.subjectId} /></p>)}
-        </article>
+        <>
+          {!split && (
+            <button className="split-btn" onClick={() => setSplit('pick')} aria-label="Open a note side by side" title="Side by side">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M12 4v16" /></svg>
+            </button>
+          )}
+          <article className="note">{noteBody(note)}</article>
+        </>
       ) : chatting ? (
         <>
           <header className="chat-top">{blob}<span className="chat-name">{name}</span></header>
@@ -125,6 +144,22 @@ export function Home() {
         {chatting && <div className="warn">{name} can make mistakes. Check important answers.</div>}
       </div>
       </main>
+      {note && split && (
+        <section className="stage side-card" aria-label="Side by side">
+          <button className="split-btn" onClick={() => setSplit(null)} aria-label="Close side by side"><Close /></button>
+          {splitNote ? <article className="note">{noteBody(splitNote)}</article> : (
+            <div className="split-pick">
+              <h2>Open beside</h2>
+              {s.sources.filter((x) => x.id !== note.id).map((x) => (
+                <button key={x.id} className="sb-row" onClick={() => setSplit(x.id)}>
+                  <span className="grow">{x.title}</span><span className="sb-kind">{s.subjects.find((y) => y.id === x.subjectId)?.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+      {custom && <BlobSettings onClose={() => setCustom(false)} />}
     </div>
   )
 }
