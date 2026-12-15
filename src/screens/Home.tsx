@@ -52,7 +52,7 @@ export function Home() {
     <>
       <div className="note-sub">{s.subjects.find((x) => x.id === n.subjectId)?.name}</div>
       <h1>{n.title}</h1>
-      {n.text.split('\n').filter(Boolean).map((l, i) => <p key={i}><Rich text={l} subjectId={n.subjectId} /></p>)}
+      {n.text.split('\n').filter(Boolean).map((l, i) => <div key={i} className="note-p"><Rich text={l} subjectId={n.subjectId} /></div>)}
     </>
   )
 
