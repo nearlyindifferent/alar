@@ -1,122 +1,106 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useRef, useState } from 'react'
+import { BlobBar } from './components/BlobBar'
+import { Today } from './screens/Today'
+import { go, setFocus, useFocus, useRoute, type Screen } from './lib/nav'
+import { resetToSample, setState, useAlar } from './lib/store'
+import { applyTheme } from './lib/theme'
+import { useToast } from './lib/actions'
+import { Mascot } from './components/Mascot'
 
-function App() {
-  const [count, setCount] = useState(0)
+const NAV: [Screen, string][] = [
+  ['today', 'Today'],
+  ['subjects', 'My Subjects'],
+  ['work', 'My Work'],
+  ['learning', 'My Learning'],
+  ['progress', 'My Progress'],
+]
 
+function Soon({ name }: { name: string }) {
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <div className="page">
+      <h1>{name}</h1>
+      <p className="sub">Next screen to build, after you rate Today.</p>
+    </div>
   )
 }
 
-export default App
+function Focus() {
+  const f = useFocus()
+  const [now, setNow] = useState(Date.now())
+  const [hold, setHold] = useState(0)
+  const t = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    const i = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(i)
+  }, [])
+  if (!f) return null
+  const secs = Math.max(0, Math.floor((now - f.startedAt) / 1000))
+  const exit = () => {
+    const minutes = Math.round(secs / 60)
+    if (minutes > 0) setState((s) => ({ ...s, focusLog: [...s.focusLog, { subjectId: f.subjectId, minutes, at: Date.now() }] }))
+    setFocus(null)
+  }
+  const down = () => {
+    const start = Date.now()
+    t.current = window.setInterval(() => {
+      const p = (Date.now() - start) / 3000
+      setHold(Math.min(1, p))
+      if (p >= 1) { clearInterval(t.current); setHold(0); exit() }
+    }, 30)
+  }
+  const up = () => { clearInterval(t.current); setHold(0) }
+  return (
+    <div className="focus">
+      <Mascot mood="idle" size={90} />
+      <div className="label">Focus mode</div>
+      <div style={{ fontSize: 26, letterSpacing: '-0.03em' }}>{f.taskTitle}</div>
+      <div className="clock">{String(Math.floor(secs / 60)).padStart(2, '0')}:{String(secs % 60).padStart(2, '0')}</div>
+      <button className="hold" onPointerDown={down} onPointerUp={up} onPointerLeave={up}>
+        <i style={{ transform: `scaleX(${hold})` }} />
+        Hold 3 seconds to exit
+      </button>
+    </div>
+  )
+}
+
+export default function App() {
+  const r = useRoute()
+  const theme = useAlar((s) => s.settings.theme)
+  const toast = useToast()
+  useEffect(() => { applyTheme(theme) }, [theme])
+
+  return (
+    <div className="app">
+      <aside className="side">
+        <div className="logo"><img src="/logo-mark.png" alt="" />alar</div>
+        {NAV.map(([id, label], i) => (
+          <button key={id} className={`nav ${r.screen === id || (id === 'subjects' && r.screen === 'subject') ? 'on' : ''}`} onClick={() => go({ screen: id })}>
+            <span className="num">{String(i).padStart(2, '0')}</span>
+            {label}
+          </button>
+        ))}
+        <div className="side-foot">
+          <button onClick={() => setFocus({ taskTitle: 'Free study', subjectId: null, startedAt: Date.now() })}>Focus mode</button>
+          <button onClick={resetToSample}>Reset sample data</button>
+          <span>42 · DON'T PANIC</span>
+        </div>
+      </aside>
+      <main className="main">
+        {r.screen === 'today' && <Today />}
+        {r.screen === 'subjects' && <Soon name="My Subjects" />}
+        {r.screen === 'subject' && <Soon name="Subject" />}
+        {r.screen === 'work' && <Soon name="My Work" />}
+        {r.screen === 'learning' && <Soon name="My Learning" />}
+        {r.screen === 'progress' && <Soon name="My Progress" />}
+      </main>
+      <BlobBar subjectId={r.subjectId} />
+      <Focus />
+      {toast && (
+        <div className="toast">
+          {toast.text}
+          {toast.undo && <button onClick={toast.undo}>Undo</button>}
+        </div>
+      )}
+    </div>
+  )
+}

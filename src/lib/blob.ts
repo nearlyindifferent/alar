@@ -91,7 +91,8 @@ export async function askBlob(text: string, subjectId?: string) {
     reply = { id: uid(), role: 'assistant', content: r.text, brain: r.brain, subjectId }
   } catch (e) {
     const note = e instanceof BrainDown && e.limit ? '\n\n(Live AI has hit its usage limit, so I am in offline mode for now. Try again later.)' : ''
-    reply = { id: uid(), role: 'assistant', content: rulesReply(text, s, subjectId) + note, brain: 'rules', subjectId }
+    const earlier = ui.msgs.filter((m) => m.role === 'user').map((m) => m.content)
+    reply = { id: uid(), role: 'assistant', content: rulesReply(text, s, subjectId, earlier) + note, brain: 'rules', subjectId }
   }
   setBlob({ msgs: [...ui.msgs, reply], mood: 'talking' })
   speak(reply.content)
@@ -101,24 +102,29 @@ export async function askBlob(text: string, subjectId?: string) {
 // ---------- rules mode: reacts to the actual input, no AI service needed ----------
 const words = (t: string) => t.toLowerCase().match(/[a-z0-9²]+/g) ?? []
 
-export function rulesReply(input: string, s: AppState, subjectId?: string): string {
+const QUAD = /(-?\d*)x(?:\^2|²)([-+]\d*)x([-+]\d+)=0/i
+const findQuad = (x: string) => x.replace(/\s/g, '').replace(/−/g, '-').match(QUAD)
+
+export function rulesReply(input: string, s: AppState, subjectId?: string, earlier: string[] = []): string {
   const t = input.toLowerCase()
+  const wantsWorking = /show me|full working|answer|solve it/.test(t)
+  const quad = findQuad(input) ?? (wantsWorking ? earlier.map(findQuad).reverse().find(Boolean) ?? null : null)
   if (/what should i|what do i|don.?t know how|where do i start|plan|study next|stuck on what/.test(t)) {
     const plan = makePlan(s, Date.now())
     if (!plan.length) return 'Nothing is urgent right now. A good move: take a 10-minute quiz on any subject to keep it fresh.'
     return `Here is your plan for the next ${s.settings.minutesToday} minutes:\n` + plan.map((b, i) => `${i + 1}. ${b.title} (${b.minutes} min). ${b.reason}`).join('\n') + '\nStart with number 1. You can do this.'
   }
-  const quad = input.replace(/\s/g, '').match(/^(-?\d*)x(?:\^2|²)([+-]\d*)x([+-]\d+)=0$/i)
   if (quad) {
     const a = quad[1] === '' ? 1 : quad[1] === '-' ? -1 : +quad[1]
     const b = quad[2] === '+' ? 1 : quad[2] === '-' ? -1 : +quad[2]
     const c = +quad[3]
-    if (s.settings.answerStyle === 'socratic' && !/show me/.test(t))
+    if (s.settings.answerStyle === 'socratic' && !wantsWorking)
       return `Let's find it together. ${a === 1 ? `What two numbers multiply to $${c}$ and add up to $${b}$?` : `Work out the discriminant first: what is $b^2 - 4ac$ here?`} Type "show me" if you want the full working.`
     const d = b * b - 4 * a * c
     if (d < 0) return `$b^2-4ac = ${d}$, which is negative, so there are no real solutions.`
     const r1 = (-b + Math.sqrt(d)) / (2 * a), r2 = (-b - Math.sqrt(d)) / (2 * a)
-    return `Use the quadratic formula.\n$b^2-4ac = ${b * b} - ${4 * a * c} = ${d}$\n$x = \\frac{${-b} \\pm \\sqrt{${d}}}{${2 * a}}$\n$x = ${+r1.toFixed(3)}$ or $x = ${+r2.toFixed(3)}$`
+    const sq = (n: number) => (n < 0 ? `(${n})` : `${n}`)
+    return `Use the quadratic formula with $a = ${a}$, $b = ${b}$, $c = ${c}$.\n$b^2 - 4ac = ${sq(b)}^2 - 4(${a})(${sq(c)}) = ${d}$\n$x = \\dfrac{${-b} \\pm \\sqrt{${d}}}{${2 * a}}$\n$x = ${+r1.toFixed(3)}$ or $x = ${+r2.toFixed(3)}$`
   }
   // find the best matching sentence in the student's own sources
   const srcs = sourcesFor(s, subjectId)
