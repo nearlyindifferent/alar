@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BlobBar } from './components/BlobBar'
 import { Today } from './screens/Today'
+import { Home } from './screens/Home'
 import { go, setFocus, useFocus, useRoute, type Screen } from './lib/nav'
 import { resetToSample, setState, useAlar } from './lib/store'
 import { applyTheme } from './lib/theme'
@@ -64,6 +65,7 @@ function Focus() {
 }
 
 export default function App() {
+  if (new URLSearchParams(location.search).get('shot') === 'home') return <><Home /><BlobBarShot /></>
   const r = useRoute()
   const theme = useAlar((s) => s.settings.theme)
   const toast = useToast()
@@ -103,4 +105,9 @@ export default function App() {
       )}
     </div>
   )
+}
+
+// Shot mode: Blob's panel without the top capsule (the home has its own Blob).
+function BlobBarShot() {
+  return <div className="shot-blob"><BlobBar /></div>
 }

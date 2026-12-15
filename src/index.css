@@ -335,3 +335,15 @@ input, textarea { caret-color: var(--accent); }
   .main { padding-top: 120px; }
   .margin-n { display: none; }
 }
+
+/* ===== Home: Blob, next study item, Start, ask ===== */
+.home { position: fixed; inset: 0; background: #fff; display: grid; place-items: center; overflow: hidden; }
+.home-center { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: -60px; padding: 0 24px; }
+.home-line { font-size: clamp(30px, 4vw, 46px); line-height: 1.1; letter-spacing: -0.045em; font-weight: 500; margin: 28px 0 28px; text-wrap: balance; max-width: 18ch; }
+.home-go { font-size: 16px; padding: 14px 34px; }
+.composer { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); width: min(680px, calc(100vw - 32px)); display: flex; align-items: center; gap: 8px;
+  padding: 7px 7px 7px 24px; border-radius: 999px; background: rgb(255 255 255 / 0.6); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  border: 1px solid rgb(255 255 255 / 0.9); box-shadow: 0 1px 0 #fff inset, 0 18px 50px -18px rgb(0 0 0 / 0.22), 0 0 0 1px rgb(0 0 0 / 0.05); }
+.composer input { flex: 1; border: 0; outline: none; background: none; font-size: 16px; padding: 12px 0; }
+.shot-blob .pill { display: none; }
+.shot-blob .blob-wrap { left: 50%; top: 20px; }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AnimatedLogo } from './AnimatedLogo'
 import { GooeyPill, MotionPaused } from './Gooey'
@@ -55,6 +55,22 @@ function Lab() {
   const [theme, setTheme] = useState<'white' | 'black'>('white')
   const [expanded, setExpanded] = useState('')
   const [paused, setPaused] = useState(false)
+  const [follow, setFollow] = useState(true)
+  const [size, setSize] = useState<number>()
+  const [limit, setLimit] = useState(480)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const width = Math.min(size ?? limit, limit)
+
+  useEffect(() => {
+    // The slider reports rendered SVG pixels, even after expanding the panel.
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.width) {
+        setLimit(Math.max(52, Math.floor(Math.min(contentRect.width, contentRect.height / .64))))
+      }
+    })
+    observer.observe(stageRef.current!)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -64,17 +80,20 @@ function Lab() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  function panel(number: string, title: string, stage: ReactNode, controls: ReactNode) {
+  function panel(number: string, title: string, stage: ReactNode, controls: ReactNode, toolbar?: ReactNode) {
     const full = expanded === title
     const action = full ? 'Collapse' : 'Expand'
     return (
       <section className={full ? 'expanded' : ''} aria-label={title}>
-        <h2><small>{number}</small>{title}</h2>
+        <div className="panel-head">
+          <h2><small>{number}</small>{title}</h2>
+          {toolbar}
+        </div>
         <button className="expand" aria-label={`${action} ${title}`} title={action}
           onClick={() => setExpanded(full ? '' : title)}>
           <Icon name={full ? 'shrink' : 'expand'} />
         </button>
-        <div className="stage">{stage}</div>
+        <div className="stage" ref={toolbar ? stageRef : undefined}>{stage}</div>
         <footer>{controls}</footer>
       </section>
     )
@@ -97,9 +116,27 @@ function Lab() {
       </header>
       <main>
         <MotionPaused value={paused}>
-          {panel('01', 'Blob', <LiquidBlob mood={mood} size={480} />,
+          {panel('01', 'Blob', <LiquidBlob mood={mood} size={width} followPointer={follow} />,
             <Switch options={moods} label="Blob mood" selected={mood}
-              select={value => { setMood(value); setPaused(false) }} />)}
+              select={value => { setMood(value); setPaused(false) }} />,
+            <>
+              <div className="capsule" title="Compact · 52 × 34 px">
+                <LiquidBlob compact mood={mood} followPointer={follow} />
+              </div>
+              <div className="blob-controls">
+                <button role="switch" aria-checked={follow} onClick={() => setFollow(!follow)}>
+                  Follow pointer <span />
+                </button>
+                <label>Size
+                  <input type="range" min="52" max={limit} value={width} aria-label="Blob size"
+                    aria-valuetext={`${width} pixels`} onChange={e => {
+                      const value = e.currentTarget.valueAsNumber
+                      setSize(value === limit ? undefined : value)
+                    }} />
+                  <output>{width} px</output>
+                </label>
+              </div>
+            </>)}
           {panel('02', 'Logo', <AnimatedLogo key={replay} play={mode} size={180} color="currentColor" />,
             <Switch options={modes} label="Logo playback" selected={mode} select={value => {
               setMode(value)

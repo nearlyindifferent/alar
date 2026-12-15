@@ -14,6 +14,7 @@ export function useMotionFrame(
   const paused = useContext(MotionPaused)
   const draw = useEffectEvent(paint)
   const wake = useRef(() => {})
+  const refreshIfIdle = useRef(() => {})
   useLayoutEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)')
     let frame = 0
@@ -37,13 +38,18 @@ export function useMotionFrame(
     }
     media.addEventListener('change', refresh)
     document.addEventListener('visibilitychange', refresh)
-    refresh()
+    refreshIfIdle.current = () => {
+      if (!frame) refresh()
+    }
     return () => {
       cancelAnimationFrame(frame)
       media.removeEventListener('change', refresh)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [input, paused])
+  }, [paused])
+  // A moving target can change every render. Keep a running clock intact,
+  // but repaint a sleeping or reduced-motion pose when its input changes.
+  useLayoutEffect(() => refreshIfIdle.current(), [input, paused])
   return wake
 }
 

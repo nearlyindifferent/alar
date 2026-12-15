@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Motion lab · alar</title>
     <style>
-      :root { --accent: oklch(0.48 0.27 266); font-family: 'Space Grotesk', system-ui, sans-serif; }
+      :root { --accent: #1737E0; font-family: 'Space Grotesk', system-ui, sans-serif; }
       * { box-sizing: border-box; }
       body, h1, h2 { margin: 0; }
       .lab {
@@ -30,7 +30,9 @@
       button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
       button:hover { background: var(--hover); }
       header, main { max-width: 1180px; margin: auto; }
-      header, .brand, nav, h2, .hint { display: flex; align-items: center; }
+      header, .brand, nav, h2, .hint, .panel-head, .blob-controls, .blob-controls label {
+        display: flex; align-items: center;
+      }
       header { height: clamp(82px, 11svh, 112px); justify-content: space-between; }
       .brand { font-size: 35px; font-weight: 500; letter-spacing: -.075em; line-height: 1; gap: 6px; }
       h1 {
@@ -61,13 +63,36 @@
       }
       h2 { font-size: 21px; font-weight: 500; letter-spacing: -.045em; gap: 12px; padding-left: 6px; }
       h2 small { font-size: 12px; letter-spacing: .06em; font-weight: 500; color: var(--quiet); }
+      .panel-head { gap: 18px; padding-right: 54px; }
+      .capsule {
+        display: grid; place-items: center; width: 76px; height: 38px;
+        background: var(--bg); border-radius: 30px; border: 1px solid var(--line);
+      }
+      .black section:first-child, .black .capsule { background: #303030; }
+      .blob-controls {
+        gap: 22px; margin-left: auto; font-size: 13px; letter-spacing: -.02em; font-weight: 500;
+      }
+      .blob-controls button { gap: 9px; letter-spacing: inherit; height: 34px; }
+      .blob-controls button:hover { background: none; color: var(--quiet); }
+      .blob-controls button span {
+        display: flex; align-items: center; padding: 3px; width: 32px; height: 19px;
+        border-radius: 20px; background: var(--quiet);
+      }
+      .blob-controls button span::after {
+        content: ''; width: 13px; height: 13px; border-radius: 50%; background: white;
+      }
+      .blob-controls button[aria-checked=true] span { background: var(--ink); justify-content: flex-end; }
+      .blob-controls button[aria-checked=true] span::after { background: var(--bg); }
+      .blob-controls label { gap: 10px; border-left: 1px solid var(--line); padding-left: 22px; }
+      .blob-controls input { width: clamp(90px, 11vw, 158px); margin: 0; accent-color: var(--ink); cursor: pointer; }
+      .blob-controls output { width: 48px; color: var(--quiet); font-variant-numeric: tabular-nums; }
       .expand { width: 36px; height: 36px; position: absolute; top: 15px; right: 14px; color: var(--quiet); }
       .expand:hover { color: var(--ink); }
       .stage { position: relative; display: grid; place-items: center; }
       .stage > svg {
         position: absolute; width: 88%; height: 85%; max-width: 100%; overflow: visible;
       }
-      section:first-child .stage > svg { width: 100%; height: 94%; }
+      section:first-child .stage > svg { width: revert; height: revert; }
       footer { display: flex; align-items: center; justify-content: center; }
       .hint { font-size: 14px; color: var(--quiet); gap: 8px; letter-spacing: -.02em; }
       main:has(.expanded) section:not(.expanded) { display: none; }
@@ -88,7 +113,12 @@
         nav { gap: 6px; }
         nav .switch button { padding: 0; width: 30px; }
         nav .switch span { display: none; }
-        section:first-child { height: 320px; }
+        section:first-child { height: 366px; grid-template-rows: 84px 1fr 46px; }
+        .panel-head { flex-wrap: wrap; padding-right: 0; gap: 2px 14px; }
+        .blob-controls { width: 100%; justify-content: center; gap: 12px; font-size: 12px; }
+        .blob-controls label { gap: 6px; padding-left: 12px; }
+        .blob-controls input { width: clamp(54px, 19vw, 110px); }
+        .blob-controls output { width: 40px; }
         section { height: 278px; border-radius: 18px; padding: 8px 10px 16px; }
         .expand { top: 11px; right: 10px; }
         .switch button { padding: 0 10px; font-size: 13px; }
@@ -103,7 +133,7 @@
           flex: 1; height: 52px; flex-direction: column; gap: 3px; padding: 0;
           font-size: clamp(10px, 2.9vw, 13px); border-radius: 14px;
         }
-        section:first-child { grid-template-rows: 42px 1fr 60px; }
+        section:first-child { grid-template-rows: 84px 1fr 60px; }
       }
     </style>
   </head>

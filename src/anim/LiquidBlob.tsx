@@ -1,39 +1,53 @@
-import { useRef } from 'react'
-import { liquidArm, smooth, useMotionFrame } from './Gooey'
+import { useEffect, useRef } from 'react'
+import { liquidArm, smooth, spring, useMotionFrame } from './Gooey'
 
 type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy'
-type BlobProps = { mood: Mood; size?: number; color?: string }
+type BlobProps = {
+  mood: Mood
+  size?: number
+  compact?: boolean
+  followPointer?: boolean
+  /** Normalized direction. Positive points right and down. Overrides the pointer. */
+  lookAt?: { x: number; y: number }
+}
 const { sin, cos, PI, exp } = Math
 const sides = [-1, 1]
+const radius = 34.3
+const restReach = 52.4
+const halfBridge = 3.6
+const halfLens = 9.75
+const lensOffset = Math.asin((halfBridge + halfLens) / radius)
+// Project the bridge on a smaller sphere to leave room for the frame at full turn.
+const faceRadius = 23
+const clamp = (n: number) => Math.max(-1, Math.min(1, n))
 
 // Distances are in tenths of a pixel in the original Procreate drawing.
 // Below 44 the dot flows into the body. Above 54 the neck pinches to a
 // thread before release. The free drop rounds out as it takes up the neck.
 function arm(reach: number) {
-  if (reach <= 34.3) return ''
+  if (reach <= radius) return ''
   if (reach >= 60) {
     const r = 8.6 + .65 * smooth((reach - 60) / 3)
     return `M${reach - r} 0a${r} ${r} 0 1 1 ${2*r} 0a${r} ${r} 0 1 1 ${-2*r} 0`
   }
-  const extension = Math.min(1, (reach - 34.3) / 18.1)
+  const extension = Math.min(1, (reach - radius) / 18.1)
   const pinch = 1 - smooth((reach - 54) / 6)
   const r = 8.6 * extension * (1.85 - .85 * extension)
-  return liquidArm(34.3, reach, r, .36 * Math.sqrt(extension) * pinch,
+  return liquidArm(radius, reach, r, .36 * Math.sqrt(extension) * pinch,
     (.56 + .6 * (1 - extension)) * pinch, 5.6 * extension * pinch)
 }
 
 function rest() {
   return {
-    left: 52.4, right: 52.4, leftY: 0, rightY: 0, angle: 0,
-    x: 0, y: 0, tilt: 0, size: 1, stretch: 1, gaze: 0, dots: 0,
+    left: restReach, right: restReach, leftY: 0, rightY: 0, angle: 0,
+    x: 0, y: 0, tilt: 0, size: 1, strain: 0, gazeX: 0, gazeY: 0, hop: 0,
   }
 }
 
+// A1's slow pull and damped return, applied only to the droplets.
 function idleGesture(t: number, tuck: boolean) {
-  if (t < 0) return 0
   const start = smooth(t / (tuck ? .72 : .91))
   const back = Math.max(0, t - 1.52)
-  // A soft pull out, then a quicker, lightly underdamped return.
   const snap = exp(-7 * back) * (cos(11 * back) + 7 / 11 * sin(11 * back))
   return (tuck ? -21 : 15) * start * snap
 }
@@ -41,7 +55,8 @@ function idleGesture(t: number, tuck: boolean) {
 function initialMotion(mood: Mood) {
   return {
     mood, time: 0, pose: rest(), from: rest(), changing: false,
-    next: 1.65, side: 1, tuck: false, count: 0, blink: 3.1,
+    jump: .12, curious: 0, tilt: -7,
+    next: 1.65, side: 1, tuck: false, count: 0,
   }
 }
 
@@ -65,19 +80,29 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean) {
       const follow = state.tuck ? idleGesture(elapsed - .12, true) : 0
       p.left += state.side < 0 ? pull : follow
       p.right += state.side > 0 ? pull : follow
-      if (state.tuck) p.size -= .003 * pull
-      else {
-        p.gaze = state.side * pull * .12
-        p.x = -p.gaze * .7
+      if (!state.tuck) {
         const drift = .55 * pull * sin(2.5 * elapsed + .25)
         if (state.side < 0) p.leftY += drift
         else p.rightY += drift
       }
+      if (!state.curious) state.curious = 3 + Math.random() * 4
+      if (t > state.curious + 2) {
+        state.curious = t + 4 + Math.random() * 7
+        state.tilt = (Math.random() < .5 ? -1 : 1) * (5 + Math.random() * 4)
+      }
+      const lean = t - state.curious
+      p.tilt = state.tilt * smooth(lean / .46) * smooth((1.95 - lean) / .86)
+      p.gazeX = .16 * sin(.94 * t) + .08 * sin(1.63 * t) + .046 * p.tilt
+      p.gazeY = .15 * sin(1.17 * t) - .025 * Math.abs(p.tilt)
+      p.strain = .013 * breath
+      p.x = 1.1 * sin(.88 * t + .45 * sin(1.4 * t))
+      p.y += .48 * sin(1.32 * t)
       break
     }
     case 'listening':
       p.tilt = -8 + 1.3 * sin(2.7 * t)
-      p.gaze = 3.3
+      p.gazeX = .42
+      p.gazeY = -.22
       p.x = 3.6
       p.y -= 1.8
       p.size += .043 + .027 * sin(5.5 * t)
@@ -86,7 +111,8 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean) {
       p.rightY -= 9
       break
     case 'thinking':
-      p.dots = 1
+      p.gazeX = -.47 + .14 * sin(1.95 * t)
+      p.gazeY = -.6
       // Release on the wide axis and gather at the poles so the orbit
       // stays inside the same short frame, including in the app's mini pill.
       p.angle = reduced ? -.55 : 1.95 * t + .1 * sin(3.9 * t)
@@ -98,20 +124,21 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean) {
     case 'talking': {
       const beat = 14 * t + .7 * sin(5.6 * t)
       const voice = .65 + .35 * sin(3.8 * t)
-      p.stretch += reduced ? .06 : voice * (.09 * sin(beat) + .036 * sin(beat * 1.62))
-      p.y -= (p.stretch - 1) * 21
+      p.strain = reduced ? .05 : voice * (.066 * sin(beat) + .024 * sin(beat * 1.62))
+      p.y -= p.strain * 12
       p.leftY += 3.6 * voice * sin(beat - .92)
       p.rightY += 4 * voice * sin(beat - 1.46)
       break
     }
     case 'happy': {
-      const phase = t % 2.65
+      if (t > state.jump + 1.1) state.jump = t + .8 + Math.random() * 1.55
+      const phase = t - state.jump
       const air = Math.max(0, Math.min(1, (phase - .19) / .54))
-      const hop = reduced ? .62 : 4 * air * (1 - air)
-      const squash = (at: number) => exp(-(((phase - at) / .085) ** 2))
-      p.stretch += .065 * hop - .105 * (squash(.13) + squash(.77))
-      p.y += -13 * hop + 30 * (1 - p.stretch)
+      const hop = p.hop = reduced ? .62 : 4 * air * (1 - air)
+      p.strain = reduced ? .04 : -.12 * exp(-(((phase - .085) / .082) ** 2))
+      p.y -= 13 * hop
       p.tilt = -4 * hop
+      p.gazeY = -.32 * hop
       p.leftY -= 4 + 10 * hop
       p.rightY -= 5 + 12 * hop
       break
@@ -128,15 +155,78 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean) {
   return p
 }
 
-export function LiquidBlob({ mood, size = 120, color = 'var(--accent, oklch(0.48 0.27 266))' }: BlobProps) {
+function dynamics() {
+  return {
+    turnX: spring(), turnY: spring(), width: spring(), height: spring(),
+    velocity: 0, impact: 0, blinkIn: 0,
+  }
+}
+
+// Sample the unscaled pose so the springs never feed their own velocity back in.
+function deform(mass: ReturnType<typeof dynamics>, p: ReturnType<typeof rest>,
+  previous: ReturnType<typeof rest>, dt: number, reduced: boolean) {
+  if (reduced) mass.velocity = mass.impact = 0
+  else if (dt) {
+    const velocity = (p.y - previous.y) / dt
+    mass.impact *= exp(-16 * dt)
+    if (previous.hop > 0 && p.hop === 0) {
+      mass.impact = .24 * clamp(Math.max(0, mass.velocity) / 95)
+    }
+    mass.velocity = velocity
+  }
+  const strain = p.strain + .078 * Math.abs(clamp(mass.velocity / 95)) - mass.impact
+  const sx = 1 + mass.width(-.83 * strain, dt, 14, 19, reduced)
+  const sy = 1 + mass.height(strain, dt, 15, 22, reduced)
+  return { sx, sy }
+}
+
+// One timer per character, independent of mood changes.
+function blink(mass: ReturnType<typeof dynamics>, dt: number, reduced: boolean) {
+  if (reduced) return 1
+  if (!mass.blinkIn) mass.blinkIn = 1.4 + Math.random() * 3
+  mass.blinkIn -= dt
+  if (mass.blinkIn < -.13) mass.blinkIn = 2.1 + Math.random() * 4.5
+  return .04 + .96 * smooth((Math.abs(mass.blinkIn) - .021) / (mass.blinkIn > 0 ? .067 : .1))
+}
+
+export function LiquidBlob({
+  mood, compact = false, size = compact ? 52 : 120,
+  followPointer = false, lookAt,
+}: BlobProps) {
+  const svg = useRef<SVGSVGElement>(null)
   const body = useRef<SVGGElement>(null)
   const face = useRef<SVGGElement>(null)
-  const eyes = useRef<SVGGElement>(null)
-  const dots = useRef<SVGGElement>(null)
+  const drops = useRef<SVGGElement>(null)
   const motion = useRef(initialMotion(mood))
+  const mass = useRef(dynamics())
+  const pointer = useRef<{ x: number; y: number } | null>(null)
+  const track = followPointer && !lookAt
+  useEffect(() => {
+    if (!track) return
+    function move(e: PointerEvent) {
+      const { left, top, width, height } = svg.current!.getBoundingClientRect()
+      const range = Math.max(96, width * .56)
+      pointer.current = {
+        x: (e.clientX - left - width / 2) / range,
+        y: (e.clientY - top - height / 2) / (range * .76),
+      }
+    }
+    function reset() { pointer.current = null }
+    window.addEventListener('pointermove', move, { passive: true })
+    document.documentElement.addEventListener('pointerleave', reset)
+    window.addEventListener('blur', reset)
+    return () => {
+      reset()
+      window.removeEventListener('pointermove', move)
+      document.documentElement.removeEventListener('pointerleave', reset)
+      window.removeEventListener('blur', reset)
+    }
+  }, [track])
+
   useMotionFrame((dt, reduced) => {
+    const previous = motion.current.pose
     if (motion.current.mood !== mood) {
-      const from = { ...motion.current.pose }
+      const from = { ...previous }
       from.angle = Math.atan2(sin(from.angle), cos(from.angle))
       if (Math.abs(from.angle) > PI / 2) {
         // The two arms are interchangeable. Return along the shorter arc.
@@ -144,57 +234,66 @@ export function LiquidBlob({ mood, size = 120, color = 'var(--accent, oklch(0.48
         const left = from.left
         from.left = from.right
         from.right = left
+        const leftY = from.leftY
+        from.leftY = -from.rightY
+        from.rightY = -leftY
       }
-      motion.current = { ...initialMotion(mood), from, changing: true }
+      motion.current = { ...initialMotion(mood), from, pose: from, changing: true }
     }
     const state = motion.current
+    if (reduced) state.changing = false
     state.time += dt
-    const t = state.time
     const p = state.pose = poseAt(state, reduced)
+    const { sx, sy } = deform(mass.current, p, previous, dt, reduced)
+    const target = lookAt ?? (track && !reduced ? pointer.current : null)
+    // Ease the turn at high pitch to keep the glasses inside the silhouette.
+    const snap = reduced || (state.time === 0 && !state.changing)
+    const turnX = mass.current.turnX(clamp(target?.x ?? p.gazeX), dt, 15, 9, snap)
+    const turnY = mass.current.turnY(clamp(target?.y ?? p.gazeY), dt, 15, 9, snap)
+    const pitch = -.12 + .32 * clamp(turnY)
+    const yaw = (.66 - 1.2 * pitch ** 2) * clamp(turnX)
+    const y = p.y + (1 - sy) * 25 * (1 - p.hop)
     body.current!.setAttribute('transform',
-      `translate(${p.x} ${p.y}) rotate(${p.tilt}) scale(${p.size / p.stretch} ${p.size * p.stretch})`)
+      `translate(${p.x} ${y}) rotate(${p.tilt}) scale(${p.size * sx} ${p.size * sy})`)
+
+    const open = blink(mass.current, dt, reduced)
+    const faceX = faceRadius * cos(pitch) * sin(yaw)
+    const faceY = 2 + faceRadius * sin(pitch)
+    face.current!.setAttribute('transform', `translate(${faceX} ${faceY})`)
+    // Flatten the curve without thinning its white stroke or squashing the glasses.
+    const end = 1.1 * open, bend = -1.65 * open, peak = -3.25 * open
+    const eye = `M-4.85 ${end} C-2.65 ${bend} -1.65 ${peak} 0 ${peak} S2.65 ${bend} 4.85 ${end}`
     sides.forEach((side, i) => {
+      // Scale the far lens about its bridge joint, keeping the near lens full width.
+      const width = side * yaw > 0 ? cos(yaw + side * lensOffset) / cos(lensOffset) : 1
+      const lens = face.current!.children[i]
+      const x = side * (halfBridge + halfLens * width)
+      lens.setAttribute('transform', `translate(${x} 0) scale(${width} 1)`)
+      lens.children[1].setAttribute('d', eye)
+
       const reach = side < 0 ? p.left : p.right
       const lift = side < 0 ? p.leftY : p.rightY
       const angle = p.angle + Math.atan2(lift, side * reach)
-      const path = body.current!.children[i + 1]
+      const path = drops.current!.children[i]
+      if (reach !== (side < 0 ? previous.left : previous.right)) path.setAttribute('d', arm(reach))
       path.setAttribute('transform', `rotate(${angle * 180 / PI})`)
-      path.setAttribute('d', arm(reach))
     })
-    // Cancel the body's stretch so the lenses stay rigid.
-    face.current!.setAttribute('transform', `translate(${p.gaze} -.85) scale(${p.stretch} ${1 / p.stretch})`)
-    if (t > state.blink + .14) state.blink = t + 3 + Math.random() * 3.8
-    const blink = reduced ? 1 : 1 - .94 * exp(-(((t - state.blink) / .063) ** 2))
-    eyes.current!.setAttribute('transform', `scale(1 ${blink * (1 - p.dots)})`)
-    dots.current!.setAttribute('opacity', String(p.dots))
-    if (p.dots) {
-      for (let i = 0; i < 3; i++) {
-        const wave = reduced ? 1 : .81 + .19 * cos(t * 6 - i * 1.22)
-        dots.current!.children[i].setAttribute('r', String(2.18 * wave))
-      }
-    }
-  }, mood)
+  }, `${mood}/${lookAt?.x}/${lookAt?.y}`)
 
   return (
-    <svg role="img" aria-label={`Blob, ${mood}`} width={size} height={size * .64}
-      viewBox="-80 -51.2 160 102.4" style={{ overflow: 'visible' }}>
-      <g ref={body}>
-        <circle r="34.3" fill={color} />
-        <path fill={color} d={arm(52.4)} transform="rotate(180)" />
-        <path fill={color} d={arm(52.4)} />
-        <g ref={face}>
-          <g fill="none" stroke="#000" strokeWidth="2.65">
-            <rect x="-23.1" y="-13.8" width="19.5" height="27.6" rx="6.5" />
-            <rect x="3.6" y="-13.8" width="19.5" height="27.6" rx="6.5" />
-            <path d="M-3.6 0H3.6" />
-          </g>
-          <g ref={eyes} fill="none" stroke="#fff" strokeLinecap="round" strokeWidth="3.85">
-            {sides.map(side => <path key={side} transform={`translate(${13.2 * side} 0)`}
-              d="M-4.85 1.1C-2.65 -1.65 -1.65 -3.25 0 -3.25S2.65 -1.65 4.85 1.1" />)}
-          </g>
-          <g ref={dots} fill="#fff" opacity="0">
-            <circle cx="-13.2" r="2.18" /><circle r="2.18" /><circle cx="13.2" r="2.18" />
-          </g>
+    <svg ref={svg} role="img" aria-label={`Blob, ${mood}`} width={size} height={compact ? size * 34 / 52 : size * .64}
+      viewBox={compact ? '-69 -45 138 90' : '-80 -51.2 160 102.4'} style={{ overflow: 'visible' }}>
+      <g ref={body} fill="var(--accent, #1737E0)">
+        <circle r={radius} />
+        <g ref={drops}><path d={arm(restReach)} /><path d={arm(restReach)} /></g>
+        <g ref={face} fill="none" stroke="#000" strokeWidth={compact ? 3.2 : 2.65}>
+          {sides.map(side => (
+            <g key={side}>
+              <rect x={-halfLens} y="-13.8" width={2 * halfLens} height="27.6" rx="6.5" />
+              <path stroke="#fff" strokeLinecap="round" strokeWidth={compact ? 4.2 : 3.85} />
+            </g>
+          ))}
+          <path d={`M${-halfBridge} 0H${halfBridge}`} />
         </g>
       </g>
     </svg>
