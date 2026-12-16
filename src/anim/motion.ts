@@ -1,4 +1,3 @@
-import { useLayoutEffect, useRef, useState } from 'react'
 
 const ease = 'cubic-bezier(.22,.6,.35,1)'
 export const panelDuration = 540
@@ -15,39 +14,6 @@ export function offset(from: DOMRect, to: DOMRect, units = 1) {
 
 export function play(el: Element, frames: Keyframe[], duration: number, delay = 0, fill: FillMode = 'backwards') {
   return el.animate(frames, { duration, delay, easing: ease, fill })
-}
-
-// Keep the real nav (including its scroll position) until the slide finishes.
-export function useSidebar(open: boolean, subject: string) {
-  const ref = useRef<HTMLElement>(null)
-  const seen = useRef(new Set<string>())
-  const [mounted, mount] = useState(open)
-  if (open && !mounted) mount(true)
-  if (!open && mounted && reduced()) mount(false)
-
-  useLayoutEffect(() => {
-    const nav = ref.current
-    if (!nav || reduced()) return
-    const hidden = { transform: 'translateX(calc(-100% - 12px))', opacity: 0 }
-    const shown = { transform: 'none', opacity: 1 }
-    const current = getComputedStyle(nav)
-    const from = nav.getAnimations().length
-      ? { transform: current.transform, opacity: current.opacity }
-      : open ? hidden : shown
-    nav.getAnimations().forEach(a => a.cancel())
-    const motion = play(nav, [from, open ? shown : hidden], panelDuration, 0, open ? 'none' : 'forwards')
-    if (!open) motion.onfinish = () => mount(false)
-    return () => { motion.onfinish = null }
-  }, [open])
-
-  useLayoutEffect(() => {
-    if (!open || !ref.current || reduced()) return
-    const list = ref.current.querySelector('.sb-list')!
-    const arrival = seen.current.has(subject) ? null : list.querySelector('[data-newest]')
-    stagger(list.children, 160, arrival)
-    if (arrival) seen.current.add(subject)
-  }, [open, subject])
-  return { ref, mounted }
 }
 
 export function stagger(items: HTMLCollection, delay: number, arrival: Element | null = null) {

@@ -152,7 +152,6 @@ async function pngOf(elements: readonly El[]): Promise<string | undefined> {
   const blob = await exportToBlob({ elements: elements as never, appState: { exportBackground: true, viewBackgroundColor: '#ffffff' }, files: null, mimeType: 'image/png', maxWidthOrHeight: 1200 })
   return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(blob) })
 }
-export const drawingPng = (scene?: string) => pngOf(JSON.parse(scene || '[]'))
 
 const I = (d: string) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
 const TOOLS = [

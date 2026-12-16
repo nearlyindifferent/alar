@@ -1,9 +1,13 @@
-import katex from 'katex'
-import { Fragment } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { getState } from '../lib/store'
 import { sourcesFor } from '../lib/blob'
 
+// katex is big, so it loads beside the app instead of inside it; maths shows as plain text for that moment.
+let katex: typeof import('katex').default | null = null
+const katexReady = import('katex').then((m) => { katex = m.default })
+
 function tex(src: string, key: string | number) {
+  if (!katex) return <code key={key}>{src}</code>
   try {
     return <span key={key} dangerouslySetInnerHTML={{ __html: katex.renderToString(src, { throwOnError: false }) }} />
   } catch {
@@ -11,18 +15,10 @@ function tex(src: string, key: string | number) {
   }
 }
 
-/** Open the cited source and highlight the sentence that best matches the answer. */
-export function openCitation(n: number, subjectId: string | undefined, around: string) {
+/** Open the cited source as a tab. */
+export function openCitation(n: number, subjectId: string | undefined) {
   const src = sourcesFor(getState(), subjectId)[n - 1]
   if (!src) return
-  const ws = new Set(around.toLowerCase().match(/[a-z]{4,}/g) ?? [])
-  let best = ''
-  let score = -1
-  for (const s of src.text.split(/(?<=[.!?])\s+|\n/)) {
-    const sc = (s.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => ws.has(w)).length
-    if (sc > score) [best, score] = [s.trim(), sc]
-  }
-  void best
   window.dispatchEvent(new CustomEvent('alar:open', { detail: src.id })) // Home opens the source as a tab
 }
 
@@ -36,7 +32,7 @@ function Line({ text, subjectId }: { text: string; subjectId?: string }) {
         const c = p.match(/^\[(\d+)\]$/)
         if (c)
           return (
-            <button key={i} className="cite" title="Open this source" onClick={() => openCitation(+c[1], subjectId, text)}>
+            <button key={i} className="cite" title="Open this source" onClick={() => openCitation(+c[1], subjectId)}>
               {c[1]}
             </button>
           )
@@ -49,6 +45,8 @@ function Line({ text, subjectId }: { text: string; subjectId?: string }) {
 
 /** Answers with 2+ maths lines are "written out" on lined paper, line by line, in handwriting. */
 export function Rich({ text, subjectId }: { text: string; subjectId?: string }) {
+  const [, loaded] = useState(!!katex)
+  useEffect(() => { if (!katex) void katexReady.then(() => loaded(true)) }, [])
   const lines = text.split('\n')
   const mathy = lines.filter((l) => /\$[^$]+\$/.test(l)).length >= 2
   if (mathy)

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { AppState } from './types'
-import { emptyState, sampleState } from './sample'
+import { sampleState } from './sample'
 
 const KEY = 'alar.state.v1'
 const ARCHIVE_DAYS = 30
@@ -56,6 +56,5 @@ export function useAlar<T>(pick: (s: AppState) => T): T {
 }
 
 export const resetToSample = () => setState(() => sampleState(Date.now()))
-export const startFresh = () => setState(() => emptyState(Date.now()))
 
 export const uid = () => Math.random().toString(36).slice(2, 10)

@@ -5,12 +5,12 @@ import { sampleState } from './sample'
 const s = sampleState(Date.now())
 const board = 'Mitochondria are where aerobic respiration releases energy.\nChloroplasts absorb light for photosynthesis.\n3 × 4 = 12\n5 + 5 = 11'
 
-test('offline board answers respond to what is on the board', () => {
-  expect(boardRules('Explain this board', board, s, 'bio')).toContain('Mitochondria')
-  expect(boardRules('Check my working', board, s, 'bio')).toMatch(/3 × 4 = 12: correct[\s\S]*5 \+ 5 = 11: WRONG, it is 10/)
-  const quiz = boardRules('Quiz me on this', board, s, 'bio')
+test('offline board answers respond to what is on the board', async () => {
+  expect(await boardRules('Explain this board', board, s, 'bio')).toContain('Mitochondria')
+  expect(await boardRules('Check my working', board, s, 'bio')).toMatch(/3 × 4 = 12: correct[\s\S]*5 \+ 5 = 11: WRONG, it is 10/)
+  const quiz = await boardRules('Quiz me on this', board, s, 'bio')
   expect(quiz).toContain('Quick question:')
-  expect(boardRules('answer', board + '\nBlob: ' + quiz, s, 'bio')).toMatch(/^The answer is [ABCD]\)/)
+  expect(await boardRules('answer', board + '\nBlob: ' + quiz, s, 'bio')).toMatch(/^The answer is [ABCD]\)/)
 })
 
 test('diagrams from the AI are kept small and only link real boxes', () => {
@@ -20,9 +20,9 @@ test('diagrams from the AI are kept small and only link real boxes', () => {
   expect(cleanDiagram({ nodes: 'nope' })).toBeUndefined()
 })
 
-test('the board wraps long lines; offline answers read them as whole sentences and skip Blob talk', () => {
+test('the board wraps long lines; offline answers read them as whole sentences and skip Blob talk', async () => {
   const wrapped = 'When you multiply powers of the same base, add the indices: a^m\n× a^n = a^m+n.\n\nBlob: Here is a long answer that\nwraps onto a second line.'
-  const out = boardRules('Explain this board', wrapped, s, 'math')
+  const out = await boardRules('Explain this board', wrapped, s, 'math')
   expect(out).toContain('add the indices: a^m × a^n = a^m+n.')
   expect(out).not.toContain('wraps onto')
 })

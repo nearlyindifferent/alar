@@ -1,36 +1,7 @@
-import { useSyncExternalStore } from 'react'
-import { getState, setState, uid } from './store'
+import { getState, uid } from './store'
 import { makePlan, topicScores } from './planner'
-import { checkMaths } from './check'
 import type { AppState, QuizQuestion } from './types'
 import { cleanDrawing, svgDrawing, type Drawing } from './sketch'
-
-// ---------- Blob's UI state (one character: chat + status + mood) ----------
-export type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy'
-export interface Msg {
-  id: string
-  role: 'user' | 'assistant'
-  content: string
-  brain?: 'openrouter' | 'codex' | 'rules'
-  subjectId?: string
-}
-interface BlobUI {
-  open: boolean
-  mood: Mood
-  status: string // background work line, '' when idle
-  msgs: Msg[]
-}
-let ui: BlobUI = { open: false, mood: 'idle', status: '', msgs: [] }
-const subs = new Set<() => void>()
-export function setBlob(p: Partial<BlobUI>) {
-  ui = { ...ui, ...p }
-  subs.forEach((f) => f())
-}
-export const useBlob = () =>
-  useSyncExternalStore(
-    (f) => (subs.add(f), () => subs.delete(f)),
-    () => ui,
-  )
 
 // ---------- prompt ----------
 const STYLE: Record<AppState['settings']['answerStyle'], string> = {
@@ -90,26 +61,6 @@ export async function readImage(image: string): Promise<string> {
   return r.text.trim()
 }
 
-/** image: a PNG data URL of the student's drawing, so Blob can read it. */
-export async function askBlob(text: string, subjectId?: string, chapter?: string, image?: string) {
-  const s = getState()
-  const user: Msg = { id: uid(), role: 'user', content: text, subjectId }
-  setBlob({ open: true, msgs: [...ui.msgs, user], mood: 'thinking' })
-  let reply: Msg
-  try {
-    const history = [...ui.msgs].slice(-10).map((m) => ({ role: m.role, content: m.content }))
-    const r = await callBrain(systemPrompt(s, subjectId, chapter) + (image ? '\nThe student attached their drawing from this note. Read it (handwriting, diagrams, maths) and use it.' : ''), history, false, false, image)
-    reply = { id: uid(), role: 'assistant', content: r.text, brain: r.brain, subjectId }
-  } catch (e) {
-    const note = e instanceof BrainDown && e.limit ? '\n\n(Live AI has hit its usage limit, so I am in offline mode for now. Try again later.)' : ''
-    const earlier = ui.msgs.filter((m) => m.role === 'user').map((m) => m.content)
-    reply = { id: uid(), role: 'assistant', content: rulesReply(text, s, subjectId, earlier, chapter) + note, brain: 'rules', subjectId }
-  }
-  setBlob({ msgs: [...ui.msgs, reply], mood: 'talking' })
-  speak(reply.content)
-  setTimeout(() => ui.mood === 'talking' && setBlob({ mood: 'idle' }), 2500)
-}
-
 // ---------- rules mode: reacts to the actual input, no AI service needed ----------
 const words = (t: string) => t.toLowerCase().match(/[a-z0-9²]+/g) ?? []
 
@@ -154,55 +105,6 @@ export function rulesReply(input: string, s: AppState, subjectId?: string, earli
   return `I couldn't find that in your notes. Add a source for this topic and I'll answer from it, or ask "what should I study next?"`
 }
 
-// ---------- voice out (browser speech; Gemini TTS later) ----------
-export function speak(text: string) {
-  if (!getState().settings.voice || !('speechSynthesis' in window)) return
-  const clean = text.replace(/\$[^$]*\$/g, ' the formula ').replace(/\[\d+\]/g, '')
-  const u = new SpeechSynthesisUtterance(clean.slice(0, 600))
-  u.rate = 1.05
-  speechSynthesis.cancel()
-  speechSynthesis.speak(u)
-}
-
-// ---------- "main course": background jobs ----------
-export async function makeQuizFromSource(sourceId: string) {
-  const s = getState()
-  const src = s.sources.find((x) => x.id === sourceId)
-  if (!src) return 0
-  const subj = s.subjects.find((x) => x.id === src.subjectId)
-  setBlob({ status: `Making a quiz from "${src.title}"`, mood: 'thinking' })
-  let qs: QuizQuestion[] = []
-  try {
-    const r = await callBrain(
-      'You write multiple-choice quiz questions for an O Level student, ONLY from the given notes. Reply with JSON: {"topic": string, "questions": [{"q": string, "options": [4 strings], "answer": index 0-3, "why": string}]}. Exactly 5 questions.',
-      [{ role: 'user', content: `Subject: ${subj?.name}\nNotes:\n${src.text.slice(0, 6000)}` }],
-      true,
-      true,
-    )
-    qs = parseQuiz(r.text, src.subjectId)
-    if (!qs.length) throw new Error('bad json')
-  } catch {
-    qs = clozeQuiz(src.text, src.subjectId, src.title)
-  }
-  setState((st) => ({ ...st, questions: [...st.questions, ...qs] }))
-  setBlob({ status: '', mood: 'happy' })
-  setTimeout(() => ui.mood === 'happy' && setBlob({ mood: 'idle' }), 2000)
-  return qs.length
-}
-
-export function parseQuiz(text: string, subjectId: string): QuizQuestion[] {
-  try {
-    const j = JSON.parse(text.replace(/^```(json)?|```$/g, '').trim())
-    const topic = String(j.topic || 'Notes')
-    return (j.questions || [])
-      .filter((q: any) => typeof q.q === 'string' && Array.isArray(q.options) && q.options.length === 4 && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < 4)
-      .map((q: any) => ({ id: uid(), subjectId, topic, q: q.q, options: q.options.map(String), answer: q.answer, why: String(q.why || ''), origin: 'ai' as const }))
-  } catch {
-    return []
-  }
-}
-
-/** Offline fallback: fill-the-gap questions built from the student's own sentences. */
 export function clozeQuiz(text: string, subjectId: string, title: string): QuizQuestion[] {
   const sentences = text.split(/(?<=[.!?])\s+|\n/).map((x) => x.trim()).filter((x) => x.split(' ').length >= 6)
   const vocab = [...new Set(words(text).filter((w) => w.length > 5))]
@@ -270,12 +172,12 @@ picture: a real illustration is made from your description and placed next to yo
     }
     return { text: r.text, brain: r.brain }
   } catch {
-    return { text: boardRules(question, board, s, subjectId, chapter), brain: 'rules' }
+    return { text: await boardRules(question, board, s, subjectId, chapter), brain: 'rules' }
   }
 }
 
 /** Offline answers on a board. They work from what is on the board, so they respond to the student's own work. */
-export function boardRules(question: string, board: string, s: AppState, subjectId?: string, chapter?: string): string {
+export async function boardRules(question: string, board: string, s: AppState, subjectId?: string, chapter?: string): Promise<string> {
   // Blocks are separated by a blank line. Drop the You/Blob talk, and rejoin lines the board wrapped mid-sentence.
   const notes = board.split(/\n{2,}/).filter((b) => !/^\s*(You|Blob):/.test(b)).join('\n')
     .replace(/([^\n.!?:])\n(?=[a-z(×=+^-])/g, '$1 ')
@@ -295,6 +197,7 @@ export function boardRules(question: string, board: string, s: AppState, subject
     return `The answer is ${'ABCD'[quiz.answer]}) ${quiz.options[quiz.answer]}. ${quiz.why}`
   }
   if (/check (my|the) working|check my (maths|math|sums)/.test(q)) {
+    const { checkMaths } = await import('./check') // mathjs is big: load it only when asked
     const found = checkMaths('', notes)
     if (!found.length) return 'I could not find sums with numbers to check. Write them like 3 × 4 = 12, one per line.'
     return 'I checked each sum with a calculator:\n' + found.join('\n')

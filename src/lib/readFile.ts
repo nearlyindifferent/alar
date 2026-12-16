@@ -1,8 +1,8 @@
-import * as pdfjs from 'pdfjs-dist'
+
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { readImage } from './blob'
 
-pdfjs.GlobalWorkerOptions.workerSrc = worker
+
 
 export type ReadFile = { title: string; kind: 'pdf' | 'text'; text: string }
 
@@ -40,6 +40,8 @@ export async function readFile(file: File): Promise<ReadFile> {
     return { title, kind: 'text', text: await scan(jpeg(c), 'Photo') }
   }
   if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) return { title, kind: 'text', text: await file.text() }
+  const pdfjs = await import('pdfjs-dist') // big: load it only when a PDF arrives
+  pdfjs.GlobalWorkerOptions.workerSrc = worker
   const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
   const pages: string[] = []
   let scans = 0
