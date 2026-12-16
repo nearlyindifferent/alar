@@ -9,15 +9,15 @@
   display: none;
 }
 
-/* Panel container — lightly tinted with Blob's --accent (oklab avoids neutral pink cast) */
+/* Panel container: plain neutral grey (Areeb: no Blob colour here) */
 .ws-side {
   width: 318px;
   padding: 14px 14px 16px;
   gap: 8px;
-  background: color-mix(in oklab, var(--accent) 7.5%, #f4f4f2);
+  background: #f4f4f2;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 16%, rgb(0 0 0 / 0.06));
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
   animation: none;
   transition: transform 310ms cubic-bezier(.22,.68,.28,1), opacity 250ms ease;
   z-index: 2;
@@ -48,7 +48,7 @@
   margin-left: -6px;
   font-size: 14px;
   font-weight: 500;
-  color: color-mix(in oklab, var(--ink) 72%, var(--accent));
+  color: color-mix(in oklab, var(--ink) 72%, #ffffff);
   border-radius: 10px;
   transition: background-color 140ms ease, color 140ms ease;
 }
@@ -66,7 +66,7 @@
   width: 38px;
   height: 38px;
   border-radius: 12px;
-  border: 1px solid color-mix(in oklab, var(--accent) 16%, rgb(0 0 0 / 0.09));
+  border: 1px solid rgb(0 0 0 / 0.09);
   background: rgb(255 255 255 / 0.8);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -184,16 +184,16 @@
   letter-spacing: -0.035em;
 }
 
-/* Learn row follows Blob's colour (--accent), not the subject colour */
+/* Learn row: neutral like the rest of the panel */
 .ws-side .ws-learn {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 11px 14px;
   border-radius: 16px;
-  border: 1.5px solid color-mix(in oklab, var(--accent) 26%, transparent);
-  background: color-mix(in oklab, var(--accent) 12%, #ffffff);
-  color: var(--accent-strong);
+  border: 1px solid rgb(0 0 0 / 0.09);
+  background: #ffffff;
+  color: var(--ink);
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.015em;
@@ -201,8 +201,8 @@
 }
 
 .ws-side .ws-learn:hover {
-  background: color-mix(in oklab, var(--accent) 18%, #ffffff);
-  border-color: color-mix(in oklab, var(--accent) 44%, transparent);
+  background: #fafaf8;
+  border-color: rgb(0 0 0 / 0.18);
 }
 
 .ws-side .ws-learn:active {
@@ -210,15 +210,15 @@
 }
 
 .ws-side .ws-learn.on {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--ink);
+  border-color: var(--ink);
   color: #fff;
   box-shadow: none;
 }
 
 .ws-side .ws-learn.on:hover {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
+  background: #000;
+  border-color: #000;
 }
 
 .ws-learn-chevron {
@@ -239,13 +239,13 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: color-mix(in oklab, var(--ink) 68%, var(--accent));
+  color: color-mix(in oklab, var(--ink) 68%, #ffffff);
 }
 
 .src-head-count {
   font-size: 12px;
   font-weight: 600;
-  color: color-mix(in oklab, var(--ink) 56%, var(--accent));
+  color: color-mix(in oklab, var(--ink) 56%, #ffffff);
   font-variant-numeric: tabular-nums;
 }
 
@@ -264,7 +264,7 @@
   min-height: 40px;
   padding: 8px 10px;
   border-radius: 999px;
-  border: 1px solid color-mix(in oklab, var(--accent) 16%, rgb(0 0 0 / 0.1));
+  border: 1px solid rgb(0 0 0 / 0.1);
   background: #fff;
   color: var(--ink);
   font-size: 13px;
@@ -307,7 +307,7 @@
 .src-search-icon {
   position: absolute;
   left: 12px;
-  color: color-mix(in oklab, var(--ink) 52%, var(--accent));
+  color: color-mix(in oklab, var(--ink) 52%, #ffffff);
   pointer-events: none;
   flex: none;
 }
@@ -317,7 +317,7 @@
   margin: 0;
   padding: 9px 32px 9px 34px;
   border-radius: 14px;
-  border: 1px solid color-mix(in oklab, var(--accent) 14%, rgb(0 0 0 / 0.06));
+  border: 1px solid rgb(0 0 0 / 0.06);
   background: rgb(255 255 255 / 0.68);
   font-size: 14px;
   transition: background-color 150ms ease, border-color 150ms ease;
@@ -358,7 +358,7 @@
 
 .src-group {
   background: #fff;
-  border: 1px solid color-mix(in oklab, var(--accent) 13%, rgb(0 0 0 / 0.06));
+  border: 1px solid rgb(0 0 0 / 0.06);
   border-radius: 18px;
   padding: 6px;
   display: flex;
@@ -367,7 +367,7 @@
 }
 
 .src-group.has-open {
-  border-color: color-mix(in oklab, var(--accent) 30%, rgb(0 0 0 / 0.06));
+  border-color: rgb(0 0 0 / 0.06);
 }
 
 .src-group-head {
@@ -406,7 +406,7 @@
 }
 
 .src-group-toggle:where(:not([aria-disabled="true"])):hover {
-  background: color-mix(in oklab, var(--accent) 7%, #f4f4f2);
+  background: #ebebe8;
 }
 
 .src-group-toggle[aria-disabled="true"] {
@@ -441,7 +441,7 @@
   font-variant-numeric: tabular-nums;
   padding: 1px 7px;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--accent) 9%, #f2f2ef);
+  background: #ebebe8;
   color: var(--ink-2);
 }
 
@@ -455,7 +455,7 @@
   height: 26px;
   border-radius: 50%;
   border: 0;
-  background: color-mix(in oklab, var(--accent) 8%, #f2f2ef);
+  background: #ebebe8;
   color: var(--ink-2);
   display: grid;
   place-items: center;
@@ -493,7 +493,7 @@
 }
 
 .src-group .sb-row:hover {
-  background: color-mix(in oklab, var(--accent) 6%, #f4f4f2);
+  background: #ebebe8;
 }
 
 .src-group .sb-row.on {
@@ -535,7 +535,7 @@
   padding: 14px 12px;
   border-radius: 16px;
   background: rgb(255 255 255 / 0.78);
-  border: 1px dashed color-mix(in oklab, var(--accent) 22%, rgb(0 0 0 / 0.14));
+  border: 1px dashed rgb(0 0 0 / 0.14);
   color: var(--ink-2);
   font-size: 13.5px;
   text-align: center;
@@ -550,9 +550,9 @@
   width: 100%;
   padding: 9px 12px;
   border-radius: 14px;
-  border: 1px dashed color-mix(in oklab, var(--accent) 26%, rgb(0 0 0 / 0.18));
+  border: 1px dashed rgb(0 0 0 / 0.18);
   background: rgb(255 255 255 / 0.35);
-  color: color-mix(in oklab, var(--ink) 74%, var(--accent));
+  color: color-mix(in oklab, var(--ink) 74%, #ffffff);
   font-size: 13px;
   font-weight: 500;
   transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
@@ -604,7 +604,7 @@
 .src-due-block {
   margin-top: 4px;
   background: #fff;
-  border: 1px solid color-mix(in oklab, var(--accent) 13%, rgb(0 0 0 / 0.06));
+  border: 1px solid rgb(0 0 0 / 0.06);
   border-radius: 20px;
   padding: 12px 10px 10px;
   display: flex;
@@ -638,7 +638,7 @@
 }
 
 .ws-side .src-due-item:hover {
-  background: color-mix(in oklab, var(--accent) 6%, #f4f4f2);
+  background: #ebebe8;
 }
 
 .ws-side .src-due-item input {
@@ -694,8 +694,8 @@
 }
 
 .src-due-kind.tone-study {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
+  background: #e8e8e4;
+  color: var(--ink-2);
 }
 
 .src-due-kind.tone-work {
@@ -716,7 +716,7 @@
 }
 
 .src-due-when.is-today {
-  color: var(--accent-strong);
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -742,7 +742,7 @@
   border-radius: 12px;
   padding: 9px 12px;
   border: 1px solid transparent;
-  background: color-mix(in oklab, var(--accent) 5%, #f4f4f1);
+  background: #ebebe8;
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
@@ -759,7 +759,7 @@
 
 /* High contrast mode: crisp borders and calm, extra-light tint for max readability */
 html[data-contrast] .ws-side {
-  background: color-mix(in oklab, var(--accent) 4%, #f7f7f5);
+  background: #f7f7f5;
   box-shadow: 0 0 0 1.5px #5c5c5c;
 }
 
