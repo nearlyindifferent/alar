@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { convertToExcalidrawElements, Excalidraw, exportToBlob } from '@excalidraw/excalidraw'
+import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob } from '@excalidraw/excalidraw'
+import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import '@excalidraw/excalidraw/index.css'
 import { LiquidBlob } from '../anim/LiquidBlob'
+import { useBoardMotion } from '../anim/boardMotion'
+import '../anim/board.css'
 import { askBoard, type Diagram } from '../lib/blob'
 import { uid, useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
@@ -10,14 +13,6 @@ import { ArrowUp } from '../components/icons'
 import type { Source } from '../lib/types'
 
 type El = { id: string; type: string; text?: string; x: number; y: number; width: number; height: number; isDeleted?: boolean }
-// ponytail: the Excalidraw API type is deep; we only use these calls
-type Api = {
-  getSceneElements: () => readonly El[]
-  getAppState: () => { selectedElementIds: Record<string, boolean>; activeTool: { type: string } }
-  updateScene: (s: { elements: readonly unknown[] }) => void
-  setActiveTool: (t: { type: string }) => void
-  scrollToContent: (target: readonly unknown[], opts?: { animate?: boolean; fitToContent?: boolean }) => void
-}
 
 /** Wrap long lines so text placed on the board stays readable. */
 const wrap = (t: string, w = 64) => t.split('\n').flatMap((line) => {
@@ -83,7 +78,7 @@ async function pngOf(elements: readonly El[]): Promise<string | undefined> {
 export const drawingPng = (scene?: string) => pngOf(JSON.parse(scene || '[]'))
 
 const I = (d: string) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
-const TOOLS: [type: string, label: string, icon: React.ReactNode][] = [
+const TOOLS = [
   ['selection', 'Select', I('M6 3l12 8-5.5 1.5L10 18z')],
   ['freedraw', 'Pen', I('M4 20l3.5-.8L19 7.7 16.3 5 4.8 16.5zM14.5 6.8l2.7 2.7')],
   ['text', 'Text', I('M5 6h14M12 6v13')],
@@ -92,7 +87,7 @@ const TOOLS: [type: string, label: string, icon: React.ReactNode][] = [
   ['arrow', 'Arrow', I('M5 19L19 5M10 5h9v9')],
   ['eraser', 'Eraser', I('M8 20h11M4.5 15.5l9-9 6 6-7.5 7.5H8.5z')],
   ['hand', 'Move the board', I('M8 12V5.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V11m0-4.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-.5a6 6 0 01-5.1-2.8l-2.2-3.6a1.5 1.5 0 012.5-1.6L8 14')],
-]
+] as const
 
 type Props = { note: Source; subjectName: string; firstAsk?: string }
 
@@ -103,7 +98,8 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
   const initial = useRef(note.scene ? JSON.parse(note.scene) : seed(note.text))
   const last = useRef(note.scene ?? '')
   const timer = useRef(0)
-  const api = useRef<Api | null>(null)
+  const api = useRef<ExcalidrawImperativeAPI | null>(null)
+  const motion = useBoardMotion()
   const asked = useRef(false)
   const [tools, setTools] = useState(false)
   const [tool, setTool] = useState('selection')
@@ -128,14 +124,17 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
     await handFont() // text is measured when it is made: measure with the real hand-drawn font, or lines get cut off
     const you = convertToExcalidrawElements([{ type: 'text', x, y, text: wrap('You: ' + question.trim(), 56).join('\n'), fontSize: 16, strokeColor: YOU_INK }] as never)
     a.updateScene({ elements: [...a.getSceneElements(), ...you] })
-    a.scrollToContent(you, { animate: true })
-    y += (you[0] as unknown as El).height + 18
+    motion.focus(a, you)
+    y += you[0].height + 18
+    motion.think(a, x, y)
     const reply = await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus))
     const ans = answerElements(reply.text, reply.diagram, x, y)
-    a.updateScene({ elements: [...a.getSceneElements(), ...ans] })
-    a.scrollToContent(ans, { animate: true })
-    setOffline(reply.brain === 'rules'); setBusy(false)
+    a.updateScene({ elements: [...a.getSceneElements(), ...ans], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
+    motion.focus(a, ans)
+    setOffline(reply.brain === 'rules')
     if (voice) say(reply.text, () => {}, () => {})
+    await motion.write(ans)
+    setBusy(false)
   }
 
   useEffect(() => { localStorage.setItem('alar.voice', voice ? '1' : '0') }, [voice])
@@ -144,7 +143,7 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
     <div className="draw">
       <Excalidraw
         excalidrawAPI={(x) => {
-          api.current = x as unknown as Api
+          api.current = x
           if (firstAsk && !asked.current) { asked.current = true; setTimeout(() => void ask(firstAsk), 300) }
         }}
         initialData={{ elements: initial.current, appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true }}
@@ -164,10 +163,17 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
         }}
       />
 
+      <div className="board-ink" aria-hidden ref={motion.layer} />
+
       <div className={`toolbox ${tools ? 'open' : ''}`}>
-        {tools && TOOLS.map(([type, label, icon]) => (
-          <button key={type} className={tool === type ? 'on' : ''} onClick={() => { api.current?.setActiveTool({ type }); setTool(type) }} aria-label={label} title={label}>{icon}</button>
-        ))}
+        <div className="toolbox-items" inert={!tools}>
+          {TOOLS.map(([type, label, icon], i) => (
+            <button key={type} className={tool === type ? 'on' : ''}
+              style={{ order: -i, transitionDelay: `${tools ? (TOOLS.length - i) * 62 : i * 24}ms` }}
+              onClick={() => { api.current?.setActiveTool({ type }); setTool(type) }}
+              aria-label={label} title={label}>{icon}</button>
+          ))}
+        </div>
         <button className="toolbox-btn" onClick={() => { setTools(!tools); if (tools) api.current?.setActiveTool({ type: 'selection' }) }} aria-label={tools ? 'Close tools' : 'Draw and write'} aria-expanded={tools} title={tools ? 'Close tools' : 'Draw and write'}>
           {tools ? I('M6 6l12 12M18 6L6 18') : I('M11 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5M17.5 3.5l3 3L12 15H9v-3z')}
         </button>
@@ -182,7 +188,7 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
           </div>
         )}
         <form className="composer" onSubmit={(e) => { e.preventDefault(); void ask(q) }}>
-          <LiquidBlob mood={busy ? 'thinking' : 'idle'} size={44} compact />
+          <span className="board-blob" ref={motion.home}><LiquidBlob mood={busy ? 'thinking' : 'idle'} size={44} compact /></span>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy} />
           <button type="button" className={`board-voice ${voice ? 'on' : ''}`} onClick={() => setVoice(!voice)} aria-pressed={voice} aria-label="Read answers aloud" title="Read answers aloud">
             {I(voice ? 'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11' : 'M4 10v4h3l5 4V6L7 10zM17 10l4 4M21 10l-4 4')}
