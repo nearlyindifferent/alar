@@ -81,11 +81,11 @@ export class BrainDown extends Error {
   limit = false
 }
 
-async function callBrain(system: string, messages: { role: string; content: string }[], json = false, slow = false, image?: string, quiz = false, free = false) {
+async function callBrain(system: string, messages: { role: string; content: string }[], json = false, slow = false, image?: string, quiz = false, free = false, ocr = false) {
   const r = await fetch('/api/blob', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ system, messages, json, slow, image, quiz, free }),
+    body: JSON.stringify({ system, messages, json, slow, image, quiz, free, ocr }),
   }).catch(() => null)
   if (!r || !r.ok) {
     const e = new BrainDown('brain unavailable')
@@ -101,7 +101,7 @@ async function callBrain(system: string, messages: { role: string; content: stri
 export async function readImage(image: string): Promise<string> {
   const r = await callBrain(
     'You read scanned pages and photos of school notes. Write out all the text exactly as it appears, in reading order, as plain text. Write maths in plain form like x^2 and sqrt(x). Describe any diagram in one short line in square brackets. Output only the text.',
-    [{ role: 'user', content: 'Read this page.' }], false, true, image)
+    [{ role: 'user', content: 'Read this page.' }], false, false, image, false, false, true) // free OCR first, not the slow Codex CLI
   return r.text.trim()
 }
 

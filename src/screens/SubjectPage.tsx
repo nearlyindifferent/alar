@@ -93,7 +93,6 @@ type SourcesProps = {
   subjectId: string
   open?: string
   learning: boolean
-  reading?: boolean
   panelOpen?: boolean
   onAddFile?: (file?: File) => void
   onLearn: () => void
@@ -103,7 +102,7 @@ type SourcesProps = {
 }
 
 /** The left panel inside a subject: back to My subjects, the Learn path, the sources (notes and files), and what is due. */
-export function Sources({ subjectId, open, learning, reading = false, panelOpen = true, onAddFile, onLearn, onOpen, onBack, onHide }: SourcesProps) {
+export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile, onLearn, onOpen, onBack, onHide }: SourcesProps) {
   const s = useAlar((x) => x)
   const sub = s.subjects.find((x) => x.id === subjectId)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -201,7 +200,6 @@ export function Sources({ subjectId, open, learning, reading = false, panelOpen 
         type="file"
         accept=".pdf,.txt,.md,image/*"
         hidden
-        disabled={reading}
         onChange={(e) => {
           const f = e.target.files?.[0]
           if (f) onAddFile?.(f)
@@ -212,13 +210,12 @@ export function Sources({ subjectId, open, learning, reading = false, panelOpen 
       <div className="src-actions">
         <button
           type="button"
-          className={`src-btn ${reading ? 'is-reading' : ''}`}
-          disabled={reading}
+          className="src-btn"
           onClick={() => fileRef.current?.click()}
           title="Add a PDF, photo or text file"
         >
-          {!reading && <PlusIcon size={14} />}
-          <span>{reading ? 'Reading…' : 'Add sources'}</span>
+          <PlusIcon size={14} />
+          <span>Add sources</span>
         </button>
         <button
           type="button"
@@ -282,7 +279,9 @@ export function Sources({ subjectId, open, learning, reading = false, panelOpen 
                     <button key={n.id} type="button" {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
                       <FileGlyph kind="file" height={18} />
                       <span className="grow">{n.title}</span>
-                      {n.kind === 'pdf' && <span className="src-kind-pill">PDF</span>}
+                      {n.reading
+                        ? <span className="src-reading" title="Blob is reading this file. You can keep working.">{n.reading.total > 1 ? `${n.reading.done}/${n.reading.total}` : 'Reading'}</span>
+                        : n.kind === 'pdf' && <span className="src-kind-pill">PDF</span>}
                     </button>
                   ))}
                   {group.items.length === 0 && <div className="src-group-empty">No notes yet</div>}

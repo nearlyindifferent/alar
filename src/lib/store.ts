@@ -15,6 +15,8 @@ function load(): AppState {
         const cutoff = Date.now() - ARCHIVE_DAYS * 86_400_000
         return {
           ...(s as AppState),
+          // A file being read when the page closed: keep what was read, drop the progress so it does not look stuck.
+          sources: s.sources.map((x) => (x.reading ? { ...x, reading: undefined, text: x.text + '\n\n[Reading stopped when Alar was closed. Add the file again for the rest.]' } : x)),
           questions: Array.isArray(s.questions) ? s.questions : [],
           attempts: Array.isArray(s.attempts) ? s.attempts : [],
           marks: Array.isArray(s.marks) ? s.marks : [],

@@ -55,7 +55,6 @@ export function Home() {
   const [profileClosing, setProfileClosing] = useState(false)
   const [tips, setTips] = useState(() => !localStorage.getItem('alar.tips.seen'))
   const [learn, setLearn] = useState(false) // false: Blob waits in the middle; true: the Learn path
-  const [reading, setReading] = useState(false) // a dropped file is being read
   const [firstAsk, setFirstAsk] = useState<{ id: string; q: string; spoken?: boolean; focus?: number } | null>(null) // started on the start page before its board existed
   const [parentView, setParentView] = useState(() => location.hash === '#parent')
   const shellRef = useRef<HTMLDivElement>(null)
@@ -238,28 +237,38 @@ export function Home() {
     openNote(id)
   }, !!focus)
 
-  // A file dropped anywhere in the subject (or picked) becomes a source. Scans and photos are read by Blob.
+  // A file dropped anywhere in the subject (or picked) becomes a source straight away and is read in the background,
+  // page by page, so the student keeps working. Blob can already use the pages read so far. Scans and photos go to Blob's
+  // vision model. Several files can be read at once.
   const takeFile = async (f?: File) => {
-    if (!f || reading) return
-    setReading(true)
+    if (!f) return
+    const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
+    const id = addSource(sub.id, { title: f.name.replace(/\.[^.]+$/, ''), kind: isPdf ? 'pdf' : 'text', text: '' })
+    updateNote(id, { reading: { done: 0, total: 1 } })
+    let saved = 0
     try {
-      const id = addSource(sub.id, await readFile(f))
-      openNote(id)
+      const got = await readFile(f, (text, done, total) => {
+        if (Date.now() - saved < 500) return // saving rewrites all of Alar's data, so at most twice a second
+        saved = Date.now()
+        updateNote(id, { text, reading: { done, total } })
+      })
+      updateNote(id, { text: got.text, reading: undefined })
       void makeQuiz(id) // the Codex CLI writes a quiz for the Learn path in the background
-    } catch { /* unreadable file: nothing added */ } finally { setReading(false) }
+    } catch {
+      updateNote(id, { text: 'Blob could not read this file. Try a PDF with selectable text, a photo, or paste the notes.', reading: undefined })
+    }
   }
 
   const workspace = (
     <div className={`home ws ${side ? 'side-open' : 'side-closed'}`}>
       {side && <div className="ws-scrim" onClick={hidePanel} aria-hidden="true" />}
-      {sideMounted && <Sources subjectId={sub.id} open={note?.id} learning={!note && learn} reading={reading}
-        panelOpen={side}
+      {sideMounted && <Sources subjectId={sub.id} open={note?.id} learning={!note && learn} panelOpen={side}
         onAddFile={takeFile}
         onLearn={() => openLearn(() => { setOpen(null); setPlaying(null); setLearn(true); if (innerWidth <= 700) setSide(false) })}
         onOpen={(id, row) => openSource(row, () => openNote(id), s.sources.some(n => n.id === id && n.kind === 'text'))}
         onBack={back} onHide={hidePanel} />}
 
-      <main className="ws-main" aria-busy={reading}
+      <main className="ws-main"
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
         onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void takeFile(e.dataTransfer.files[0]) } }}>
         <button

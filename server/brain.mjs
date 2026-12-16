@@ -34,6 +34,8 @@ const TEXT_MODELS = [OR_MODEL, 'google/gemma-4-31b-it:free']
 const FREE_MODELS = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', OR_MODEL]
 // Drawings and scanned pages: cheap vision models, free Gemma first.
 const VISION_MODELS = (ENV.ALAR_VISION_MODELS || `google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,${OR_MODEL},google/gemma-3-12b-it`).split(',')
+// Scanned pages: a free model made only for reading text off pages first, then the vision chain if it is busy or gone.
+const OCR_MODELS = (ENV.ALAR_OCR_MODELS || `baidu/qianfan-ocr-fast:free,${VISION_MODELS.join(',')}`).split(',')
 // Blob's voice. ElevenLabs is paid per character, so it only voices the short lines of the Learn game (kind 'game').
 // Board answers use OpenRouter's speech models, free one first. Both off: the app uses the browser's own voice.
 const TTS_MODELS = [['fish-audio/s3-pro:free', undefined], ['hexgrad/kokoro-82m', 'af_heart']]
@@ -156,7 +158,7 @@ function viaGeminiCli(prompt) {
 
 async function think(body) {
   const tried = []
-  const models = body.image ? VISION_MODELS : body.free ? FREE_MODELS : TEXT_MODELS
+  const models = body.image ? (body.ocr === true ? OCR_MODELS : VISION_MODELS) : body.free ? FREE_MODELS : TEXT_MODELS
   if (body.quiz && CODEX_QUIZ) {
     try { return { text: await viaCodex(body, 'medium', 180_000), brain: 'codex' } } catch (e) { tried.push(e) }
   }

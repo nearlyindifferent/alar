@@ -6,8 +6,9 @@ import { readImage } from './blob'
 
 export type ReadFile = { title: string; kind: 'pdf' | 'text'; text: string }
 
-// ponytail: only the first 8 scanned pages go to the vision model; raise if students upload long scans.
-const MAX_SCANS = 8
+// Scanned pages go one at a time to a free OCR model (see OCR_MODELS in server/brain.mjs), in the background.
+// ponytail: 40 keeps one long file inside the server's 150 AI calls per hour; raise both together.
+const MAX_SCANS = 40
 const offline = (what: string) => `[${what}: Blob can read this when it is online. Add the file again then.]`
 
 /** A canvas as a JPEG data URL, at most 1400px wide so it stays well under the brain's 4 MB limit. */
@@ -28,8 +29,9 @@ async function scan(dataUrl: string, what: string) {
   }
 }
 
-/** Plain text from a dropped file. PDFs via pdf.js; pages with no text (scans) and photos are read by Blob's vision model. */
-export async function readFile(file: File): Promise<ReadFile> {
+/** Plain text from a dropped file. PDFs via pdf.js; pages with no text (scans) and photos are read by Blob's vision model.
+ * onPage reports the text read so far after each page, so the file can fill in while the student keeps working. */
+export async function readFile(file: File, onPage?: (textSoFar: string, done: number, total: number) => void): Promise<ReadFile> {
   const title = file.name.replace(/\.[^.]+$/, '')
   if (file.type.startsWith('image/')) {
     const img = await createImageBitmap(file)
@@ -49,7 +51,8 @@ export async function readFile(file: File): Promise<ReadFile> {
     const page = await doc.getPage(i)
     const text = (await page.getTextContent()).items.map((it) => ('str' in it ? it.str : '')).join(' ').trim()
     if (text.length >= 20 || scans >= MAX_SCANS) {
-      pages.push(text || `[Scanned page ${i} skipped: Blob reads the first ${MAX_SCANS} scanned pages.]`)
+      pages.push(text || `[Scanned page ${i} not read: Blob reads up to ${MAX_SCANS} scanned pages per file. Add the rest as a second file.]`)
+      onPage?.(pages.join('\n\n'), i, doc.numPages)
       continue
     }
     scans++
@@ -59,6 +62,7 @@ export async function readFile(file: File): Promise<ReadFile> {
     c.height = view.height
     await page.render({ canvas: c, canvasContext: c.getContext('2d')!, viewport: view }).promise
     pages.push(await scan(jpeg(c), `Scanned page ${i}`))
+    onPage?.(pages.join('\n\n'), i, doc.numPages)
   }
   return { title, kind: 'pdf', text: pages.join('\n\n') }
 }
