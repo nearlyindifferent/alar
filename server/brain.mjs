@@ -77,7 +77,7 @@ function overLimit(req) {
   return false
 }
 
-async function viaOpenRouter({ system, messages, json, image }, model) {
+async function viaOpenRouter({ system, messages, json, image, ocr }, model) {
   const nv = model.startsWith('nv:')
   if (nv) model = model.slice(3)
   if (image && messages.length) {
@@ -90,7 +90,7 @@ async function viaOpenRouter({ system, messages, json, image }, model) {
     body: JSON.stringify({
       model,
       // Board replies can carry a drawing, and DeepSeek thinks first: leave room for both. A board answer costs about $0.0002.
-      max_tokens: json ? 8000 : MAX_TOKENS, // an SVG drawing is long
+      max_tokens: json ? 8000 : ocr === true ? 4000 : MAX_TOKENS, // an SVG drawing is long; a full page of notes too, and DeepSeek thinks first
       ...(nv ? {} : { reasoning: { effort: 'low' } }), // OpenRouter only
       messages: [{ role: 'system', content: system }, ...messages],
       ...(json && !nv ? { response_format: { type: 'json_object' } } : {}), // NVIDIA: the app strips fences itself
@@ -165,6 +165,8 @@ function viaGeminiCli(prompt) {
   })
 }
 
+const resting = new Map() // model -> time it may be tried again
+const REST_MS = 3 * 60_000
 async function think(body) {
   const tried = []
   const models = body.image ? chain(body.ocr === true ? OCR_MODELS : VISION_MODELS, NV_VISION) : chain(body.free ? FREE_MODELS : TEXT_MODELS, NV_TEXT)
@@ -172,8 +174,10 @@ async function think(body) {
     try { return { text: await viaCodex(body, 'medium', 180_000), brain: 'codex' } } catch (e) { tried.push(e) }
   }
   const openRouter = async () => {
-    for (const model of models) {
-      try { return { text: await viaOpenRouter(body, model), brain: model.startsWith('nv:') ? 'nvidia' : 'openrouter', model } } catch (e) { tried.push(e) }
+    // A model that just failed (daily free limit, offline) is skipped for a while, so a 40-page scan does not wait on it 40 times.
+    const fresh = models.filter((m) => !(resting.get(m) > Date.now()))
+    for (const model of fresh.length ? fresh : models) {
+      try { return { text: await viaOpenRouter(body, model), brain: model.startsWith('nv:') ? 'nvidia' : 'openrouter', model } } catch (e) { tried.push(e); resting.set(model, Date.now() + REST_MS) }
     }
   }
   if (models.length && !body.slow) { const r = await openRouter(); if (r) return r }
