@@ -1,48 +1,6 @@
 import * as chrono from 'chrono-node'
-import { useSyncExternalStore } from 'react'
 import { getState, setState, uid } from './store'
-import type { AppState, Source, Subject, Task } from './types'
-
-// ---------- toast with undo ----------
-let toast: { text: string; undo?: () => void } | null = null
-const subs = new Set<() => void>()
-let timer: number | undefined
-export function showToast(text: string, undo?: () => void) {
-  toast = { text, undo }
-  subs.forEach((f) => f())
-  clearTimeout(timer)
-  timer = window.setTimeout(() => {
-    toast = null
-    subs.forEach((f) => f())
-  }, 5000)
-}
-export const useToast = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => toast)
-
-// ---------- archive (kept 30 days, then dropped on load) ----------
-type Kind = 'task' | 'source' | 'subject'
-const listOf = { task: 'tasks', source: 'sources', subject: 'subjects' } as const
-
-export function archive(kind: Kind, id: string) {
-  const before = getState()
-  const list = before[listOf[kind]] as (Task | Source | Subject)[]
-  const item = list.find((x) => x.id === id)
-  if (!item) return
-  setState((s) => ({
-    ...s,
-    [listOf[kind]]: (s[listOf[kind]] as { id: string }[]).filter((x) => x.id !== id),
-    archive: [...s.archive, { kind, item, archivedAt: Date.now() }],
-  }))
-  showToast(`Moved to Archive`, () => setState(() => before))
-}
-
-export function restore(i: number) {
-  setState((s) => {
-    const a = s.archive[i]
-    if (!a) return s
-    const key = listOf[a.kind]
-    return { ...s, [key]: [...(s[key] as object[]), a.item], archive: s.archive.filter((_, j) => j !== i) } as AppState
-  })
-}
+import type { AppState, Task } from './types'
 
 // ---------- tasks from plain English ----------
 export function parseTask(text: string, s: AppState, now = new Date()) {
@@ -73,13 +31,6 @@ export function toggleTask(id: string) {
 }
 
 // ---------- countdown label ----------
-export function tMinus(due: number, now = Date.now()) {
-  const ms = due - now
-  if (ms <= 0) return 'OVERDUE'
-  const d = Math.floor(ms / 86_400_000)
-  const h = Math.floor((ms % 86_400_000) / 3_600_000)
-  return d > 0 ? `T-MINUS ${d}D ${h}H` : `T-MINUS ${h}H ${Math.floor((ms % 3_600_000) / 60_000)}M`
-}
 
 // ---------- grades (O Level style bands) ----------
 export function grade(p: number) {

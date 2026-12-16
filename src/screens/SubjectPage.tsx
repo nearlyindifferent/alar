@@ -7,110 +7,99 @@ import { useAlar } from '../lib/store'
 import { dragKey } from '../lib/nav'
 import { accent } from '../lib/theme'
 
-function dueIn(due: number) {
+export function dueIn(due: number) {
   const days = Math.round((new Date(due).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000)
   return days < 0 ? 'Overdue' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`
 }
 
-type Props = {
-  subjectId: string
-  chapter: string | null
-  onChapter: (c: string | null) => void
-  onOpen: (noteId: string) => void
-  onQuiz: () => void
-  onPlay: (chapter?: string) => void
-  onBack: () => void
-}
+type SourcesProps = { subjectId: string; open?: string; learning: boolean; onLearn: () => void; onOpen: (noteId: string) => void; onBack: () => void }
 
-/** One subject: its chapters and notes, its work with due dates, and a quiz. */
-export function SubjectPage({ subjectId, chapter, onChapter, onOpen, onQuiz, onPlay, onBack }: Props) {
+/** The left panel inside a subject: back to My subjects, the Learn path, the sources (notes and files), and what is due. */
+export function Sources({ subjectId, open, learning, onLearn, onOpen, onBack }: SourcesProps) {
   const s = useAlar((x) => x)
   const sub = s.subjects.find((x) => x.id === subjectId)
+  const [q, setQ] = useState('')
   const [work, setWork] = useState('')
   const [newChapter, setNewChapter] = useState<string | null>(null)
   if (!sub) return null
-  const notes = s.sources.filter((x) => x.subjectId === subjectId)
-  const tasks = s.tasks.filter((t) => t.subjectId === subjectId).sort((a, b) => Number(a.done) - Number(b.done) || a.due - b.due)
+  const notes = s.sources.filter((x) => x.subjectId === subjectId && x.title.toLowerCase().includes(q.toLowerCase()))
   const groups: [string | undefined, typeof notes][] = [
     ...chaptersOf(subjectId, s).map((c) => [c, notes.filter((n) => n.chapter === c)] as [string, typeof notes]),
     [undefined, notes.filter((n) => !n.chapter)],
   ]
+  const tasks = s.tasks.filter((t) => t.subjectId === subjectId).sort((a, b) => Number(a.done) - Number(b.done) || a.due - b.due)
 
   return (
-    <div className="subj">
-      <button className="quiz-x" onClick={onBack}>My subjects</button>
-      <header className="subj-head" style={{ color: accent(sub.color) }}>
-        <span className="subj-folder"><FileGlyph kind="folder" /></span>
-        <h1>{sub.name}</h1>
-      </header>
+    <nav className="ws-side" aria-label={`${sub.name} sources`}>
+      <button className="ws-back" onClick={onBack}>‹ My subjects</button>
+      <div className="ws-subj" style={{ color: accent(sub.color) }}><FileGlyph kind="folder" /><b>{sub.name}</b></div>
+      <button className={`sb-row ws-learn ${learning ? 'on' : ''}`} onClick={onLearn}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" /></svg>
+        <span className="grow">Learn</span>
+      </button>
 
-      <section>
-        <div className="subj-row">
-          <h2>Notes</h2>
-          <span className="grow" />
-          <button className="chip" onClick={() => setNewChapter('')}>+ Chapter</button>
-          <button className="chip" onClick={() => onOpen(addNote(subjectId, chapter ?? undefined))}>+ Note</button>
-        </div>
-        {newChapter !== null && (
-          <form className="subj-add" onSubmit={(e) => { e.preventDefault(); addChapter(subjectId, newChapter); onChapter(newChapter.trim() || null); setNewChapter(null) }}>
-            <input autoFocus value={newChapter} onChange={(e) => setNewChapter(e.target.value)} placeholder="Chapter name, e.g. Chapter 1" aria-label="Chapter name" />
-            <button className="chip on">Add</button>
-          </form>
-        )}
-        {groups.map(([c, list]) => {
-          if (!c && !list.length) return null
-          const prog = getJourney(s, subjectId, c)
-          const doneCount = prog.levels.filter((l) => l.done).length
-          return (
-            <div key={c ?? '_'} className={`subj-group ${c && chapter === c ? 'on' : ''}`}>
-              <div className="subj-group-head">
-                {c ? (
-                  <button className="subj-chapter" onClick={() => onChapter(chapter === c ? null : c)} aria-pressed={chapter === c}>
-                    {c}{chapter === c && <span> · Blob talks only about this chapter</span>}
-                  </button>
-                ) : (
-                  <span className="subj-chapter subj-chapter-static">{ALL_NOTES_LABEL}</span>
-                )}
-                <span className="grow" />
-                {doneCount > 0 && (
-                  <span className="subj-journey-progress">{doneCount}/{LEVEL_COUNT}</span>
-                )}
-                <button type="button" className="chip on journey-play-btn" onClick={() => onPlay(c)}>
-                  Play
-                </button>
-              </div>
-              {list.map((n) => (
-                <button key={n.id} {...dragKey('n:' + n.id)} className="sb-row" onClick={() => onOpen(n.id)}>
-                  <FileGlyph kind="file" /><span className="grow">{n.title}</span>
-                </button>
-              ))}
-              {c && !list.length && <div className="sb-empty">No notes in {c} yet.</div>}
-            </div>
-          )
-        })}
-        {!notes.length && !chaptersOf(subjectId, s).length && <div className="sb-empty">No notes yet. Add one, or drop a file on the first-run screen.</div>}
-      </section>
-
-      <section>
-        <div className="subj-row"><h2>Work</h2></div>
-        <form className="subj-add" onSubmit={(e) => { e.preventDefault(); if (work.trim()) { addTask(work, subjectId); setWork('') } }}>
-          <input value={work} onChange={(e) => setWork(e.target.value)} placeholder="Add homework or a test, e.g. “worksheet due Friday”" aria-label="Add work" />
-          <button className="chip on" disabled={!work.trim()}>Add</button>
+      <div className="ws-label">Sources<span className="grow" />
+        <button className="ws-mini" onClick={() => setNewChapter('')} aria-label="New chapter" title="New chapter">+ Chapter</button>
+        <button className="ws-mini" onClick={() => onOpen(addNote(subjectId))} aria-label="New note" title="New note">+ Note</button>
+      </div>
+      <input className="sb-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sources" aria-label="Search sources" />
+      {newChapter !== null && (
+        <form className="subj-add" onSubmit={(e) => { e.preventDefault(); addChapter(subjectId, newChapter); setNewChapter(null) }}>
+          <input autoFocus value={newChapter} onChange={(e) => setNewChapter(e.target.value)} onBlur={() => !newChapter.trim() && setNewChapter(null)} placeholder="Chapter 1" aria-label="Chapter name" />
         </form>
-        {tasks.map((t) => (
-          <label key={t.id} className={`subj-task ${t.done ? 'done' : ''}`}>
-            <input type="checkbox" checked={t.done} onChange={() => toggleTask(t.id)} />
-            <span className="grow">{t.title}{t.kind === 'test' && <em> test</em>}</span>
-            <span className="subj-due">{t.done ? 'Done' : dueIn(t.due)}</span>
-          </label>
+      )}
+      <div className="sb-list">
+        {groups.map(([c, list]) => (!c && !list.length) ? null : (
+          <div key={c ?? '_'}>
+            {c && <div className="ws-chapter">{c}<span className="grow" /><button className="ws-mini" onClick={() => onOpen(addNote(subjectId, c))} aria-label={`New note in ${c}`}>+</button></div>}
+            {list.map((n) => (
+              <button key={n.id} {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={() => onOpen(n.id)}>
+                <FileGlyph kind="file" /><span className="grow">{n.title}</span>
+              </button>
+            ))}
+          </div>
         ))}
-        {!tasks.length && <div className="sb-empty">No homework or tests yet.</div>}
-      </section>
+        {!notes.length && <div className="sb-empty">{q ? 'Nothing matches.' : 'No sources yet. Add a note.'}</div>}
+      </div>
 
-      <section>
-        <div className="subj-row"><h2>Learn</h2></div>
-        <button className="cap blue" onClick={onQuiz}>Quiz me on {sub.name}</button>
-      </section>
+      <div className="ws-label">Due</div>
+      <form className="ws-due-add" onSubmit={(e) => { e.preventDefault(); if (work.trim()) { addTask(work, subjectId); setWork('') } }}>
+        <input value={work} onChange={(e) => setWork(e.target.value)} placeholder="Worksheet due Friday" aria-label="Add homework or a test" />
+      </form>
+      {tasks.slice(0, 5).map((t) => (
+        <label key={t.id} className={`subj-task ${t.done ? 'done' : ''}`}>
+          <input type="checkbox" checked={t.done} onChange={() => toggleTask(t.id)} />
+          <span className="grow">{t.title}</span>
+          <span className="subj-due">{t.done ? 'Done' : dueIn(t.due)}</span>
+        </label>
+      ))}
+    </nav>
+  )
+}
+
+/** The middle of a subject when no note is open: one unit per chapter, like a game path. */
+export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapter?: string) => void }) {
+  const s = useAlar((x) => x)
+  const sub = s.subjects.find((x) => x.id === subjectId)
+  if (!sub) return null
+  const chapters = chaptersOf(subjectId, s)
+  const loose = s.sources.some((n) => n.subjectId === subjectId && !n.chapter)
+  const units: (string | undefined)[] = [...chapters, ...(loose || !chapters.length ? [undefined] : [])]
+  return (
+    <div className="learn">
+      {units.map((c, i) => {
+        const done = getJourney(s, subjectId, c).levels.filter((l) => l.done).length
+        return (
+          <button key={c ?? '_'} className="unit" style={{ '--unit': accent(sub.color) } as React.CSSProperties} onClick={() => onPlay(c)}>
+            <span className="unit-kicker">Unit {i + 1}</span>
+            <b>{c ?? ALL_NOTES_LABEL}</b>
+            <span className="unit-dots" aria-label={`${done} of ${LEVEL_COUNT} levels done`}>
+              {Array.from({ length: LEVEL_COUNT }, (_, k) => <i key={k} className={k < done ? 'on' : ''} />)}
+            </span>
+            <span className="unit-go">{done === 0 ? 'Start' : done >= LEVEL_COUNT ? 'Play again' : 'Continue'}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }

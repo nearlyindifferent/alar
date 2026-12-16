@@ -2,7 +2,6 @@ import katex from 'katex'
 import { Fragment } from 'react'
 import { getState } from '../lib/store'
 import { sourcesFor } from '../lib/blob'
-import { go } from '../lib/nav'
 
 function tex(src: string, key: string | number) {
   try {
@@ -23,7 +22,8 @@ export function openCitation(n: number, subjectId: string | undefined, around: s
     const sc = (s.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => ws.has(w)).length
     if (sc > score) [best, score] = [s.trim(), sc]
   }
-  go({ screen: 'subject', subjectId: src.subjectId, sourceId: src.id, highlight: best })
+  void best
+  window.dispatchEvent(new CustomEvent('alar:open', { detail: src.id })) // Home opens the source as a tab
 }
 
 /** One line: $latex$, [n] citations, **bold**. */

@@ -1,263 +1,165 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
+import { AnimatedLogo } from '../anim/AnimatedLogo'
 import { FileGlyph } from '../anim/FileGlyph'
-import { MotionHome } from '../anim/MotionHome'
-import { reduced, useSidebar } from '../anim/motion'
+import { reduced } from '../anim/motion'
 import { askBlob, setBlob, useBlob } from '../lib/blob'
 import { checkMaths } from '../lib/check'
-import { makePlan } from '../lib/planner'
-import { dragKey, setFocus } from '../lib/nav'
 import { useAlar } from '../lib/store'
 import { noteFromChat, updateNote } from '../lib/subjects'
-import { accent } from '../lib/theme'
 import { Rich } from '../components/Rich'
 import { ArrowUp, Close } from '../components/icons'
 import { BlobSettings } from './BlobSettings'
-import { Journey } from './Journey'
-import { SubjectPage } from './SubjectPage'
+import { Learn, Sources } from './SubjectPage'
 import { Subjects } from './Subjects'
-import { Quiz } from './Quiz'
-import { DEFAULT_RATING } from '../lib/journey'
-import type { Source } from '../lib/types'
+import { Journey } from './Journey'
 
 const Draw = lazy(() => import('./Draw'))
 
-/** Tabs. The first tab is always My subjects (organise first). A subject opens as its own tab; notes open as tabs too.
- * Blob is in the ask box everywhere and only talks about what is open: the note, the subject, or its chapter. */
+/** Two levels, like NotebookLM. My subjects is a page of its own. Opening a subject takes you inside it:
+ * sources on the left, the Learn path or an open note in the middle, tabs only for that subject's notes,
+ * and Blob waiting in the top-right corner. */
 export function Home() {
   const s = useAlar((x) => x)
-  const b = useBlob()
-  const [text, setText] = useState('')
-  const [checks, setChecks] = useState<Record<string, string[]>>({})
-  const [side, setSide] = useState(() => new URLSearchParams(location.search).has('side'))
-  const [tabs, setTabs] = useState<string[]>([]) // 's:<subjectId>' or 'n:<noteId>'
-  const [active, setActive] = useState('home')
-  const [chapter, setChapter] = useState<Record<string, string | null>>({})
-  const [quiz, setQuiz] = useState<Record<string, string | true>>({}) // subjectId -> topic, or true for mixed
-  const [journey, setJourney] = useState<Record<string, { chapter?: string } | undefined>>({}) // subjectId -> active chapter journey
-  const [editing, setEditing] = useState<string | null>(null)
+  const [subId, setSubId] = useState<string | null>(null)
+  const [tabs, setTabs] = useState<string[]>([]) // note ids
+  const [open, setOpen] = useState<string | null>(null) // note id, or null for the Learn path
+  const [playing, setPlaying] = useState<{ chapter?: string } | null>(null)
+  const [side, setSide] = useState(() => innerWidth >= 700)
+  const [blobOpen, setBlobOpen] = useState(false)
   const [custom, setCustom] = useState(false)
-  const [split, setSplit] = useState<string | null | 'pick'>(null)
-  const [q, setQ] = useState('')
-  const [asking, setAsking] = useState(false) // in a note, Blob waits in the corner until tapped
-  const [dropping, setDropping] = useState(false)
-  const [lastScope, setLastScope] = useState<{ sub?: string; chapter?: string }>({}) // the chat keeps the scope it was started in
-  const end = useRef<HTMLDivElement>(null)
+  useEffect(() => { // a source link in Blob's answer opens that source
+    const on = (e: Event) => {
+      const n = s.sources.find((x) => x.id === (e as CustomEvent<string>).detail)
+      if (n) { setSubId(n.subjectId); setTabs((t) => (t.includes(n.id) ? t : [...t, n.id])); setOpen(n.id) }
+    }
+    addEventListener('alar:open', on)
+    return () => removeEventListener('alar:open', on)
+  }, [s.sources])
 
-  const note = active.startsWith('n:') ? s.sources.find((x) => x.id === active.slice(2)) : undefined
-  const subId = active.startsWith('s:') ? active.slice(2) : note?.subjectId ?? tabs.find((t) => t.startsWith('s:'))?.slice(2) ?? s.subjects[0]?.id ?? ''
   const sub = s.subjects.find((x) => x.id === subId)
-  const sidebar = useSidebar(side, subId)
-  const subjectNotes = s.sources.filter((x) => x.subjectId === subId)
-  const newest = subjectNotes.reduce<Source | undefined>((last, n) => !last || n.addedAt > last.addedAt ? n : last, undefined)
-  const notes = subjectNotes.filter((x) => x.title.toLowerCase().includes(q.toLowerCase()))
-  const splitNote = s.sources.find((x) => x.id === split)
-  const next = useMemo(() => makePlan(s, Date.now())[0], [s])
-  const fresh = next ? undefined : s.sources.reduce<Source | undefined>((l, n) => !l || n.addedAt > l.addedAt ? n : l, undefined)
-  const chatting = active === 'chat'
-  const name = s.settings.blobName
-
-  useEffect(() => { end.current?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth' }) }, [b.msgs.length, b.mood])
-
-  const open = (key: string) => { setTabs((t) => (t.includes(key) ? t : [...t, key])); setActive(key); if (innerWidth < 700) setSide(false) }
-  const openSubject = (id: string) => open('s:' + id)
-  const openNote = (id: string) => open('n:' + id)
-  const closeTab = (key: string) => {
-    const rest = tabs.filter((x) => x !== key)
-    setTabs(rest)
-    if (active === key) setActive(rest[tabs.indexOf(key) - 1] ?? 'home')
-  }
-  const startQuiz = (subjectId: string, topic?: string) => {
-    setJourney((m) => ({ ...m, [subjectId]: undefined }))
-    setQuiz((m) => ({ ...m, [subjectId]: topic ?? true }))
-    openSubject(subjectId)
-  }
-
-  // What Blob may talk about: the open note (its subject and chapter), else the open subject and chapter, else everything.
-  const scopeSub = active === 'home' ? undefined : active === 'chat' ? lastScope.sub : subId
-  const scopeChapter = active === 'chat' ? lastScope.chapter : note ? note.chapter : active.startsWith('s:') ? chapter[subId] ?? undefined : undefined
-  const scopeName = scopeChapter ?? (note ? 'this note' : scopeSub ? s.subjects.find((x) => x.id === scopeSub)?.name : undefined)
-  const send = async (t: string) => {
-    if (!t.trim()) return
-    setLastScope({ sub: scopeSub, chapter: scopeChapter }); setText(''); setAsking(false)
-    const image = note?.scene ? await import('./Draw').then((m) => m.drawingPng(note.scene)) : undefined
-    void askBlob(t.trim(), scopeSub, scopeChapter, image); open('chat')
-  }
-  const saveChat = () => {
-    const sub = lastScope.sub ?? s.subjects[0]?.id
-    if (sub && b.msgs.length) openNote(noteFromChat(sub, b.msgs, lastScope.chapter))
-  }
-  const start = () => {
-    if (next?.kind === 'task') setFocus({ taskTitle: next.title, subjectId: next.subjectId, startedAt: Date.now() })
-    else if (next) startQuiz(next.subjectId, next.topic)
-    else if (fresh) startQuiz(fresh.subjectId)
-  }
-  const blob = (size: number) => (
-    <button className="blob-btn" onClick={() => setCustom(true)} aria-label={`Customise ${name}`}>
-      <LiquidBlob mood={b.status ? 'thinking' : b.mood} size={size} />
-    </button>
-  )
-  const noteBody = (n: Source) => editing === n.id ? (
-    <>
-      <div className="note-sub">{s.subjects.find((x) => x.id === n.subjectId)?.name}{n.chapter ? ` · ${n.chapter}` : ''}<button className="note-edit" onClick={() => setEditing(null)}>Done</button></div>
-      <input className="note-title" value={n.title} onChange={(e) => updateNote(n.id, { title: e.target.value })} aria-label="Title" />
-      <textarea className="note-text" value={n.text} onChange={(e) => updateNote(n.id, { text: e.target.value })} placeholder="Write here. Maths can go between $ signs, like $x^2$." aria-label="Note" autoFocus />
-    </>
-  ) : (
-    <>
-      <div className="note-sub">{s.subjects.find((x) => x.id === n.subjectId)?.name}{n.chapter ? ` · ${n.chapter}` : ''}{n.kind === 'text' && <button className="note-edit" onClick={() => setEditing(n.id)}>Edit</button>}</div>
-      <h1>{n.title}</h1>
-      {n.text.split('\n').filter(Boolean).map((l, i) => <div key={i} className="note-p"><Rich text={l} subjectId={n.subjectId} /></div>)}
-      {n.kind === 'text' && <Suspense fallback={<div className="draw" />}><Draw key={n.id} note={n} /></Suspense>}
-    </>
-  )
-  const rating = typeof s.rating === 'number' ? s.rating : DEFAULT_RATING
-  const nextUp = (
-    <div className="next-strip">
-      {blob(76)}
-      <div className="grow">
-        <span>Next up</span>
-        <b>{next ? next.title : fresh ? `Learn: ${fresh.title}` : 'All caught up.'}</b>
-      </div>
-      <div className="next-rating" aria-label={`Rating ${rating}`}>
-        <span>Rating</span>
-        <b>{rating}</b>
-      </div>
-      {(next || fresh) && <button className="cap blue home-go" onClick={start}>Start</button>}
+  if (!sub) return (
+    <div className="home-subjects">
+      <header className="brand"><AnimatedLogo size={34} play="still" /><span>alar</span></header>
+      <Subjects onOpen={(id) => { setSubId(id); setTabs([]); setOpen(null); setPlaying(null); setBlobOpen(false); setBlob({ msgs: [] }) }} />
     </div>
   )
 
+  const note = s.sources.find((x) => x.id === open && x.subjectId === sub.id)
+  const subTabs = tabs.filter((id) => s.sources.some((x) => x.id === id && x.subjectId === sub.id))
+  const openNote = (id: string) => { setTabs((t) => (t.includes(id) ? t : [...t, id])); setOpen(id); if (innerWidth < 700) setSide(false) }
+  const closeTab = (id: string) => {
+    const rest = subTabs.filter((x) => x !== id)
+    setTabs((t) => t.filter((x) => x !== id))
+    if (open === id) setOpen(rest[subTabs.indexOf(id) - 1] ?? rest[0] ?? null)
+  }
+
   return (
-    <MotionHome side={side} split={!!note && !!split} tabs={tabs} subject={subId} pick={false}>
-      <button className="side-btn" onClick={() => setSide(!side)} aria-label={side ? 'Hide sidebar' : 'Show sidebar'} aria-expanded={side}><span /><span /></button>
-      {sidebar.mounted && (
-        <nav ref={sidebar.ref} inert={!side} className="sidebar" aria-label="Notes">
-          <input className="sb-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes" aria-label="Search notes" />
-          <button className="sb-row sb-new" onClick={() => { setBlob({ msgs: [] }); setLastScope({}); open('chat') }}>New chat</button>
-          <div className="sb-list" key={subId}>
-            {notes.map((n) => (
-              <button key={n.id} {...dragKey('n:' + n.id)} data-newest={n === newest || undefined} className={`sb-row ${note?.id === n.id ? 'on' : ''}`} onClick={() => openNote(n.id)}>
-                <FileGlyph kind="file" />
-                <span className="grow">{n.title}</span>
-              </button>
-            ))}
-            {!notes.length && <div className="sb-empty">{q ? 'No notes match.' : 'No notes yet.'}</div>}
-          </div>
-          <div className="sb-foot">{sub?.name ?? 'No subjects'}</div>
-        </nav>
-      )}
-      <main className="stage chatting">
-        <div className={`tabs ${dropping ? 'dropping' : ''}`} role="tablist"
-          onDragOver={(e) => { if (e.dataTransfer.types.includes('text/alar-tab')) { e.preventDefault(); setDropping(true) } }}
-          onDragLeave={() => setDropping(false)}
-          onDrop={(e) => { e.preventDefault(); setDropping(false); const k = e.dataTransfer.getData('text/alar-tab'); if (k) open(k) }}>
-          <button role="tab" aria-selected={active === 'home'} aria-label="My subjects" title="My subjects" className={`tab tab-icon ${active === 'home' ? 'on' : ''}`} onClick={() => setActive('home')}>
-            <span className="tab-home"><FileGlyph kind="folder" /></span><LiquidBlob mood="idle" size={24} compact />
-          </button>
-          {tabs.map((key) => {
-            if (key === 'chat') return (
-              <div key={key} role="tab" aria-selected={active === key} className={`tab ${active === key ? 'on' : ''}`}>
-                <button onClick={() => setActive(key)}><i className="tab-dot" style={{ background: 'var(--accent)' }} />{name}</button>
-                <button className="tab-x" onClick={() => { closeTab(key); setBlob({ msgs: [] }) }} aria-label="Close chat">×</button>
-              </div>
-            )
-            const isNote = key.startsWith('n:')
-            const item = isNote ? s.sources.find((x) => x.id === key.slice(2)) : s.subjects.find((x) => x.id === key.slice(2))
-            if (!item) return null
-            const label = 'title' in item ? item.title : item.name
+    <div className={`ws ${side ? 'side-open' : ''}`}>
+      <button className="side-btn" onClick={() => setSide(!side)} aria-label={side ? 'Hide sources' : 'Show sources'} aria-expanded={side}><span /><span /></button>
+      {side && <Sources subjectId={sub.id} open={note?.id} learning={!note} onLearn={() => { setOpen(null); setPlaying(null) }} onOpen={openNote} onBack={() => setSubId(null)} />}
+
+      <main className="ws-main">
+        <div className="tabs" role="tablist" aria-label="Open notes"
+          onDragOver={(e) => { if (e.dataTransfer.types.includes('text/alar-tab')) e.preventDefault() }}
+          onDrop={(e) => { const id = e.dataTransfer.getData('text/alar-tab'); if (id) openNote(id) }}>
+          {subTabs.map((id) => {
+            const n = s.sources.find((x) => x.id === id)!
             return (
-              <div key={key} role="tab" aria-selected={active === key} className={`tab ${active === key ? 'on' : ''}`}>
-                <button onClick={() => setActive(key)}>
-                  {isNote ? <FileGlyph kind="file" height={17} /> : <i className="tab-dot" style={{ background: accent((item as { color: Parameters<typeof accent>[0] }).color) }} />}
-                  {label}
-                </button>
-                <button className="tab-x" onClick={() => closeTab(key)} aria-label={`Close ${label}`}>×</button>
+              <div key={id} role="tab" aria-selected={open === id} className={`tab ${open === id ? 'on' : ''}`}>
+                <button onClick={() => setOpen(id)}><FileGlyph kind="file" height={17} />{n.title}</button>
+                <button className="tab-x" onClick={() => closeTab(id)} aria-label={`Close ${n.title}`}>×</button>
               </div>
             )
           })}
         </div>
 
         {note ? (
-          <>
-            {!split && (
-              <button className="split-btn" onClick={() => setSplit('pick')} aria-label="Open a note side by side" title="Side by side">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M12 4v16" /></svg>
-              </button>
-            )}
-            <article className="note">{noteBody(note)}</article>
-          </>
-        ) : active.startsWith('s:') && sub ? (
-          journey[subId] ? (
-            <Journey
-              key={`${subId}::${journey[subId]?.chapter ?? ''}`}
-              subjectId={subId}
-              chapter={journey[subId]?.chapter}
-              onClose={() => setJourney((m) => ({ ...m, [subId]: undefined }))}
-            />
-          ) : quiz[subId] ? (
-            <Quiz key={subId} subjectId={subId} topic={quiz[subId] === true ? undefined : (quiz[subId] as string)} onClose={() => setQuiz((m) => ({ ...m, [subId]: '' }))} />
+          note.kind === 'text' ? (
+            <div className="note-board">
+              <div className="note-head">
+                <span className="note-sub">{sub.name}{note.chapter ? ` · ${note.chapter}` : ''}</span>
+                <input className="note-title" value={note.title} onChange={(e) => updateNote(note.id, { title: e.target.value })} aria-label="Note title" />
+              </div>
+              <Suspense fallback={<div className="draw" />}><Draw key={note.id} note={note} /></Suspense>
+            </div>
           ) : (
-            <SubjectPage subjectId={subId} chapter={chapter[subId] ?? null} onChapter={(c) => setChapter((m) => ({ ...m, [subId]: c }))}
-              onQuiz={() => setQuiz((m) => ({ ...m, [subId]: true }))}
-              onPlay={(ch) => setJourney((m) => ({ ...m, [subId]: { chapter: ch } }))}
-              onBack={() => setActive('home')}
-              onOpen={(id) => { if (!s.sources.find((x) => x.id === id)?.text) setEditing(id); openNote(id) }} />
+            <article className="note">
+              <div className="note-sub">{sub.name}{note.chapter ? ` · ${note.chapter}` : ''}</div>
+              <h1>{note.title}</h1>
+              {note.text.split('\n').filter(Boolean).map((l, i) => <div key={i} className="note-p"><Rich text={l} subjectId={note.subjectId} /></div>)}
+            </article>
           )
-        ) : chatting ? (
-          <>
-            <header className="chat-top">{blob(64)}<span className="chat-name">{name}</span>
-              {b.msgs.some((m) => m.role === 'assistant') && <button className="chip chat-save" onClick={saveChat}>Save as note</button>}
-            </header>
-            <div className="chat">
-              {b.msgs.map((m, i) => m.role === 'user'
-                ? <div key={m.id} className="msg-user">{m.content}</div>
-                : <div key={m.id} className="msg-ai">
-                    <Rich text={m.content} subjectId={m.subjectId} />
-                    <div className="msg-meta">
-                      <button onClick={() => setChecks((c) => ({ ...c, [m.id]: checkMaths(b.msgs.slice(0, i).reverse().find((x) => x.role === 'user' && x.content.includes('='))?.content ?? '', m.content) }))}>Check maths</button>
-                      <button onClick={() => send('show me the full working')}>Show me</button>
-                      {m.brain === 'rules' && <span>Offline mode</span>}
-                    </div>
-                    {checks[m.id] && <div className="msg-meta">{checks[m.id].length ? `Calculator check: ${checks[m.id].join('; ')}` : 'Nothing numeric to check.'}</div>}
-                  </div>)}
-              {b.mood === 'thinking' && <div className="msg-ai muted">{name} is thinking...</div>}
-              <div ref={end} />
-            </div>
-          </>
+        ) : playing ? (
+          <Journey key={playing.chapter ?? ''} subjectId={sub.id} chapter={playing.chapter} onClose={() => setPlaying(null)} />
         ) : (
-          <Subjects top={nextUp} onOpen={openSubject} />
+          <Learn subjectId={sub.id} onPlay={(c) => setPlaying({ chapter: c })} />
         )}
-
-        {note && (
-          <button className="note-blob" onClick={() => setAsking(!asking)} aria-label={`Ask ${name}`} aria-expanded={asking}>
-            <LiquidBlob mood={b.status ? 'thinking' : b.mood} size={72} />
-          </button>
-        )}
-        {(!note || asking) && <div className={`composer-wrap ${note ? 'corner' : ''}`}>
-          <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(text) }}>
-            <input autoFocus={!!note} value={text} onChange={(e) => setText(e.target.value)} placeholder={scopeName ? `Ask ${name} about ${scopeName}` : `Ask ${name}`} aria-label={`Ask ${name}`} />
-            <button className="round-send" disabled={!text.trim()} aria-label="Send"><ArrowUp /></button>
-          </form>
-          {chatting && <div className="warn">{name} can make mistakes. Check important answers.</div>}
-          {note?.scene && note.scene !== '[]' && <div className="warn">{name} will look at your drawing too.</div>}
-        </div>}
       </main>
-      {note && split && (
-        <section className="stage side-card" aria-label="Side by side">
-          <button className="split-btn" onClick={() => setSplit(null)} aria-label="Close side by side"><Close /></button>
-          {splitNote ? <article className="note">{noteBody(splitNote)}</article> : (
-            <div className="split-pick">
-              <h2>Open beside</h2>
-              {s.sources.filter((x) => x.id !== note.id).map((x) => (
-                <button key={x.id} className="sb-row" onClick={() => setSplit(x.id)}>
-                  <span className="grow">{x.title}</span><span className="sb-kind">{s.subjects.find((y) => y.id === x.subjectId)?.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+
+      {blobOpen
+        ? <BlobPanel subjectId={sub.id} chapter={note?.chapter ?? playing?.chapter} scene={note?.scene} noteName={note ? 'this note' : sub.name}
+            onClose={() => setBlobOpen(false)} onCustomise={() => setCustom(true)} onNote={openNote} />
+        : <button className="blob-orb" onClick={() => setBlobOpen(true)} aria-label={`Ask ${s.settings.blobName}`}><LiquidBlob mood="idle" size={46} compact /></button>}
       {custom && <BlobSettings onClose={() => setCustom(false)} />}
-    </MotionHome>
+    </div>
+  )
+}
+
+type PanelProps = { subjectId: string; chapter?: string; scene?: string; noteName: string; onClose: () => void; onCustomise: () => void; onNote: (id: string) => void }
+
+/** Blob grows out of the corner into this panel. One chat per subject; the + menu turns the chat into a note. */
+function BlobPanel({ subjectId, chapter, scene, noteName, onClose, onCustomise, onNote }: PanelProps) {
+  const name = useAlar((s) => s.settings.blobName)
+  const b = useBlob()
+  const [text, setText] = useState('')
+  const [menu, setMenu] = useState(false)
+  const [checks, setChecks] = useState<Record<string, string[]>>({})
+  const end = useRef<HTMLDivElement>(null)
+  useEffect(() => { end.current?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth' }) }, [b.msgs.length, b.mood])
+
+  const send = async (t: string) => {
+    if (!t.trim()) return
+    setText('')
+    const image = scene ? await import('./Draw').then((m) => m.drawingPng(scene)) : undefined
+    void askBlob(t.trim(), subjectId, chapter, image)
+  }
+  const toNote = () => { setMenu(false); if (b.msgs.length) { onNote(noteFromChat(subjectId, b.msgs, chapter)); setBlob({ msgs: [] }); onClose() } }
+
+  return (
+    <section className="blob-panel" aria-label={name}>
+      <header className="bp-head">
+        <button className="blob-btn" onClick={onCustomise} aria-label={`Customise ${name}`}><LiquidBlob mood={b.status ? 'thinking' : b.mood} size={56} /></button>
+        <b className="grow">{name}</b>
+        <button className="chip" onClick={() => setBlob({ msgs: [] })} disabled={!b.msgs.length}>New chat</button>
+        <button className="bp-x" onClick={onClose} aria-label={`Close ${name}`}><Close /></button>
+      </header>
+      <div className="bp-chat">
+        {!b.msgs.length && <div className="bp-empty">Ask me anything about {noteName}.</div>}
+        {b.msgs.map((m, i) => m.role === 'user'
+          ? <div key={m.id} className="msg-user">{m.content}</div>
+          : <div key={m.id} className="msg-ai">
+              <Rich text={m.content} subjectId={m.subjectId} />
+              <div className="msg-meta">
+                <button onClick={() => setChecks((c) => ({ ...c, [m.id]: checkMaths(b.msgs.slice(0, i).reverse().find((x) => x.role === 'user' && x.content.includes('='))?.content ?? '', m.content) }))}>Check maths</button>
+                {m.brain === 'rules' && <span>Offline mode</span>}
+              </div>
+              {checks[m.id] && <div className="msg-meta">{checks[m.id].length ? `Calculator check: ${checks[m.id].join('; ')}` : 'Nothing numeric to check.'}</div>}
+            </div>)}
+        {b.mood === 'thinking' && <div className="msg-ai muted">{name} is thinking...</div>}
+        <div ref={end} />
+      </div>
+      <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(text) }}>
+        <button type="button" className="bp-plus" onClick={() => setMenu(!menu)} aria-label="More" aria-expanded={menu}>+</button>
+        {menu && (
+          <div className="bp-menu" role="menu">
+            <button type="button" role="menuitem" onClick={toNote} disabled={!b.msgs.length}>Turn this chat into a note</button>
+          </div>
+        )}
+        <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={`Ask ${name} about ${noteName}`} aria-label={`Ask ${name}`} />
+        <button className="round-send" disabled={!text.trim()} aria-label="Send"><ArrowUp /></button>
+      </form>
+      <div className="warn">{name} can make mistakes. Check important answers.</div>
+    </section>
   )
 }
