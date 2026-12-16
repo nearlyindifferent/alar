@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "brain": "node server/brain.mjs",
     "test": "vitest run",
-    "brain:dev": "node --env-file-if-exists=.env.dev server/brain.mjs"
+    "brain:dev": "node --env-file-if-exists=.env.dev server/brain.mjs",
+    "start": "node server/brain.mjs"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",

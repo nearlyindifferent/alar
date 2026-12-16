@@ -1,4 +1,5 @@
-// Alar brain bridge. Runs on the laptop: `npm run brain` (port 8791).
+// Alar brain bridge. On the laptop: `npm run brain` (port 8791, Vite proxies /api to it).
+// Hosted: `npm run build && npm start` with PORT set; it then also serves the built app from dist/.
 // Order: OpenRouter (fast, needs OPENROUTER_API_KEY in .env) -> Codex CLI (slow, local login) -> 503 (client uses rules mode).
 // The key never reaches the browser.
 import http from 'node:http'
@@ -6,6 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
+import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -39,7 +41,23 @@ const MAX_TOKENS = 900 // ponytail: per-answer cap; set an OpenRouter key credit
 const IMAGE_MODEL = ENV.ALAR_IMAGE_MODEL || 'google/gemini-3.1-flash-lite-image'
 const PICTURES_PER_DAY = +(ENV.ALAR_PICTURES_PER_DAY || 20) // ponytail: in-memory count, resets if the brain restarts
 const pictures = { day: '', made: 0 }
-const USE_CODEX = ENV.ALAR_CODEX !== '0'
+const HOSTED = !!ENV.PORT // a public host sets PORT; the laptop does not
+// Codex is a local login on the laptop, never on a server.
+const USE_CODEX = ENV.ALAR_CODEX ? ENV.ALAR_CODEX !== '0' : !HOSTED
+// The keys pay for every call, so on a public URL each visitor gets a fair share and the whole app a daily ceiling.
+// ponytail: in-memory counts, reset on restart; the OpenRouter key's own credit limit is the real backstop.
+const PER_IP_HOUR = +(ENV.ALAR_CALLS_PER_HOUR || 150)
+const PER_DAY = +(ENV.ALAR_CALLS_PER_DAY || 4000)
+const calls = { day: '', total: 0, ips: new Map() }
+function overLimit(req) {
+  const now = Date.now(), today = new Date().toDateString()
+  if (calls.day !== today) Object.assign(calls, { day: today, total: 0, ips: new Map() })
+  const ip = (HOSTED && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress
+  const recent = (calls.ips.get(ip) || []).filter((t) => now - t < 3_600_000)
+  if (recent.length >= PER_IP_HOUR || calls.total >= PER_DAY) return true
+  recent.push(now); calls.ips.set(ip, recent); calls.total++
+  return false
+}
 
 async function viaOpenRouter({ system, messages, json, image }, model) {
   if (image) {
@@ -87,6 +105,7 @@ function viaCodex({ system, messages, json, image }) {
       cwd: os.tmpdir(), shell: process.platform === 'win32', stdio: ['pipe', 'ignore', 'pipe'],
     })
     let err = ''
+    p.on('error', (e) => reject(e)) // codex not installed: fall through, do not crash the server
     p.stderr.on('data', (d) => (err += d))
     const kill = setTimeout(() => p.kill(), 90_000)
     p.on('close', (code) => {
@@ -128,7 +147,23 @@ const send = (res, code, obj) => {
   res.end(JSON.stringify(obj))
 }
 
+// The built app, for hosting. Hashed files under /assets never change, so browsers may keep them.
+const DIST = path.join(ROOT, 'dist')
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.json': 'application/json', '.wasm': 'application/wasm' }
+function serveApp(req, res) {
+  const url = decodeURIComponent(req.url.split('?')[0])
+  let file = path.join(DIST, path.normalize(url).replace(/^([/\\\\]|\.\.)+/, ''))
+  if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html')
+  const type = TYPES[path.extname(file)] || 'application/octet-stream'
+  const gzip = /^(text|application\/(json|wasm))|svg/.test(type) && /gzip/.test(req.headers['accept-encoding'] || '')
+  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache', ...(gzip ? { 'Content-Encoding': 'gzip' } : {}) })
+  const body = fs.createReadStream(file)
+  ;(gzip ? body.pipe(zlib.createGzip()) : body).pipe(res)
+}
+
 http.createServer(async (req, res) => {
+  if (req.method === 'GET' && !req.url.startsWith('/api/') && fs.existsSync(DIST)) return serveApp(req, res)
+  if (req.method === 'POST' && overLimit(req)) return send(res, 429, { error: 'Blob is resting: too many questions for now', limit: true })
   if (req.method === 'GET' && req.url === '/api/brain') return send(res, 200, { openrouter: !!OR_KEY, codex: USE_CODEX, model: OR_MODEL, voice: !!(EL_KEY || OR_KEY), gameVoice: !!EL_KEY })
   if (req.method === 'POST' && req.url === '/api/speak') {
     let raw = ''
@@ -210,4 +245,4 @@ http.createServer(async (req, res) => {
   } catch (e) {
     send(res, 503, { error: e.message, limit: !!e.limit })
   }
-}).listen(8791, '127.0.0.1', () => console.log(`Alar brain on :8791 (openrouter=${!!OR_KEY}, codex=${USE_CODEX})`))
+}).listen(+(ENV.PORT || 8791), HOSTED ? '0.0.0.0' : '127.0.0.1', () => console.log(`Alar brain on :${ENV.PORT || 8791} (openrouter=${!!OR_KEY}, codex=${USE_CODEX}, hosted=${HOSTED})`))
