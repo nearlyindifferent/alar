@@ -38,10 +38,14 @@ const EL_KEY = ENV.ALAR_ELEVEN === '0' ? '' : ENV.ELEVENLABS_API_KEY || ''
 const EL_VOICE = ENV.ALAR_VOICE_ID || 'cgSgspJ2msm6clMCkdW9' // Jessica (premade: free-plan API keys cannot use library voices)
 const MAX_SPEAK = 1200 // characters per request, keeps each explanation cheap
 const MAX_TOKENS = 900 // ponytail: per-answer cap; set an OpenRouter key credit limit too
-const IMAGE_MODEL = ENV.ALAR_IMAGE_MODEL || 'google/gemini-3.1-flash-lite-image'
+const HOSTED = !!ENV.PORT // a public host sets PORT; the laptop does not
+// Pictures never go through OpenRouter: Nano Banana there was about 91% of all spend (Areeb, 16 Dec).
+// They come from the gemini-api CLI on the laptop, signed in with its own Gemini key. Not signed in, or hosted: pictures are off.
+const IMAGE_MODEL = ENV.ALAR_IMAGE_MODEL || 'gemini-3.1-flash-lite-image'
+const IMAGE_CLI = ENV.ALAR_IMAGE_CLI ? ENV.ALAR_IMAGE_CLI !== '0' : !HOSTED
+const GEMINI_CLI = ENV.ALAR_GEMINI_CLI || path.join(ENV.LOCALAPPDATA || '', 'Programs', 'gemini-api', 'gemini-api.exe')
 const PICTURES_PER_DAY = +(ENV.ALAR_PICTURES_PER_DAY || 20) // ponytail: in-memory count, resets if the brain restarts
 const pictures = { day: '', made: 0 }
-const HOSTED = !!ENV.PORT // a public host sets PORT; the laptop does not
 // Codex is a local login on the laptop, never on a server.
 const USE_CODEX = ENV.ALAR_CODEX ? ENV.ALAR_CODEX !== '0' : !HOSTED
 // The keys pay for every call, so on a public URL each visitor gets a fair share and the whole app a daily ceiling.
@@ -118,6 +122,27 @@ function viaCodex({ system, messages, json, image }) {
       } catch { /* no output */ }
       const limit = /usage limit|rate limit|quota/i.test(err)
       reject(Object.assign(new Error(limit ? 'Codex usage limit reached' : `Codex exited ${code}`), { limit }))
+    })
+    p.stdin.end(prompt)
+  })
+}
+
+// The prompt goes in on stdin, never on the command line, so nothing in it can act as a command.
+function viaGeminiCli(prompt) {
+  const out = path.join(os.tmpdir(), `alar-pic-${process.pid}-${Date.now()}.jpg`)
+  return new Promise((resolve, reject) => {
+    const p = spawn(GEMINI_CLI, ['image', '--stdin', '-m', IMAGE_MODEL, '--aspect-ratio', '4:3', '--image-size', '1K', '--output-mime-type', 'image/jpeg', '--out', out], { stdio: ['pipe', 'ignore', 'pipe'] })
+    let err = ''
+    p.on('error', reject)
+    p.stderr.on('data', (d) => (err += d))
+    const kill = setTimeout(() => p.kill(), 60_000)
+    p.on('close', (code) => {
+      clearTimeout(kill)
+      try {
+        const jpg = fs.readFileSync(out)
+        fs.rmSync(out, { force: true })
+        return resolve(`data:image/jpeg;base64,${jpg.toString('base64')}`)
+      } catch { reject(new Error(`gemini-api exited ${code}: ${err}`)) }
     })
     p.stdin.end(prompt)
   })
@@ -202,7 +227,7 @@ http.createServer(async (req, res) => {
   }
   // Pictures for explanations: Blob asks for one when a real image helps. About 4 cents each, so capped per day.
   if (req.method === 'POST' && req.url === '/api/image') {
-    if (!OR_KEY) return send(res, 503, { error: 'pictures off' })
+    if (!IMAGE_CLI || !fs.existsSync(GEMINI_CLI)) return send(res, 503, { error: 'pictures off' })
     const today = new Date().toDateString()
     if (pictures.day !== today) Object.assign(pictures, { day: today, made: 0 })
     if (pictures.made >= PICTURES_PER_DAY) return send(res, 429, { error: 'daily picture limit', limit: true })
@@ -213,22 +238,9 @@ http.createServer(async (req, res) => {
     if (!prompt) return send(res, 400, { error: 'no prompt' })
     pictures.made++ // counted when asked, so failures cannot be retried past the cap
     try {
-      const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${OR_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Alar' },
-        body: JSON.stringify({
-          model: IMAGE_MODEL,
-          modalities: ['image', 'text'],
-          image_config: { aspect_ratio: '4:3' },
-          messages: [{ role: 'user', content: `A clean, flat educational illustration for a 13 to 16 year old student, on a plain white background, like a good textbook figure. Few, short, correctly spelled English labels with thin leader lines. No title, no border, no watermark. Subject: ${prompt}` }],
-        }),
-        signal: AbortSignal.timeout(60_000),
-      })
-      const j = await r.json()
-      const url = j.choices?.[0]?.message?.images?.[0]?.image_url?.url
-      if (!r.ok || !url) { console.error('picture', r.status, JSON.stringify(j.error ?? j).slice(0, 200)); return send(res, 503, { error: 'no picture' }) }
-      return send(res, 200, { image: url, left: PICTURES_PER_DAY - pictures.made })
-    } catch (e) { return send(res, 503, { error: e.message }) }
+      const image = await viaGeminiCli(`A clean, flat educational illustration for a 13 to 16 year old student, on a plain white background, like a good textbook figure. Few, short, correctly spelled English labels with thin leader lines. No title, no border, no watermark. Subject: ${prompt}`)
+      return send(res, 200, { image, left: PICTURES_PER_DAY - pictures.made })
+    } catch (e) { console.error('picture', e.message.slice(0, 200)); return send(res, 503, { error: 'no picture' }) }
   }
   if (req.method !== 'POST' || req.url !== '/api/blob') return send(res, 404, { error: 'not found' })
   let raw = ''
