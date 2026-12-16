@@ -17,7 +17,7 @@
   background: #f4f4f2;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
+  box-shadow: none;
   animation: none;
   transition: transform 310ms cubic-bezier(.22,.68,.28,1), opacity 250ms ease;
   z-index: 2;

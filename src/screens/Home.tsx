@@ -312,7 +312,7 @@ export function Home() {
         ) : learn ? (
           <Learn subjectId={sub.id} onPlay={(c) => setPlaying({ chapter: c })} />
         ) : (
-          <SubjectHome name={sub.name} reading={reading} onFile={takeFile} onAsk={newBoard} onLearn={() => setLearn(true)} onCustomise={() => setCustom(true)} />
+          <SubjectHome name={sub.name} onAsk={newBoard} onCustomise={() => setCustom(true)} />
         )}
       </main>
       {custom && <BlobSettings onClose={() => setCustom(false)} />}
@@ -322,7 +322,7 @@ export function Home() {
 }
 
 /** Opening a subject: Blob waits in the middle. Asking starts a new board with Blob's answer written on it. */
-function SubjectHome({ name, reading, onFile, onAsk, onLearn, onCustomise }: { name: string; reading: boolean; onFile: (f?: File) => void; onAsk: (t: string) => void; onLearn: () => void; onCustomise: () => void }) {
+function SubjectHome({ name, onAsk, onCustomise }: { name: string; onAsk: (t: string) => void; onCustomise: () => void }) {
   const blobName = useAlar((s) => s.settings.blobName)
   const [text, setText] = useState('')
   return (
@@ -334,13 +334,7 @@ function SubjectHome({ name, reading, onFile, onAsk, onLearn, onCustomise }: { n
         <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={`Ask ${blobName} about ${name}`} aria-label={`Ask ${blobName}`} />
         <button className="round-send" disabled={!text.trim()} aria-label="Send"><ArrowUp /></button>
       </form>
-      <div className="warn">Your question opens a new board. {blobName} writes the answer on it, and you can draw on it too.</div>
-      <div className="subject-home-more">
-        <label className="chip">{reading ? `${blobName} is reading it…` : 'Add notes: PDF, photo or text'}
-          <input type="file" accept=".pdf,.txt,.md,image/*" hidden disabled={reading} onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = '' }} />
-        </label>
-        <button className="chip" onClick={onLearn}>Play the Learn path</button>
-      </div>
+      <div className="warn">{blobName} answers on a new board you can draw on.</div>
     </div>
   )
 }

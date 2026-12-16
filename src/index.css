@@ -620,8 +620,8 @@ button.tab, .tab > button:first-child { font: inherit; border: 0; background: no
 
 .home-subjects[inert] .subject-icon { animation-play-state: paused; }
 .ws { display: flex; height: 100vh; height: 100dvh; background: #fff; z-index: 3; }
-.ws.side-open { background: #ececea; gap: 10px; padding-right: 12px; }
-.ws-side { position: relative; width: 290px; flex: none; margin: 12px 0 12px 12px; padding: 66px 10px 12px; border-radius: 26px; overflow-y: auto;
+.ws.side-open { background: #f4f4f2; gap: 0; padding-right: 12px; }
+.ws-side { position: relative; width: 290px; flex: none; margin: 0; padding: 66px 10px 12px; border-radius: 0; overflow-y: auto;
   background: rgb(244 244 242 / 0.82); backdrop-filter: blur(24px) saturate(1.5); -webkit-backdrop-filter: blur(24px) saturate(1.5);
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 20px 50px -24px rgb(0 0 0 / 0.25); display: flex; flex-direction: column; gap: 4px; }
 .ws .side-btn { top: 24px; left: 24px; }
@@ -771,7 +771,6 @@ html[data-calm] .board-ask { transition: none; }
 .board-voice.on { color: var(--accent); background: var(--accent-soft); }
 .subject-home .warn { margin-top: -10px; }
 @media (max-width: 700px) { .toolbox { bottom: 170px; right: 12px; } .board-chips .chip { font-size: 12px; padding: 5px 10px; } }
-.subject-home-more { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 label.chip { cursor: pointer; }
 label.chip:has(input:disabled) { cursor: progress; color: var(--muted); }
 
