@@ -1,4 +1,4 @@
-import type { Task, TaskKind } from './types'
+import type { AppState, Task, TaskKind } from './types'
 
 export const DAY_MS = 86_400_000
 
@@ -595,4 +595,178 @@ export function updateTaskInList(
   }
   const replaced = tasks.map((t) => (t.id === taskId ? updated : t))
   return syncBlobSessions(replaced, updated, now)
+}
+
+const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
+
+export interface FocusDay {
+  key: string
+  dayMs: number
+  label: string
+  fullLabel: string
+  minutes: number
+  sessions: number
+  isToday: boolean
+  isFuture: boolean
+}
+
+/**
+ * Bucket focus log entries into the 7 days (Monday to Sunday) of the week containing `now`.
+ */
+export function weeklyFocusDays(focusLog: AppState['focusLog'] | undefined, now = Date.now()): FocusDay[] {
+  const cells = weekCellsForDay(now)
+  const todayMs = startOfLocalDay(now)
+  const todayKey = dayKey(todayMs)
+  const totals = new Map<string, { minutes: number; sessions: number }>()
+
+  for (const cell of cells) {
+    totals.set(cell.key, { minutes: 0, sessions: 0 })
+  }
+
+  for (const entry of focusLog ?? []) {
+    if (typeof entry.at !== 'number' || !Number.isFinite(entry.at)) continue
+    if (typeof entry.minutes !== 'number' || !Number.isFinite(entry.minutes) || entry.minutes <= 0) continue
+    const bucket = totals.get(dayKey(entry.at))
+    if (!bucket) continue
+    bucket.minutes += Math.round(entry.minutes)
+    bucket.sessions += 1
+  }
+
+  return cells.map((cell, idx) => {
+    const bucket = totals.get(cell.key) ?? { minutes: 0, sessions: 0 }
+    return {
+      key: cell.key,
+      dayMs: cell.dayMs,
+      label: WEEKDAY_LABELS[idx],
+      fullLabel: cell.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }),
+      minutes: bucket.minutes,
+      sessions: bucket.sessions,
+      isToday: cell.key === todayKey,
+      isFuture: cell.dayMs > todayMs,
+    }
+  })
+}
+
+export interface ParentWeekSummary {
+  days: FocusDay[]
+  focusMinutes: number
+  focusSessions: number
+  daysStudied: number
+  workOnTime: number
+  workLateOrOverdue: number
+}
+
+/**
+ * Pure summary metrics for the Parent view: focus minutes & active days since Monday,
+ * plus work completed on time vs late or overdue.
+ */
+export function parentWeekSummary(s: AppState, now = Date.now()): ParentWeekSummary {
+  const days = weeklyFocusDays(s.focusLog, now)
+  const weekKeys = new Set(days.map((d) => d.key))
+  const todayMs = startOfLocalDay(now)
+
+  let focusMinutes = 0
+  let focusSessions = 0
+  const activeDays = new Set<string>()
+
+  for (const day of days) {
+    focusMinutes += day.minutes
+    focusSessions += day.sessions
+    if (day.minutes > 0) activeDays.add(day.key)
+  }
+
+  for (const t of s.tasks ?? []) {
+    if (t.done && typeof t.doneAt === 'number' && Number.isFinite(t.doneAt)) {
+      const k = dayKey(t.doneAt)
+      if (weekKeys.has(k)) activeDays.add(k)
+    }
+  }
+  for (const a of s.attempts ?? []) {
+    if (typeof a.at === 'number' && Number.isFinite(a.at)) {
+      const k = dayKey(a.at)
+      if (weekKeys.has(k)) activeDays.add(k)
+    }
+  }
+  for (const j of Object.values(s.journeys ?? {})) {
+    if (typeof j.completedAt === 'number' && Number.isFinite(j.completedAt)) {
+      const k = dayKey(j.completedAt)
+      if (weekKeys.has(k)) activeDays.add(k)
+    }
+  }
+
+  let workOnTime = 0
+  let workLateOrOverdue = 0
+  for (const t of s.tasks ?? []) {
+    if (normalizeTaskKind(t.kind) === 'study') continue
+    const startDue = startOfLocalDay(t.due)
+    const endDue = t.endDue ? Math.max(startDue, startOfLocalDay(t.endDue)) : startDue
+    if (t.done) {
+      const doneDay = typeof t.doneAt === 'number' && Number.isFinite(t.doneAt) ? startOfLocalDay(t.doneAt) : endDue
+      if (doneDay <= endDue) workOnTime += 1
+      else workLateOrOverdue += 1
+    } else if (endDue < todayMs) {
+      workLateOrOverdue += 1
+    }
+  }
+
+  return {
+    days,
+    focusMinutes,
+    focusSessions,
+    daysStudied: activeDays.size,
+    workOnTime,
+    workLateOrOverdue,
+  }
+}
+
+/**
+ * Deterministic 1-2 sentence parent note built from marks (`gradeAdvice`),
+ * upcoming deadlines, planned revision sessions, and this week's focus log.
+ */
+export function parentNote(s: AppState, advice: string | null, now = Date.now()): string {
+  const sentences: string[] = []
+  const summary = parentWeekSummary(s, now)
+  const upcoming = upcomingDeadlines(s.tasks ?? [], now, 5)
+  const todayMs = startOfLocalDay(now)
+
+  if (advice) {
+    const firstSentence = advice.split(/(?<=\.)\s+/)[0]?.trim() || advice.trim()
+    sentences.push(firstSentence.replace(/\byour lowest\b/i, 'the lowest subject'))
+  } else if (summary.focusMinutes > 0) {
+    const student = s.settings.studentName.trim() || 'The student'
+    const dayWord = summary.daysStudied === 1 ? 'day' : 'days'
+    sentences.push(`${student} has logged ${summary.focusMinutes} focus minutes across ${summary.daysStudied} ${dayWord} this week.`)
+  }
+
+  const overdue = upcoming.filter((u) => u.daysLeft < 0)
+  if (overdue.length > 0) {
+    const count = overdue.length
+    const noun = count === 1 ? 'item is' : 'items are'
+    sentences.push(`${count} ${noun} overdue, starting with ${overdue[0].task.title}.`)
+  } else if (upcoming.length > 0) {
+    const nextAssessment = upcoming.find((u) => isAssessmentKind(normalizeTaskKind(u.task.kind))) ?? upcoming[0]
+    const dueMs = addLocalDays(todayMs, nextAssessment.daysLeft, 9)
+    const when =
+      nextAssessment.daysLeft === 0
+        ? 'today'
+        : nextAssessment.daysLeft === 1
+          ? 'tomorrow'
+          : nextAssessment.daysLeft <= 6
+            ? `on ${new Date(dueMs).toLocaleDateString(undefined, { weekday: 'long' })}`
+            : `on ${new Date(dueMs).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
+    const plannedSessions = (s.tasks ?? []).filter((t) => t.fromTask === nextAssessment.task.id && !t.done).length
+    if (plannedSessions > 0) {
+      const sessionWord = plannedSessions === 1 ? 'revision session is' : 'revision sessions are'
+      sentences.push(`${nextAssessment.task.title} is ${when}, and ${plannedSessions} ${sessionWord} planned.`)
+    } else {
+      sentences.push(`${nextAssessment.task.title} is due ${when}.`)
+    }
+  } else if (sentences.length > 0 && summary.focusMinutes > 0) {
+    sentences.push(`${summary.focusMinutes} focus minutes have been logged so far this week.`)
+  }
+
+  if (!sentences.length) {
+    return 'No marks, deadlines, or focus sessions have been recorded yet.'
+  }
+  return sentences.slice(0, 2).join(' ')
 }

@@ -14,6 +14,7 @@ import { Subjects } from './Subjects'
 import { Journey } from './Journey'
 import { Work } from './Work'
 import { Profile } from './Profile'
+import { Parent } from './Parent'
 import { cardTier, overallFromRating } from '../lib/profile'
 import '../styles/game.css'
 
@@ -35,6 +36,12 @@ export function Home() {
   const [learn, setLearn] = useState(false) // false: Blob waits in the middle; true: the Learn path
   const [reading, setReading] = useState(false) // a dropped file is being read
   const [firstAsk, setFirstAsk] = useState<{ id: string; q: string } | null>(null) // a question asked before its board existed
+  const [parentView, setParentView] = useState(() => location.hash === '#parent')
+  useEffect(() => {
+    const onHash = () => setParentView(location.hash === '#parent')
+    addEventListener('hashchange', onHash)
+    return () => removeEventListener('hashchange', onHash)
+  }, [])
   useLayoutEffect(() => {
     if (open) document.querySelector('.ws .tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [open, side])
@@ -46,6 +53,17 @@ export function Home() {
     addEventListener('alar:open', on)
     return () => removeEventListener('alar:open', on)
   }, [s.sources])
+
+  if (parentView) {
+    return (
+      <Parent
+        onBack={() => {
+          location.hash = ''
+          setParentView(false)
+        }}
+      />
+    )
+  }
 
   const sub = s.subjects.find((x) => x.id === subId)
   const enter = (id: string, card: HTMLElement | null) => changeSubject(card, () => {
