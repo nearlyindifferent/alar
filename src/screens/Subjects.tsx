@@ -6,7 +6,7 @@ import { THEMES, accent } from '../lib/theme'
 import type { ThemeName } from '../lib/types'
 
 /** My subjects: a card per subject, + New subject. Organise first; studying happens inside a subject. */
-export function Subjects({ onOpen }: { onOpen: (id: string) => void }) {
+export function Subjects({ onOpen }: { onOpen: (id: string, card: HTMLElement) => void }) {
   const s = useAlar((x) => x)
   const [make, setMake] = useState<{ name: string; color: ThemeName } | null>(null)
 
@@ -19,7 +19,7 @@ export function Subjects({ onOpen }: { onOpen: (id: string) => void }) {
           const due = s.tasks.filter((t) => t.subjectId === x.id && !t.done).sort((a, b) => a.due - b.due)[0]
           const n = s.sources.filter((y) => y.subjectId === x.id).length
           return (
-            <button key={x.id} className="subject-card" onClick={() => onOpen(x.id)}>
+            <button key={x.id} data-subject={x.id} className="subject-card" onClick={(e) => onOpen(x.id, e.currentTarget)}>
               <span className="subject-icon" style={{ color: accent(x.color) }}><FileGlyph kind="folder" /></span>
               <b>{x.name}</b>
               <span>{n} note{n === 1 ? '' : 's'}{due ? ` · ${due.title}` : ''}</span>
@@ -27,7 +27,7 @@ export function Subjects({ onOpen }: { onOpen: (id: string) => void }) {
           )
         })}
         {make ? (
-          <form className="subject-card subject-make" onSubmit={(e) => { e.preventDefault(); if (make.name.trim()) { onOpen(addSubject(make.name, make.color)); setMake(null) } }}>
+          <form className="subject-card subject-make" onSubmit={(e) => { e.preventDefault(); if (make.name.trim()) { onOpen(addSubject(make.name, make.color), e.currentTarget); setMake(null) } }}>
             <span className="subject-icon" style={{ color: accent(make.color) }}><FileGlyph kind="folder" /></span>
             <input autoFocus value={make.name} onChange={(e) => setMake({ ...make, name: e.target.value })} placeholder="Subject name" aria-label="Subject name" maxLength={30} />
             <div className="subj-colors">

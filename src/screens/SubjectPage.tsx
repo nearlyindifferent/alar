@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { reduced } from '../anim/motion'
 import { FileGlyph } from '../anim/FileGlyph'
 import { addTask, toggleTask } from '../lib/actions'
 import { ALL_NOTES_LABEL, getJourney, LEVEL_COUNT } from '../lib/journey'
@@ -12,7 +13,7 @@ export function dueIn(due: number) {
   return days < 0 ? 'Overdue' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`
 }
 
-type SourcesProps = { subjectId: string; open?: string; learning: boolean; onLearn: () => void; onOpen: (noteId: string) => void; onBack: () => void }
+type SourcesProps = { subjectId: string; open?: string; learning: boolean; onLearn: () => void; onOpen: (noteId: string, row: HTMLElement) => void; onBack: () => void }
 
 /** The left panel inside a subject: back to My subjects, the Learn path, the sources (notes and files), and what is due. */
 export function Sources({ subjectId, open, learning, onLearn, onOpen, onBack }: SourcesProps) {
@@ -40,7 +41,7 @@ export function Sources({ subjectId, open, learning, onLearn, onOpen, onBack }: 
 
       <div className="ws-label">Sources<span className="grow" />
         <button className="ws-mini" onClick={() => setNewChapter('')} aria-label="New chapter" title="New chapter">+ Chapter</button>
-        <button className="ws-mini" onClick={() => onOpen(addNote(subjectId))} aria-label="New note" title="New note">+ Note</button>
+        <button className="ws-mini" onClick={(e) => onOpen(addNote(subjectId), e.currentTarget)} aria-label="New note" title="New note">+ Note</button>
       </div>
       <input className="sb-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sources" aria-label="Search sources" />
       {newChapter !== null && (
@@ -51,9 +52,9 @@ export function Sources({ subjectId, open, learning, onLearn, onOpen, onBack }: 
       <div className="sb-list">
         {groups.map(([c, list]) => (!c && !list.length) ? null : (
           <div key={c ?? '_'}>
-            {c && <div className="ws-chapter">{c}<span className="grow" /><button className="ws-mini" onClick={() => onOpen(addNote(subjectId, c))} aria-label={`New note in ${c}`}>+</button></div>}
+            {c && <div className="ws-chapter">{c}<span className="grow" /><button className="ws-mini" onClick={(e) => onOpen(addNote(subjectId, c), e.currentTarget)} aria-label={`New note in ${c}`}>+</button></div>}
             {list.map((n) => (
-              <button key={n.id} {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={() => onOpen(n.id)}>
+              <button key={n.id} {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
                 <FileGlyph kind="file" /><span className="grow">{n.title}</span>
               </button>
             ))}
@@ -80,6 +81,14 @@ export function Sources({ subjectId, open, learning, onLearn, onOpen, onBack }: 
 /** The middle of a subject when no note is open: one unit per chapter, like a game path. */
 export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapter?: string) => void }) {
   const s = useAlar((x) => x)
+  const press = useRef(0)
+  useEffect(() => () => clearTimeout(press.current), [])
+  const start = (button: HTMLButtonElement, chapter?: string) => {
+    if (press.current) return
+    if (reduced()) return onPlay(chapter)
+    button.classList.add('pressed')
+    press.current = window.setTimeout(() => onPlay(chapter), 230)
+  }
   const sub = s.subjects.find((x) => x.id === subjectId)
   if (!sub) return null
   const chapters = chaptersOf(subjectId, s)
@@ -90,7 +99,7 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
       {units.map((c, i) => {
         const done = getJourney(s, subjectId, c).levels.filter((l) => l.done).length
         return (
-          <button key={c ?? '_'} className="unit" style={{ '--unit': accent(sub.color) } as React.CSSProperties} onClick={() => onPlay(c)}>
+          <button key={c ?? '_'} className="unit" style={{ '--unit': accent(sub.color), animationDelay: `${260 + Math.min(i, 8) * 125}ms` } as React.CSSProperties} onClick={(e) => start(e.currentTarget, c)}>
             <span className="unit-kicker">Unit {i + 1}</span>
             <b>{c ?? ALL_NOTES_LABEL}</b>
             <span className="unit-dots" aria-label={`${done} of ${LEVEL_COUNT} levels done`}>
