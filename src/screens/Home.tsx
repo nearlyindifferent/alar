@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { FileGlyph } from '../anim/FileGlyph'
 import { MotionHome } from '../anim/MotionHome'
@@ -6,9 +6,9 @@ import { reduced, useSidebar } from '../anim/motion'
 import { askBlob, setBlob, useBlob } from '../lib/blob'
 import { checkMaths } from '../lib/check'
 import { makePlan } from '../lib/planner'
-import { setFocus } from '../lib/nav'
+import { dragKey, setFocus } from '../lib/nav'
 import { useAlar } from '../lib/store'
-import { updateNote } from '../lib/subjects'
+import { noteFromChat, updateNote } from '../lib/subjects'
 import { accent } from '../lib/theme'
 import { Rich } from '../components/Rich'
 import { ArrowUp, Close } from '../components/icons'
@@ -17,6 +17,8 @@ import { SubjectPage } from './SubjectPage'
 import { Subjects } from './Subjects'
 import { Quiz } from './Quiz'
 import type { Source } from '../lib/types'
+
+const Draw = lazy(() => import('./Draw'))
 
 /** Tabs. The first tab is always My subjects (organise first). A subject opens as its own tab; notes open as tabs too.
  * Blob is in the ask box everywhere and only talks about what is open: the note, the subject, or its chapter. */
@@ -34,6 +36,8 @@ export function Home() {
   const [custom, setCustom] = useState(false)
   const [split, setSplit] = useState<string | null | 'pick'>(null)
   const [q, setQ] = useState('')
+  const [asking, setAsking] = useState(false) // in a note, Blob waits in the corner until tapped
+  const [dropping, setDropping] = useState(false)
   const [lastScope, setLastScope] = useState<{ sub?: string; chapter?: string }>({}) // the chat keeps the scope it was started in
   const end = useRef<HTMLDivElement>(null)
 
@@ -66,7 +70,16 @@ export function Home() {
   const scopeSub = active === 'home' ? undefined : active === 'chat' ? lastScope.sub : subId
   const scopeChapter = active === 'chat' ? lastScope.chapter : note ? note.chapter : active.startsWith('s:') ? chapter[subId] ?? undefined : undefined
   const scopeName = scopeChapter ?? (note ? 'this note' : scopeSub ? s.subjects.find((x) => x.id === scopeSub)?.name : undefined)
-  const send = (t: string) => { if (t.trim()) { setLastScope({ sub: scopeSub, chapter: scopeChapter }); void askBlob(t.trim(), scopeSub, scopeChapter); setText(''); open('chat') } }
+  const send = async (t: string) => {
+    if (!t.trim()) return
+    setLastScope({ sub: scopeSub, chapter: scopeChapter }); setText(''); setAsking(false)
+    const image = note?.scene ? await import('./Draw').then((m) => m.drawingPng(note.scene)) : undefined
+    void askBlob(t.trim(), scopeSub, scopeChapter, image); open('chat')
+  }
+  const saveChat = () => {
+    const sub = lastScope.sub ?? s.subjects[0]?.id
+    if (sub && b.msgs.length) openNote(noteFromChat(sub, b.msgs, lastScope.chapter))
+  }
   const start = () => {
     if (next?.kind === 'task') setFocus({ taskTitle: next.title, subjectId: next.subjectId, startedAt: Date.now() })
     else if (next) startQuiz(next.subjectId, next.topic)
@@ -88,6 +101,7 @@ export function Home() {
       <div className="note-sub">{s.subjects.find((x) => x.id === n.subjectId)?.name}{n.chapter ? ` · ${n.chapter}` : ''}{n.kind === 'text' && <button className="note-edit" onClick={() => setEditing(n.id)}>Edit</button>}</div>
       <h1>{n.title}</h1>
       {n.text.split('\n').filter(Boolean).map((l, i) => <div key={i} className="note-p"><Rich text={l} subjectId={n.subjectId} /></div>)}
+      {n.kind === 'text' && <Suspense fallback={<div className="draw" />}><Draw key={n.id} note={n} /></Suspense>}
     </>
   )
   const nextUp = (
@@ -110,7 +124,7 @@ export function Home() {
           <button className="sb-row sb-new" onClick={() => { setBlob({ msgs: [] }); setLastScope({}); open('chat') }}>New chat</button>
           <div className="sb-list" key={subId}>
             {notes.map((n) => (
-              <button key={n.id} data-newest={n === newest || undefined} className={`sb-row ${note?.id === n.id ? 'on' : ''}`} onClick={() => openNote(n.id)}>
+              <button key={n.id} {...dragKey('n:' + n.id)} data-newest={n === newest || undefined} className={`sb-row ${note?.id === n.id ? 'on' : ''}`} onClick={() => openNote(n.id)}>
                 <FileGlyph kind="file" />
                 <span className="grow">{n.title}</span>
               </button>
@@ -121,9 +135,12 @@ export function Home() {
         </nav>
       )}
       <main className="stage chatting">
-        <div className="tabs" role="tablist">
-          <button role="tab" aria-selected={active === 'home'} className={`tab ${active === 'home' ? 'on' : ''}`} onClick={() => setActive('home')}>
-            <span className="tab-home"><FileGlyph kind="folder" /></span>My subjects
+        <div className={`tabs ${dropping ? 'dropping' : ''}`} role="tablist"
+          onDragOver={(e) => { if (e.dataTransfer.types.includes('text/alar-tab')) { e.preventDefault(); setDropping(true) } }}
+          onDragLeave={() => setDropping(false)}
+          onDrop={(e) => { e.preventDefault(); setDropping(false); const k = e.dataTransfer.getData('text/alar-tab'); if (k) open(k) }}>
+          <button role="tab" aria-selected={active === 'home'} aria-label="My subjects" title="My subjects" className={`tab tab-icon ${active === 'home' ? 'on' : ''}`} onClick={() => setActive('home')}>
+            <span className="tab-home"><FileGlyph kind="folder" /></span><LiquidBlob mood="idle" size={24} compact />
           </button>
           {tabs.map((key) => {
             if (key === 'chat') return (
@@ -168,6 +185,7 @@ export function Home() {
         ) : chatting ? (
           <>
             <header className="chat-top">{blob(64)}<span className="chat-name">{name}</span>
+              {b.msgs.some((m) => m.role === 'assistant') && <button className="chip chat-save" onClick={saveChat}>Save as note</button>}
             </header>
             <div className="chat">
               {b.msgs.map((m, i) => m.role === 'user'
@@ -189,13 +207,19 @@ export function Home() {
           <Subjects top={nextUp} onOpen={openSubject} />
         )}
 
-        <div className="composer-wrap">
-          <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text) }}>
-            <input value={text} onChange={(e) => setText(e.target.value)} placeholder={scopeName ? `Ask ${name} about ${scopeName}` : `Ask ${name}`} aria-label={`Ask ${name}`} />
+        {note && (
+          <button className="note-blob" onClick={() => setAsking(!asking)} aria-label={`Ask ${name}`} aria-expanded={asking}>
+            <LiquidBlob mood={b.status ? 'thinking' : b.mood} size={72} />
+          </button>
+        )}
+        {(!note || asking) && <div className={`composer-wrap ${note ? 'corner' : ''}`}>
+          <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(text) }}>
+            <input autoFocus={!!note} value={text} onChange={(e) => setText(e.target.value)} placeholder={scopeName ? `Ask ${name} about ${scopeName}` : `Ask ${name}`} aria-label={`Ask ${name}`} />
             <button className="round-send" disabled={!text.trim()} aria-label="Send"><ArrowUp /></button>
           </form>
           {chatting && <div className="warn">{name} can make mistakes. Check important answers.</div>}
-        </div>
+          {note?.scene && note.scene !== '[]' && <div className="warn">{name} will look at your drawing too.</div>}
+        </div>}
       </main>
       {note && split && (
         <section className="stage side-card" aria-label="Side by side">

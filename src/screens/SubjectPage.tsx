@@ -3,6 +3,7 @@ import { FileGlyph } from '../anim/FileGlyph'
 import { addTask, toggleTask } from '../lib/actions'
 import { addChapter, addNote, chaptersOf } from '../lib/subjects'
 import { useAlar } from '../lib/store'
+import { dragKey } from '../lib/nav'
 import { accent } from '../lib/theme'
 
 function dueIn(due: number) {
@@ -62,7 +63,7 @@ export function SubjectPage({ subjectId, chapter, onChapter, onOpen, onQuiz, onB
               </button>
             )}
             {list.map((n) => (
-              <button key={n.id} className="sb-row" onClick={() => onOpen(n.id)}>
+              <button key={n.id} {...dragKey('n:' + n.id)} className="sb-row" onClick={() => onOpen(n.id)}>
                 <FileGlyph kind="file" /><span className="grow">{n.title}</span>
               </button>
             ))}

@@ -13,6 +13,7 @@
     "brain:dev": "node --env-file-if-exists=.env.dev server/brain.mjs"
   },
   "dependencies": {
+    "@excalidraw/excalidraw": "^0.18.1",
     "chrono-node": "^2.10.3",
     "katex": "^0.19.1",
     "mathjs": "^15.3.0",

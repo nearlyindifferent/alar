@@ -25,15 +25,23 @@ const ENV = loadEnv()
 // ALAR_OPENROUTER=0 while building: no paid calls (Areeb: test live AI once, at the end)
 const OR_KEY = ENV.ALAR_OPENROUTER === '0' ? '' : ENV.OPENROUTER_API_KEY || ''
 const OR_MODEL = ENV.ALAR_MODEL || 'deepseek/deepseek-v4.1-flash-1214'
+// Fallback chain across models (not across accounts): if one is down or rate-limited, try the next.
+const TEXT_MODELS = [OR_MODEL, 'google/gemma-4-31b-it:free']
+// Drawings and scanned pages: cheap vision models, free Gemma first.
+const VISION_MODELS = (ENV.ALAR_VISION_MODELS || 'google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,google/gemma-3-12b-it').split(',')
 const MAX_TOKENS = 900 // ponytail: per-answer cap; set an OpenRouter key credit limit too
 const USE_CODEX = ENV.ALAR_CODEX !== '0'
 
-async function viaOpenRouter({ system, messages, json }) {
+async function viaOpenRouter({ system, messages, json, image }, model) {
+  if (image) {
+    const last = messages[messages.length - 1]
+    messages = [...messages.slice(0, -1), { role: 'user', content: [{ type: 'text', text: last.content }, { type: 'image_url', image_url: { url: image } }] }]
+  }
   const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${OR_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Alar' },
     body: JSON.stringify({
-      model: OR_MODEL,
+      model,
       max_tokens: MAX_TOKENS,
       messages: [{ role: 'system', content: system }, ...messages],
       ...(json ? { response_format: { type: 'json_object' } } : {}),
@@ -48,7 +56,7 @@ async function viaOpenRouter({ system, messages, json }) {
   return j.choices[0].message.content
 }
 
-function viaCodex({ system, messages, json }) {
+function viaCodex({ system, messages, json, image }) {
   const prompt = [
     'You are answering inside a study app. Do NOT run commands or read files. Reply with the answer text only.',
     json ? 'Reply with ONLY a valid JSON object, no code fences.' : '',
@@ -58,8 +66,10 @@ function viaCodex({ system, messages, json }) {
     'ASSISTANT:',
   ].join('\n')
   const out = path.join(os.tmpdir(), `alar-codex-${process.pid}-${Date.now()}.txt`)
+  const img = image && path.join(os.tmpdir(), `alar-img-${process.pid}-${Date.now()}.png`)
+  if (img) fs.writeFileSync(img, Buffer.from(image.split(',')[1], 'base64'))
   return new Promise((resolve, reject) => {
-    const p = spawn('codex', ['exec', '--skip-git-repo-check', '--ephemeral', '-s', 'read-only', '-c', 'model_reasoning_effort=low', '-o', out, '-'], {
+    const p = spawn('codex', ['exec', ...(img ? ['-i', img] : []), '--skip-git-repo-check', '--ephemeral', '-s', 'read-only', '-c', 'model_reasoning_effort=low', '-o', out, '-'], {
       cwd: os.tmpdir(), shell: process.platform === 'win32', stdio: ['pipe', 'ignore', 'pipe'],
     })
     let err = ''
@@ -67,6 +77,7 @@ function viaCodex({ system, messages, json }) {
     const kill = setTimeout(() => p.kill(), 90_000)
     p.on('close', (code) => {
       clearTimeout(kill)
+      if (img) fs.rmSync(img, { force: true })
       try {
         const text = fs.readFileSync(out, 'utf8').trim()
         fs.rmSync(out, { force: true })
@@ -81,15 +92,17 @@ function viaCodex({ system, messages, json }) {
 
 async function think(body) {
   const tried = []
-  if (OR_KEY && !body.slow) {
-    try { return { text: await viaOpenRouter(body), brain: 'openrouter', model: OR_MODEL } } catch (e) { tried.push(e) }
+  const models = body.image ? VISION_MODELS : TEXT_MODELS
+  const openRouter = async () => {
+    for (const model of models) {
+      try { return { text: await viaOpenRouter(body, model), brain: 'openrouter', model } } catch (e) { tried.push(e) }
+    }
   }
+  if (OR_KEY && !body.slow) { const r = await openRouter(); if (r) return r }
   if (USE_CODEX) {
     try { return { text: await viaCodex(body), brain: 'codex' } } catch (e) { tried.push(e) }
   }
-  if (OR_KEY && body.slow) {
-    try { return { text: await viaOpenRouter(body), brain: 'openrouter', model: OR_MODEL } } catch (e) { tried.push(e) }
-  }
+  if (OR_KEY && body.slow) { const r = await openRouter(); if (r) return r }
   const err = new Error(tried.map((e) => e.message).join('; ') || 'no brain configured')
   err.limit = tried.some((e) => e.limit)
   throw err
@@ -104,10 +117,11 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/api/brain') return send(res, 200, { openrouter: !!OR_KEY, codex: USE_CODEX, model: OR_MODEL })
   if (req.method !== 'POST' || req.url !== '/api/blob') return send(res, 404, { error: 'not found' })
   let raw = ''
-  for await (const c of req) { raw += c; if (raw.length > 400_000) return send(res, 413, { error: 'too large' }) }
+  for await (const c of req) { raw += c; if (raw.length > 4_000_000) return send(res, 413, { error: 'too large' }) }
   let body
   try { body = JSON.parse(raw) } catch { return send(res, 400, { error: 'bad json' }) }
   if (typeof body.system !== 'string' || !Array.isArray(body.messages)) return send(res, 400, { error: 'need system + messages' })
+  if (body.image != null && !/^data:image\/(png|jpeg|webp);base64,/.test(body.image)) return send(res, 400, { error: 'bad image' })
   body.messages = body.messages
     .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
     .slice(-12)

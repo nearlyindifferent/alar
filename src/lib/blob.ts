@@ -64,11 +64,11 @@ export class BrainDown extends Error {
   limit = false
 }
 
-async function callBrain(system: string, messages: { role: string; content: string }[], json = false, slow = false) {
+async function callBrain(system: string, messages: { role: string; content: string }[], json = false, slow = false, image?: string) {
   const r = await fetch('/api/blob', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ system, messages, json, slow }),
+    body: JSON.stringify({ system, messages, json, slow, image }),
   }).catch(() => null)
   if (!r || !r.ok) {
     const e = new BrainDown('brain unavailable')
@@ -80,14 +80,15 @@ async function callBrain(system: string, messages: { role: string; content: stri
   return (await r.json()) as { text: string; brain: 'openrouter' | 'codex' }
 }
 
-export async function askBlob(text: string, subjectId?: string, chapter?: string) {
+/** image: a PNG data URL of the student's drawing, so Blob can read it. */
+export async function askBlob(text: string, subjectId?: string, chapter?: string, image?: string) {
   const s = getState()
   const user: Msg = { id: uid(), role: 'user', content: text, subjectId }
   setBlob({ open: true, msgs: [...ui.msgs, user], mood: 'thinking' })
   let reply: Msg
   try {
     const history = [...ui.msgs].slice(-10).map((m) => ({ role: m.role, content: m.content }))
-    const r = await callBrain(systemPrompt(s, subjectId, chapter), history)
+    const r = await callBrain(systemPrompt(s, subjectId, chapter) + (image ? '\nThe student attached their drawing from this note. Read it (handwriting, diagrams, maths) and use it.' : ''), history, false, false, image)
     reply = { id: uid(), role: 'assistant', content: r.text, brain: r.brain, subjectId }
   } catch (e) {
     const note = e instanceof BrainDown && e.limit ? '\n\n(Live AI has hit its usage limit, so I am in offline mode for now. Try again later.)' : ''

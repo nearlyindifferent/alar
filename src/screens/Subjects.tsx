@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { FileGlyph } from '../anim/FileGlyph'
 import { addSubject } from '../lib/subjects'
+import { dragKey } from '../lib/nav'
 import { useAlar } from '../lib/store'
 import { THEMES, accent } from '../lib/theme'
 import type { ThemeName } from '../lib/types'
@@ -19,7 +20,7 @@ export function Subjects({ top, onOpen }: { top: ReactNode; onOpen: (id: string)
           const due = s.tasks.filter((t) => t.subjectId === x.id && !t.done).sort((a, b) => a.due - b.due)[0]
           const n = s.sources.filter((y) => y.subjectId === x.id).length
           return (
-            <button key={x.id} className="subject-card" onClick={() => onOpen(x.id)}>
+            <button key={x.id} {...dragKey('s:' + x.id)} className="subject-card" onClick={() => onOpen(x.id)}>
               <span className="subject-icon" style={{ color: accent(x.color) }}><FileGlyph kind="folder" /></span>
               <b>{x.name}</b>
               <span>{n} note{n === 1 ? '' : 's'}{due ? ` · ${due.title}` : ''}</span>

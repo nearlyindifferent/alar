@@ -16,6 +16,7 @@ export interface Source {
   text: string
   addedAt: number
   chapter?: string
+  scene?: string // Excalidraw drawing (JSON of its elements)
 }
 
 export interface Task {

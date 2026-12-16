@@ -602,3 +602,14 @@ button.tab, .tab > button:first-child { font: inherit; border: 0; background: no
 .tab > button:first-child { display: flex; align-items: center; gap: 6px; }
 .chat-close { position: absolute; right: 18px; top: 14px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; cursor: pointer; }
 @media (max-width: 700px) { .next-strip { flex-wrap: wrap; } .next-strip b { font-size: 18px; } }
+
+/* ===== Notes: drawing board, Blob in the corner, tab bar drops ===== */
+.draw { height: min(70vh, 620px); margin: 28px 0 0; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
+.draw .excalidraw { --color-primary: var(--accent); }
+.note-blob { position: absolute; right: 24px; bottom: 20px; z-index: 5; border: 0; background: none; padding: 0; cursor: pointer; }
+.composer-wrap.corner { left: auto; right: 112px; bottom: 34px; transform: none; width: min(460px, calc(100% - 136px)); z-index: 5; }
+.tab-icon { display: flex; align-items: center; gap: 2px; padding: 4px 10px !important; }
+.tab-icon .tab-home { margin-right: 0; }
+.tabs.dropping { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 14px; }
+.chat-save { margin-left: auto; }
+[draggable="true"] { -webkit-user-drag: element; }
