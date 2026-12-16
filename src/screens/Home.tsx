@@ -176,7 +176,8 @@ export function Home() {
   const workspace = (
     <div className={`home ws ${side ? 'side-open' : ''}`}>
       <button className="side-btn" onClick={() => setSide(!side)} aria-label={side ? 'Hide sources' : 'Show sources'} aria-expanded={side}><span /><span /></button>
-      {side && <Sources subjectId={sub.id} open={note?.id} learning={!note && learn}
+      {side && <Sources subjectId={sub.id} open={note?.id} learning={!note && learn} reading={reading}
+        onAddFile={takeFile}
         onLearn={() => { setOpen(null); setPlaying(null); setLearn(true); if (innerWidth <= 700) setSide(false) }}
         onOpen={(id, row) => openSource(row, () => openNote(id))} onBack={back} />}
 
