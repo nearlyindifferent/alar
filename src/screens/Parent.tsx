@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { grade, gradeAdvice, predict } from '../lib/actions'
 import {
@@ -10,7 +10,8 @@ import {
   upcomingDeadlines,
   type FocusDay,
 } from '../lib/calendar'
-import { useAlar } from '../lib/store'
+import { askAboutStudent } from '../lib/blob'
+import { getState, useAlar } from '../lib/store'
 import { accent } from '../lib/theme'
 import type { Mark, Subject } from '../lib/types'
 import '../styles/parent.css'
@@ -194,6 +195,57 @@ function SubjectGradeCard({ subject, marks }: { subject: Subject; marks: Mark[] 
   )
 }
 
+type Turn = { role: 'user' | 'assistant'; content: string }
+
+/** The parent talks to Blob about the student. Blob answers only from what Alar holds; nothing here changes the student's data. */
+function ParentChat({ studentName, blobName, note }: { studentName: string; blobName: string; note: string }) {
+  const [turns, setTurns] = useState<Turn[]>([])
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const end = useRef<HTMLLIElement>(null)
+  useEffect(() => { if (turns.length) end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [turns.length, busy])
+  const ask = async (q: string) => {
+    q = q.trim()
+    if (!q || busy) return
+    const history = turns
+    setTurns([...history, { role: 'user', content: q }])
+    setDraft('')
+    setBusy(true)
+    const reply = await askAboutStudent(q, [{ role: 'assistant', content: note }, ...history], getState(), note)
+    setTurns((t) => [...t, { role: 'assistant', content: reply }])
+    setBusy(false)
+  }
+  const ideas = [`How is ${studentName} doing this week?`, 'Which subject needs the most help?', 'How can I help at home?']
+  return (
+    <section className="parent-section" aria-labelledby="parent-chat-h">
+      <div className="parent-note-card parent-chat">
+        <div className="parent-chat-head">
+          <div className="parent-note-blob" aria-hidden>
+            <LiquidBlob mood={busy ? 'thinking' : 'idle'} size={48} compact followPointer={false} />
+          </div>
+          <h2 id="parent-chat-h">Ask {blobName} about {studentName}</h2>
+        </div>
+        <ol className="parent-chat-log" aria-live="polite">
+          <li className="from-blob">{note}</li>
+          {turns.map((t, i) => <li key={i} className={t.role === 'user' ? 'from-you' : 'from-blob'}>{t.content}</li>)}
+          {busy && <li className="from-blob is-thinking">Thinking</li>}
+          <li ref={end} aria-hidden className="parent-chat-end" />
+        </ol>
+        {!turns.length && (
+          <div className="parent-chat-ideas">
+            {ideas.map((q) => <button key={q} type="button" onClick={() => void ask(q)}>{q}</button>)}
+          </div>
+        )}
+        <form className="parent-chat-ask" onSubmit={(e) => { e.preventDefault(); void ask(draft) }}>
+          <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`Ask anything about ${studentName}'s studies`} aria-label={`Ask ${blobName} about ${studentName}`} />
+          <button type="submit" disabled={busy || !draft.trim()}>Ask</button>
+        </form>
+        <p className="parent-chat-fine">{blobName} answers from what is in Alar. AI can make mistakes.</p>
+      </div>
+    </section>
+  )
+}
+
 /** Calm, read-only parent overview reached via #parent. No data-modifying controls exist on this page. */
 export function Parent({ onBack }: { onBack: () => void }) {
   const s = useAlar((x) => x)
@@ -241,6 +293,8 @@ export function Parent({ onBack }: { onBack: () => void }) {
           <h1>{studentName}</h1>
           <p className="parent-week-span">{weekSpan}</p>
         </header>
+
+        <ParentChat studentName={studentName} blobName={blobName} note={note} />
 
         {/* 1. This week at a glance */}
         <section className="parent-section" aria-labelledby="parent-glance-h">
@@ -369,18 +423,6 @@ export function Parent({ onBack }: { onBack: () => void }) {
           )}
         </section>
 
-        {/* 5. Blob's note */}
-        <section className="parent-section" aria-labelledby="parent-note-h">
-          <div className="parent-note-card">
-            <div className="parent-note-blob" aria-hidden>
-              <LiquidBlob mood="idle" size={48} compact followPointer={false} />
-            </div>
-            <div className="parent-note-body">
-              <h2 id="parent-note-h">{blobName}&apos;s note</h2>
-              <p>{note}</p>
-            </div>
-          </div>
-        </section>
       </main>
     </div>
   )

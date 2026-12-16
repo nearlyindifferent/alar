@@ -1,5 +1,7 @@
 import { getState, uid } from './store'
 import { makePlan, topicScores } from './planner'
+import { grade, predict } from './actions'
+import { normalizeTaskKind, parentWeekSummary, upcomingDeadlines } from './calendar'
 import type { AppState, QuizQuestion } from './types'
 import { cleanDrawing, svgDrawing, type Drawing } from './sketch'
 
@@ -211,4 +213,51 @@ export async function makePicture(prompt: string): Promise<string | null> {
   const r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) }).catch(() => null)
   if (!r?.ok) return null
   return ((await r.json()) as { image?: string }).image ?? null
+}
+
+// ---------- Parent view: a parent asks Blob about the student ----------
+/** Everything Blob may tell a parent, as plain facts. Blob answers only from these. */
+export function parentFacts(s: AppState, now = Date.now()): string {
+  const name = s.settings.studentName.trim() || 'the student'
+  const sub = (id: string | null) => s.subjects.find((x) => x.id === id)?.name ?? 'General'
+  const week = parentWeekSummary(s, now)
+  const done = (s.focusLog ?? []).filter((f) => f.planned)
+  const upcoming = upcomingDeadlines(s.tasks, now, 6) // already leaves out Blob's study sessions
+  const overdue = s.tasks.filter((t) => !t.done && normalizeTaskKind(t.kind) !== 'study' && t.due < now - 86_400_000)
+  const grades = s.subjects.map((x) => {
+    const marks = s.marks.filter((m) => m.subjectId === x.id).sort((a, b) => a.at - b.at)
+    if (!marks.length) return `${x.name}: no marks yet`
+    const next = predict(marks.map((m) => m.percent))
+    return `${x.name}: ${marks.map((m) => `${m.label} ${m.percent}% (${grade(m.percent)})`).join(', ')}${next == null ? '' : `; estimate for next: about ${next}% (${grade(next)})`}`
+  })
+  const topics = topicScores(s)
+  return [
+    `Student: ${name}. Today: ${new Date(now).toDateString()}.`,
+    `Focus this week: ${week.focusMinutes} minutes in ${week.focusSessions} sessions on ${week.daysStudied} of 7 days (${week.days.map((d) => `${d.label} ${d.minutes}m`).join(', ')}).`,
+    done.length ? `Focus sessions finished as planned: ${done.filter((f) => f.completed).length} of ${done.length}.` : '',
+    `Work: ${week.workOnTime} done on time this week, ${overdue.length} overdue${overdue.length ? ` (${overdue.map((t) => `${t.title}, ${sub(t.subjectId)}`).join('; ')})` : ''}.`,
+    `Coming up: ${upcoming.map((u) => `${u.task.title} (${sub(u.task.subjectId)}, ${u.phrase})`).join('; ') || 'nothing on the calendar'}.`,
+    `Marks: ${grades.join(' | ')}.`,
+    topics.length ? `Quiz topics: ${topics.map((t) => `${sub(t.subjectId)} ${t.topic} ${Math.round(t.pct * 100)}%`).join(', ')}.` : '',
+  ].filter(Boolean).join('\n')
+}
+
+export async function askAboutStudent(question: string, history: { role: 'user' | 'assistant'; content: string }[], s: AppState, offline: string) {
+  const name = s.settings.studentName.trim() || 'the student'
+  const system = [
+    `You are ${s.settings.blobName || 'Blob'}, the study companion inside Alar. You are talking with ${name}'s parent or guardian, not with ${name}.`,
+    'Answer only from the FACTS below. If they do not cover something, say Alar does not show that.',
+    'Be warm, honest and specific: use subjects, numbers and dates. Usually say what is going well, then the one or two things to watch, then one practical way the parent can help at home.',
+    `Under 110 words, plain sentences, no markdown, no LaTeX, no emoji. Call the student ${name}, not he or she.`,
+    'Estimates for next marks come from recent marks: never promise a grade.',
+    'Do not judge health, mood or learning conditions; for those, suggest talking with the school.',
+    'FACTS:',
+    parentFacts(s),
+  ].join('\n')
+  try {
+    const r = await callBrain(system, [...history.slice(-8), { role: 'user', content: question }])
+    return r.text.trim()
+  } catch {
+    return `I cannot reach the live AI right now, so here is what I can see: ${offline}`
+  }
 }

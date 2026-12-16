@@ -871,3 +871,29 @@ html[data-calm] .parent-bar-tooltip,
 html[data-calm] .parent-bar-fill {
   transition: none;
 }
+
+/* ---------- Ask Blob about the student ---------- */
+.parent-note-card.parent-chat { flex-direction: column; align-items: stretch; gap: 14px; padding: 20px 22px; }
+.parent-chat-head { display: flex; align-items: center; gap: 14px; }
+.parent-chat-head h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; color: var(--parent-ink); }
+.parent-chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
+.parent-chat-log li { max-width: 78ch; padding: 12px 16px; border-radius: 18px; font-size: 15.5px; line-height: 1.5; white-space: pre-wrap; }
+.parent-chat-log .from-blob { align-self: flex-start; background: var(--paper); color: var(--parent-ink); border-top-left-radius: 6px; }
+.parent-chat-log .from-you { align-self: flex-end; background: var(--parent-blue); color: #fff; border-top-right-radius: 6px; }
+.parent-chat-log .is-thinking { color: var(--ink-2); animation: parent-think 1.2s ease-in-out infinite; }
+.parent-chat-log .parent-chat-end { padding: 0; }
+@keyframes parent-think { 50% { opacity: 0.45; } }
+.parent-chat-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+.parent-chat-ideas button { border: 1px solid color-mix(in oklch, var(--parent-blue) 25%, transparent); background: transparent; color: var(--parent-blue); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease; }
+.parent-chat-ideas button:hover { background: var(--paper); }
+.parent-chat-ask { display: flex; gap: 8px; padding: 6px; background: var(--paper); border-radius: 999px; }
+.parent-chat-ask input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 8px 12px; font: inherit; font-size: 15px; color: var(--parent-ink); outline: none; }
+.parent-chat-ask:focus-within { box-shadow: 0 0 0 2px var(--parent-blue); }
+.parent-chat-ask button { border: 0; border-radius: 999px; padding: 8px 18px; background: var(--parent-ink); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.parent-chat-ask button:disabled { opacity: 0.35; cursor: default; }
+.parent-chat-fine { margin: 0; font-size: 12.5px; color: var(--ink-2); }
+@media (max-width: 640px) {
+  .parent-note-card.parent-chat { padding: 16px; }
+  .parent-chat-log li { font-size: 15px; }
+}
+html[data-calm] .parent-chat-log .is-thinking { animation: none; }

@@ -99,3 +99,16 @@ describe('Parent view pure helpers', () => {
     )
   })
 })
+
+test('parentFacts gives Blob the real week, deadlines and marks, without study sessions', async () => {
+  const { parentFacts } = await import('./blob')
+  const s = sampleState(WED_NOW)
+  const facts = parentFacts(s, WED_NOW)
+  const week = parentWeekSummary(s, WED_NOW)
+  expect(facts).toContain(`Focus this week: ${week.focusMinutes} minutes`)
+  expect(facts).toMatch(/Mathematics: .*%/)
+  expect(facts).toContain('Quadratics test')
+  expect(facts).toContain('Half-yearly exam week')
+  for (const t of s.tasks.filter((x) => x.kind === 'study')) expect(facts).not.toContain(`${t.title} (`)
+  expect(parentFacts(emptyState(WED_NOW), WED_NOW)).toContain('nothing on the calendar')
+})
