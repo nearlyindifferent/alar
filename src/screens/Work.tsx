@@ -10,7 +10,6 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
-import { LiquidBlob } from '../anim/LiquidBlob'
 import { ArrowRight, Check, Close } from '../components/icons'
 import { addCalendarTask, addTask, parseTask, removeTask, setTaskBlob, toggleTask } from '../lib/actions'
 import {
@@ -229,6 +228,7 @@ export function Work({
   const todayMs = startOfLocalDay(nowMs)
   const todayKey = dayKey(todayMs)
 
+  const [moreToday, setMoreToday] = useState(false) // Today shows 3, the rest behind "Show more"
   const [viewYear, setViewYear] = useState(() => nowDate.getFullYear())
   const [viewMonth, setViewMonth] = useState(() => nowDate.getMonth())
   const [monthDir, setMonthDir] = useState<-1 | 0 | 1>(0)
@@ -692,9 +692,6 @@ export function Work({
         <div className="work-today">
           <div className="work-today-head">
             <div className="work-blob-banner">
-              <div className="work-blob-stage" aria-hidden>
-                <LiquidBlob mood={openTodayCount === 0 ? 'happy' : 'idle'} size={56} compact followPointer={false} />
-              </div>
               <div className="work-today-intro">
                 <div className="work-today-title-row">
                   <h2>Today</h2>
@@ -706,8 +703,9 @@ export function Work({
           </div>
 
           {todayPlan.length > 0 ? (
+            <>
             <ol className="work-plan-list">
-              {todayPlan.map((item, idx) => {
+              {(moreToday ? todayPlan : todayPlan.slice(0, 3)).map((item, idx) => {
                 const sub = subById.get(item.subjectId)
                 const color = accent(sub?.color ?? 'blue')
                 const isDone = item.done || Boolean(doneSuggestions[item.id])
@@ -719,10 +717,6 @@ export function Work({
                     key={item.id}
                     className={`work-plan-row ${isFirstOpen ? 'is-next' : ''} ${isDone ? 'is-done' : ''} ${isGliding ? 'gliding' : ''}`}
                   >
-                    <span className="work-plan-num" aria-hidden>
-                      {idx + 1}
-                    </span>
-
                     <DoneButton
                       done={isDone}
                       label={item.title}
@@ -762,22 +756,16 @@ export function Work({
                     </button>
 
                     <span className="work-plan-min">{item.minutes}m</span>
-
-                    <button
-                      type="button"
-                      className={`work-start-btn ${isFirstOpen ? 'primary' : ''}`}
-                      onClick={() => {
-                        if (item.action === 'learn') onStartLearn(item.subjectId, item.chapter)
-                        else onOpenSubject(item.subjectId)
-                      }}
-                    >
-                      <span>Start</span>
-                      <ArrowRight size={14} />
-                    </button>
                   </li>
                 )
               })}
             </ol>
+            {todayPlan.length > 3 && (
+              <button type="button" className="work-more-btn" onClick={() => setMoreToday((v) => !v)} aria-expanded={moreToday}>
+                {moreToday ? 'Show less' : `Show ${todayPlan.length - 3} more`}
+              </button>
+            )}
+            </>
           ) : (
             <div className="work-today-empty">
               <p>Nothing left on today's plan.</p>

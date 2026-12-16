@@ -2237,3 +2237,10 @@
     transform: none;
   }
 }
+
+/* Today is a plain checklist: three items, the rest behind "Show more". */
+.work-more-btn {
+  align-self: flex-start; margin-top: 10px; padding: 8px 16px; border: 0; border-radius: 999px;
+  background: #fff; color: var(--accent, #1d3fe0); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.work-more-btn:hover { background: #eef1ff; }
