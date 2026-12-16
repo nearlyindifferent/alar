@@ -5,7 +5,7 @@ import '@excalidraw/excalidraw/index.css'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { useBoardMotion } from '../anim/boardMotion'
 import '../anim/board.css'
-import { askBoard, type Diagram } from '../lib/blob'
+import { askBoard, makePicture, type Diagram } from '../lib/blob'
 import { drawingSkeleton, INKS, type Drawing } from '../lib/sketch'
 import { uid, useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
@@ -58,6 +58,23 @@ function fit<T extends { type: string; text?: string; width: number; fontSize?: 
   })
 }
 
+/** A picture as a smaller JPEG (at most 900px wide), so boards with pictures still fit in the browser's storage. */
+function jpeg(url: string): Promise<string> {
+  return new Promise((done, fail) => {
+    const img = new Image()
+    img.onload = () => {
+      const k = Math.min(1, 900 / img.width)
+      const c = document.createElement('canvas')
+      c.width = Math.round(img.width * k)
+      c.height = Math.round(img.height * k)
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+      done(c.toDataURL('image/jpeg', 0.8))
+    }
+    img.onerror = fail
+    img.src = url
+  })
+}
+
 /** The hand-drawn font (Excalifont) is loaded on demand; wait for it before measuring text. */
 // The font comes in pieces by character range; passing the text loads every piece it needs (^, ², ×), not just a-z.
 const handFont = (text = 'a') => Promise.all([16, 20].map((px) => document.fonts.load(`${px}px Excalifont, Xiaolai`, text))).catch(() => undefined)
@@ -78,23 +95,35 @@ export function answerElements(text: string, diagram: Diagram | undefined, x: nu
     const top = y + lines.length * 26 + 40
     const tag = uid()
     const id = (n: string) => `${tag}-${n}`
-    // Rows of 3 that snake (the second row runs right to left), so a chain of steps wraps straight down.
-    // Gaps are wide enough for a short arrow label.
-    const W = 190, H = 74, GAP = 140, ROW_GAP = 100, PER_ROW = 3
+    const W = 190, H = 74, GAP = 140, ROW_GAP = 100, PER_ROW = 3, RX = 330, RY = 200
+    const index = (nid: string) => diagram.nodes.findIndex((n) => n.id === nid)
+    const degree = diagram.nodes.map((n) => diagram.edges.filter((e) => e.from === n.id || e.to === n.id).length)
+    const hub = degree.indexOf(Math.max(...degree))
+    // One box linked to three or more (a cell and its parts): the hub sits in the middle with the rest in a ring.
+    // Otherwise rows of 3 that snake (the second row runs right to left), so a chain of steps wraps straight down.
+    const ring = degree[hub] >= 3 && diagram.nodes.length <= 9
+    const others = diagram.nodes.map((_, i) => i).filter((i) => i !== hub)
     const at = (i: number) => {
+      if (ring) {
+        const cx = x + RX + W / 2, cy = top + RY + H / 2
+        if (i === hub) return { x: cx - W / 2, y: cy - H / 2 }
+        const t = -Math.PI / 2 + (2 * Math.PI * others.indexOf(i)) / others.length
+        return { x: cx + RX * Math.cos(t) - W / 2, y: cy + RY * Math.sin(t) - H / 2 }
+      }
       const row = Math.floor(i / PER_ROW), col = row % 2 ? PER_ROW - 1 - (i % PER_ROW) : i % PER_ROW
       return { x: x + col * (W + GAP), y: top + row * (H + ROW_GAP) }
     }
     diagram.nodes.forEach((n, i) => sk.push({ type: 'rectangle', id: id(n.id), ...at(i), width: W, height: H, strokeColor: BLOB_INK, backgroundColor: '#eef1ff', fillStyle: 'solid', roundness: { type: 3 }, label: { text: n.label, fontSize: 18, strokeColor: BLOB_INK } }))
     diagram.edges.forEach((e) => {
-      // Draw each arrow from edge to edge toward its target: sideways within a row, up or down between rows.
-      const a = at(diagram.nodes.findIndex((n) => n.id === e.from)), b = at(diagram.nodes.findIndex((n) => n.id === e.to))
-      const side = a.y === b.y
-      const from = side ? { x: b.x > a.x ? a.x + W : a.x, y: a.y + H / 2 } : { x: a.x + W / 2, y: b.y > a.y ? a.y + H : a.y }
-      const to = side ? { x: b.x > a.x ? b.x : b.x + W, y: b.y + H / 2 } : { x: b.x + W / 2, y: b.y > a.y ? b.y : b.y + H }
-      const pad = 6 // a little air between the arrow and the boxes
-      const ux = Math.sign(to.x - from.x) * (side ? pad : 0), uy = Math.sign(to.y - from.y) * (side ? 0 : pad)
-      sk.push({ type: 'arrow', x: from.x + ux, y: from.y + uy, width: to.x - from.x - 2 * ux, height: to.y - from.y - 2 * uy, strokeColor: BLOB_INK, start: { id: id(e.from) }, end: { id: id(e.to) }, ...(e.label ? { label: { text: e.label, fontSize: 14 } } : {}) })
+      // Each arrow runs along the line between the two box centres, from one box's edge to the other's,
+      // with a little air at both ends, so it never crosses a box.
+      const a = at(index(e.from)), b = at(index(e.to))
+      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1
+      const edge = Math.min(dx ? W / 2 / Math.abs(dx) : Infinity, dy ? H / 2 / Math.abs(dy) : Infinity) * len + 6
+      const ux = dx / len, uy = dy / len
+      const from = { x: a.x + W / 2 + ux * edge, y: a.y + H / 2 + uy * edge }
+      const span = len - 2 * edge
+      sk.push({ type: 'arrow', x: from.x, y: from.y, width: ux * span, height: uy * span, strokeColor: BLOB_INK, start: { id: id(e.from) }, end: { id: id(e.to) }, ...(e.label ? { label: { text: e.label, fontSize: 14 } } : {}) })
     })
   }
   return fit(convertToExcalidrawElements(sk as never))
@@ -127,7 +156,8 @@ type Props = { note: Source; subjectName: string; firstAsk?: string }
 export default function Draw({ note, subjectName, firstAsk }: Props) {
   const blobName = useAlar((s) => s.settings.blobName)
   // Wait for the hand font before the first scene is measured, or the first lines are cut off.
-  const [initial] = useState(() => handFont(note.scene ?? plainMaths(note.text)).then(() => ({ elements: fit((note.scene ? JSON.parse(note.scene) : seed(note.text)) as ReturnType<typeof seed>), appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true })))
+  const [initial] = useState(() => handFont(note.scene ?? plainMaths(note.text)).then(() => ({ elements: fit((note.scene ? JSON.parse(note.scene) : seed(note.text)) as ReturnType<typeof seed>), appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true,
+    files: Object.fromEntries(Object.entries(note.files ?? {}).map(([id, dataURL]) => [id, { id, dataURL, mimeType: 'image/jpeg', created: 0 }])) as never })))
   const last = useRef(note.scene ?? '')
   const timer = useRef(0)
   const api = useRef<ExcalidrawImperativeAPI | null>(null)
@@ -203,8 +233,9 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
     await document.fonts.ready
     const now = a.getSceneElements()
     const fitted = fit(now)
-    if (fitted.every((e, i) => e === now[i])) return
-    a.updateScene({ elements: now.map((e, i) => (fitted[i] === e ? e : newElementWith(e, { width: fitted[i].width }))), captureUpdate: CaptureUpdateAction.NEVER })
+    if (fitted.some((e, i) => e !== now[i])) a.updateScene({ elements: now.map((e, i) => (fitted[i] === e ? e : newElementWith(e, { width: fitted[i].width }))), captureUpdate: CaptureUpdateAction.NEVER })
+    // A reopened board with a picture beside the answer is wider than the screen: zoom out to show all of it.
+    if (now.length) a.scrollToContent(undefined, { fitToContent: true, maxZoom: 1, canvasOffsets: { top: 0, left: 0, right: 0, bottom: 170 } } as never) // keep clear of the ask bar
   }
 
   const ask = async (question: string, spoken = false) => {
@@ -234,6 +265,23 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
     if (voice || spoken) say(reply.text, () => {}, () => {})
     await motion.write(ans)
     setBusy(false)
+    if (reply.picture) void paint(a, reply.picture, ans)
+  }
+
+  // A picture for the explanation goes to the right of the answer. A grey note holds its place while it is made.
+  const paint = async (a: ExcalidrawImperativeAPI, prompt: string, ans: readonly { x: number; y: number; width: number }[]) => {
+    const px = Math.max(...ans.map((e) => e.x + e.width)) + 70
+    const py = Math.min(...ans.map((e) => e.y))
+    const [hold] = convertToExcalidrawElements([{ type: 'text', x: px, y: py, text: `${blobName} is making a picture...`, fontSize: 16, strokeColor: YOU_INK }] as never)
+    a.updateScene({ elements: [...a.getSceneElements(), hold], captureUpdate: CaptureUpdateAction.NEVER })
+    const url = await makePicture(prompt).then((u) => (u ? jpeg(u) : null)).catch(() => null)
+    const rest = a.getSceneElements().filter((e) => e.id !== hold.id)
+    if (!url) return a.updateScene({ elements: rest, captureUpdate: CaptureUpdateAction.NEVER })
+    const id = uid()
+    a.addFiles([{ id, dataURL: url, mimeType: 'image/jpeg', created: Date.now() }] as never)
+    const pic = convertToExcalidrawElements([{ type: 'image', fileId: id, x: px, y: py, width: 480, height: 360 }] as never)
+    a.updateScene({ elements: [...rest, ...pic], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
+    motion.focus(a, pic)
   }
 
   useEffect(() => { localStorage.setItem('alar.voice', voice ? '1' : '0') }, [voice])
@@ -248,7 +296,7 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
         }}
         initialData={initial}
         UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false }, tools: { image: false } }}
-        onChange={(elements, appState) => {
+        onChange={(elements, appState, files) => {
           setTool(appState.activeTool.type)
           setPicked(Object.keys(appState.selectedElementIds).length)
           setColor(appState.currentItemStrokeColor)
@@ -262,8 +310,9 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
             const scene = JSON.stringify(live)
             if (scene === last.current) return
             last.current = scene
+            const ids = live.map((e) => (e as { fileId?: string }).fileId).filter((x): x is string => !!x && !!files[x])
             const text = live.filter((e) => e.type === 'text').sort((a, b) => a.y - b.y || a.x - b.x).map((e) => e.text).join('\n\n')
-            updateNote(note.id, { scene, text })
+            updateNote(note.id, { scene, text, ...(ids.length ? { files: Object.fromEntries(ids.map((x) => [x, files[x].dataURL])) } : {}) })
           }, 400)
         }}
       />

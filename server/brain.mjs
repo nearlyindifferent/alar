@@ -36,6 +36,9 @@ const EL_KEY = ENV.ALAR_ELEVEN === '0' ? '' : ENV.ELEVENLABS_API_KEY || ''
 const EL_VOICE = ENV.ALAR_VOICE_ID || 'cgSgspJ2msm6clMCkdW9' // Jessica (premade: free-plan API keys cannot use library voices)
 const MAX_SPEAK = 1200 // characters per request, keeps each explanation cheap
 const MAX_TOKENS = 900 // ponytail: per-answer cap; set an OpenRouter key credit limit too
+const IMAGE_MODEL = ENV.ALAR_IMAGE_MODEL || 'google/gemini-3.1-flash-lite-image'
+const PICTURES_PER_DAY = +(ENV.ALAR_PICTURES_PER_DAY || 20) // ponytail: in-memory count, resets if the brain restarts
+const pictures = { day: '', made: 0 }
 const USE_CODEX = ENV.ALAR_CODEX !== '0'
 
 async function viaOpenRouter({ system, messages, json, image }, model) {
@@ -158,6 +161,36 @@ http.createServer(async (req, res) => {
       if (!r.ok) return send(res, 503, { error: `voice HTTP ${r.status}`, limit: r.status === 401 || r.status === 429 })
       res.writeHead(200, { 'Content-Type': 'audio/mpeg' })
       return res.end(Buffer.from(await r.arrayBuffer()))
+    } catch (e) { return send(res, 503, { error: e.message }) }
+  }
+  // Pictures for explanations: Blob asks for one when a real image helps. About 4 cents each, so capped per day.
+  if (req.method === 'POST' && req.url === '/api/image') {
+    if (!OR_KEY) return send(res, 503, { error: 'pictures off' })
+    const today = new Date().toDateString()
+    if (pictures.day !== today) Object.assign(pictures, { day: today, made: 0 })
+    if (pictures.made >= PICTURES_PER_DAY) return send(res, 429, { error: 'daily picture limit', limit: true })
+    let raw = ''
+    for await (const c of req) { raw += c; if (raw.length > 4000) return send(res, 413, { error: 'too large' }) }
+    let prompt
+    try { prompt = String(JSON.parse(raw).prompt || '').slice(0, 600).trim() } catch { return send(res, 400, { error: 'bad json' }) }
+    if (!prompt) return send(res, 400, { error: 'no prompt' })
+    pictures.made++ // counted when asked, so failures cannot be retried past the cap
+    try {
+      const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${OR_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Alar' },
+        body: JSON.stringify({
+          model: IMAGE_MODEL,
+          modalities: ['image', 'text'],
+          image_config: { aspect_ratio: '4:3' },
+          messages: [{ role: 'user', content: `A clean, flat educational illustration for a 13 to 16 year old student, on a plain white background, like a good textbook figure. Few, short, correctly spelled English labels with thin leader lines. No title, no border, no watermark. Subject: ${prompt}` }],
+        }),
+        signal: AbortSignal.timeout(60_000),
+      })
+      const j = await r.json()
+      const url = j.choices?.[0]?.message?.images?.[0]?.image_url?.url
+      if (!r.ok || !url) { console.error('picture', r.status, JSON.stringify(j.error ?? j).slice(0, 200)); return send(res, 503, { error: 'no picture' }) }
+      return send(res, 200, { image: url, left: PICTURES_PER_DAY - pictures.made })
     } catch (e) { return send(res, 503, { error: e.message }) }
   }
   if (req.method !== 'POST' || req.url !== '/api/blob') return send(res, 404, { error: 'not found' })

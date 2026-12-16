@@ -223,7 +223,7 @@ export function clozeQuiz(text: string, subjectId: string, title: string): QuizQ
 
 // ---------- The board is the chat: Blob answers on the student's freeform board ----------
 export interface Diagram { nodes: { id: string; label: string }[]; edges: { from: string; to: string; label?: string }[] }
-export interface BoardReply { text: string; diagram?: Diagram; drawing?: Drawing; brain: 'openrouter' | 'codex' | 'rules' }
+export interface BoardReply { text: string; diagram?: Diagram; drawing?: Drawing; picture?: string; brain: 'openrouter' | 'codex' | 'rules' }
 
 /** Keep only a well-formed, small diagram from whatever the model returned. */
 export function cleanDiagram(d: unknown): Diagram | undefined {
@@ -244,21 +244,23 @@ You are answering on the student's freeform board (like a whiteboard), not in a 
 What is already on the board:
 """${board.slice(-3000)}"""
 ${image ? 'The image shows their drawing (or the part they selected). Read handwriting, sums and diagrams in it.' : ''}
-Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}, "drawing": null or {"parts": [...]}}.
+Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}, "drawing": null or {"parts": [...]}, "picture": null or string}.
 text: under 90 words, plain words, no markdown, no LaTeX (write x^2, sqrt(x), a/b). No [n] citation numbers on the board: say "your notes say" instead. Do not talk about sources being empty or missing; just teach.
 diagram: you are a visual tutor, so draw one whenever the answer has steps, a process, a cycle, cause and effect, a comparison, a classification or parts of something (most explanations do). Use null only for a single fact, a yes/no, a greeting or one short sum. Nodes are short labels (under 5 words) in reading order; edges show the order or the link, with a 1 to 3 word label when it helps ("leads to", "needs", "then"). Even when you teach with a guiding question instead of the full answer, still draw the diagram: it is the hint. At most 6 nodes. The text then explains the diagram in words; do not repeat every label.
 drawing: you can also draw by hand, like a teacher with a pen. Draw when the student asks you to draw, sketch, plot or show something, or when a picture explains it better than boxes: a graph (y = x^2, a speed-time graph), geometry (a triangle with its angles, a circle with its radius), a labelled thing (a cell, a leaf, a heart, an atom, a circuit, apparatus), a number line, a fraction bar. Give either a diagram or a drawing, never both.
 The drawing lives in a 100 by 100 box, x to the right, y DOWN (y = 0 is the top). Parts:
 {"kind": "line", "points": [[x,y], ...], "closed": bool} straight segments; {"kind": "curve", "points": [...], "closed": bool} a smooth curve through the points (use 8 to 30 points for a graph);
 {"kind": "circle", "x", "y", "r", "ry" optional for an oval}; {"kind": "rect", "x", "y", "w", "h"}; {"kind": "arrow", "points": [[x,y],[x,y]]}; {"kind": "text", "x", "y", "text"} a short label (under 4 words) placed beside what it names.
-Every part may have "color": "blue" (default), "black", "red", "green", "orange" or "purple". At most 30 parts. For a graph: draw the axes as arrows, label them, plot the curve from real computed values scaled into the box, and mark key points with a small circle and a label.`
+Every part may have "color": "blue" (default), "black", "red", "green", "orange" or "purple". At most 30 parts. For a graph: draw the axes as arrows, label them, plot the curve from real computed values scaled into the box, and mark key points with a small circle and a label.
+picture: a real illustration is made from your description and placed next to your answer. Always ask for one (do not leave it null) when the topic is something you could see in real life, even in Socratic mode: living things and their parts (a plant cell, the heart, a flower), places and landforms (a volcano, a river delta), lab apparatus and experiments, materials, machines, historical scenes. Also when the student asks for a picture or image. Never for maths, graphs or flowcharts (draw those). Describe it in one sentence, naming the few parts to label, e.g. "A cross-section of a leaf with the chloroplasts, stomata and veins labelled". At most one picture, and it can come with a diagram or drawing.`
   try {
     const r = await callBrain(system, [{ role: 'user', content: question }], true, false, image)
     try {
       const j = JSON.parse(r.text.replace(/^```(?:json)?|```$/g, '').trim())
       if (typeof j.text === 'string') {
         const drawing = cleanDrawing(j.drawing)
-        return { text: j.text, ...(drawing ? { drawing } : { diagram: cleanDiagram(j.diagram) }), brain: r.brain }
+        const picture = typeof j.picture === 'string' && j.picture.trim() ? j.picture.trim().slice(0, 300) : undefined
+        return { text: j.text, ...(drawing ? { drawing } : { diagram: cleanDiagram(j.diagram) }), ...(picture ? { picture } : {}), brain: r.brain }
       }
     } catch { /* not JSON: use the words as they are */ }
     return { text: r.text, brain: r.brain }
@@ -294,4 +296,11 @@ export function boardRules(question: string, board: string, s: AppState, subject
   }
   const earlier = board.split('\n').filter((l) => l.startsWith('You: ')).map((l) => l.slice(5))
   return rulesReply(question, { ...s, sources: [...s.sources, { id: 'board', subjectId: subjectId ?? '', title: 'This board', kind: 'text', text: notes, addedAt: 0, chapter }] }, subjectId, earlier, chapter)
+}
+
+/** A picture for an explanation, made by the brain's image model. Null when pictures are off, failed, or the daily cap is reached. */
+export async function makePicture(prompt: string): Promise<string | null> {
+  const r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) }).catch(() => null)
+  if (!r?.ok) return null
+  return ((await r.json()) as { image?: string }).image ?? null
 }
