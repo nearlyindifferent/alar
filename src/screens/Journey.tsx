@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
+import { useJourneyMotion } from '../anim/journeyMotion'
 import { Rich } from '../components/Rich'
 import { Check } from '../components/icons'
 import {
@@ -19,6 +20,7 @@ import {
   type LevelFinishResult,
 } from '../lib/journey'
 import { useAlar } from '../lib/store'
+import { accent } from '../lib/theme'
 
 type Props = {
   subjectId: string
@@ -108,7 +110,7 @@ function StarsRow({ count, size = 18, big = false }: { count: number; size?: num
   return (
     <div className={`journey-stars ${big ? 'big' : ''}`} aria-label={`${count} of 3 stars`}>
       {[1, 2, 3].map((n) => (
-        <StarIcon key={n} filled={count >= n} size={size} />
+        <span key={n} className="journey-star-slot"><StarIcon filled={count >= n} size={size} /></span>
       ))}
     </div>
   )
@@ -144,6 +146,8 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
   const [lastXp, setLastXp] = useState(0)
   const [firstTry, setFirstTry] = useState(true)
   const [result, setResult] = useState<LevelFinishResult | null>(null)
+  const [unlocked, setUnlocked] = useState(false)
+  const screen = useJourneyMotion({ view, picked, combo, unlocked, result })
 
   const activeIdx = currentLevelIndex(journey)
   const allDone = journey.levels.every((l) => l.done)
@@ -152,6 +156,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
   const currentQ = level?.questions[qIdx]
 
   const beginLevel = (idx: number, isFirstTry = true, skipRead = false) => {
+    if (view === 'path') setUnlocked(false)
     setLevelIdx(idx)
     setQIdx(0)
     setPicked(null)
@@ -204,10 +209,12 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
       firstTry,
     })
     setResult(res)
+    if (res.journey.unlocked > journey.unlocked) setUnlocked(true)
     if (res.passed) {
       playJourneySound('done', soundEnabled)
     }
     if (res.passed && level.isDestination) {
+      setUnlocked(false)
       setView('destination')
     } else {
       setView('level-done')
@@ -227,6 +234,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
 
   const handlePlayAgain = () => {
     resetChapterJourney(subjectId, chapter)
+    setUnlocked(false)
     setResult(null)
     setLevelIdx(0)
     setView('path')
@@ -240,7 +248,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
         : 0
 
   return (
-    <div className="journey" data-view={view}>
+    <div ref={screen} className="journey" data-view={view}>
       {view === 'path' && (
         <div className="journey-path-screen">
           <button className="quiz-x" onClick={onClose}>Back to {sub?.name ?? 'subject'}</button>
@@ -301,14 +309,13 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
                         aria-label={`Level ${lvl.number}: ${lvl.title}, ${status}${prog.done ? `, ${prog.stars} of 3 stars` : ''}`}
                       >
                         <span className="journey-badge">
-                          {lvl.isDestination ? (
-                            <FlagIcon size={20} />
-                          ) : status === 'done' ? (
-                            <Check size={18} />
-                          ) : status === 'locked' ? (
-                            <LockIcon />
-                          ) : (
-                            lvl.number
+                          <span className="journey-badge-face">
+                            {status === 'locked' ? <LockIcon /> : lvl.isDestination ? (
+                              <FlagIcon size={20} />
+                            ) : status === 'done' ? <Check size={18} /> : lvl.number}
+                          </span>
+                          {isCurrent && unlocked && status === 'open' && (
+                            <span className="journey-falling-lock" aria-hidden><LockIcon /></span>
                           )}
                         </span>
                         <span className="journey-node-info">
@@ -344,7 +351,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
                   <button
                     type="button"
                     className="chip"
-                    onClick={() => setView('destination')}
+                    onClick={() => { setResult(null); setView('destination') }}
                   >
                     View destination
                   </button>
@@ -362,11 +369,18 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
               Path
             </button>
             <div className="journey-bar" role="progressbar" aria-valuenow={Math.round(progressFraction * 100)} aria-valuemin={0} aria-valuemax={100}>
-              <span className="journey-bar-fill" style={{ transform: `scaleX(${progressFraction})` }} />
+              <span className="journey-bar-fill" style={{ transform: `scaleX(${progressFraction})` }}>
+                <span className="journey-shine" aria-hidden />
+              </span>
             </div>
             <div className="journey-hearts" aria-label={`${hearts} of ${STARTING_HEARTS} hearts left`}>
               {Array.from({ length: STARTING_HEARTS }, (_, i) => (
-                <HeartIcon key={i} alive={i < hearts} />
+                <span key={i} className="journey-heart-slot">
+                  <HeartIcon alive={i < hearts} />
+                  {i === hearts && picked !== null && !lastXp && (
+                    <span className="journey-break" aria-hidden><HeartIcon alive /><HeartIcon alive /></span>
+                  )}
+                </span>
               ))}
             </div>
           </div>
@@ -424,6 +438,9 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
                       onClick={() => choose(idx)}
                     >
                       <Rich text={opt} subjectId={subjectId} />
+                      {idx === picked && lastXp > 0 && (
+                        <span className="journey-gain" aria-hidden>+{lastXp} XP</span>
+                      )}
                     </button>
                   )
                 })}
@@ -441,9 +458,9 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
                           : '-1 heart'}
                     </span>
                   </div>
-                  <p className="quiz-why">
+                  <div className="quiz-why">
                     <Rich text={currentQ.why} subjectId={subjectId} />
-                  </p>
+                  </div>
                   <button type="button" className="cap blue onb-go" onClick={advance}>
                     {hearts <= 0
                       ? 'See result'
@@ -516,7 +533,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
               </div>
             </div>
 
-            {result.passed && level.number < LEVEL_COUNT && (
+            {result.passed && unlocked && level.number < LEVEL_COUNT && (
               <p className="journey-unlock-note">Level {level.number + 1} is now unlocked.</p>
             )}
 
@@ -549,6 +566,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
       {view === 'destination' && (
         <div className="journey-stage">
           <div className="journey-card journey-destination">
+            <div className="journey-confetti" aria-hidden style={{ color: sub && accent(sub.color) }} />
             <div className="journey-dest-badge">
               <FlagIcon size={22} />
               <span>Destination</span>
@@ -560,6 +578,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
               {sub?.name} · {chapterLabel}
             </div>
             <h1>Chapter complete</h1>
+            {result && <StarsRow count={result.stars} size={28} big />}
             <p className="quiz-why">You finished all 5 levels of {chapterLabel}.</p>
 
             <div className="journey-summary">
@@ -576,7 +595,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
               <div className="journey-metric">
                 <span>Rating</span>
                 <b>
-                  {result?.rating ?? rating}{' '}
+                  <span className="journey-rating">{result?.rating ?? rating}</span>{' '}
                   <em
                     className={`journey-delta ${
                       (result?.journey ?? journey).ratingDelta >= 0 ? 'up' : 'down'
