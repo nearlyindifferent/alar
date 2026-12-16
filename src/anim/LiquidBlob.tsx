@@ -1,5 +1,7 @@
-import { useEffect, useId, useRef } from 'react'
-import { liquidArm, smooth, spring, useMotionFrame } from './Gooey'
+import { useContext, useEffect, useId, useLayoutEffect, useRef } from 'react'
+import { gestures } from './blobGestures'
+import { reduced as calm } from './motion'
+import { liquidArm, MotionPaused, smooth, spring, useMotionFrame } from './Gooey'
 import { DEFAULT_LOOK, halfBridge, halfLens, itemFor, sides, type BlobLook } from '../lib/blobLook'
 import { useAlar } from '../lib/store'
 import { BlobOutfit } from './BlobOutfit'
@@ -12,6 +14,8 @@ type BlobProps = {
   size?: number
   compact?: boolean
   followPointer?: boolean
+  expressive?: boolean
+  longQuestion?: boolean
   look?: BlobLook
   learn?: LearnScene
   /** Normalized direction. Positive points right and down. Overrides the pointer. */
@@ -66,7 +70,7 @@ function initialMotion(mood: Mood) {
   }
 }
 
-function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean) {
+function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean, expressive: boolean) {
   const p = rest()
   const t = reduced ? 0 : state.time
   const breath = sin(1.68 * t + .17 * sin(2.1 * t))
@@ -117,8 +121,8 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean) {
         state.side = Math.random() < .5 ? 1 : -1
       }
       const elapsed = t - state.next
-      const pull = idleGesture(elapsed, state.tuck)
-      const follow = state.tuck ? idleGesture(elapsed - .12, true) : 0
+      const pull = expressive ? 0 : idleGesture(elapsed, state.tuck)
+      const follow = !expressive && state.tuck ? idleGesture(elapsed - .12, true) : 0
       p.left += state.side < 0 ? pull : follow
       p.right += state.side > 0 ? pull : follow
       if (!state.tuck) {
@@ -209,7 +213,7 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean) {
 
 function dynamics() {
   return {
-    turnX: spring(), turnY: spring(), width: spring(), height: spring(),
+    turnX: spring(), turnY: spring(), lean: spring(), width: spring(), height: spring(),
     velocity: 0, impact: 0, blinkIn: 0,
   }
 }
@@ -255,7 +259,7 @@ export function BlobPreview({ look }: { look: BlobLook }) {
 
 export function LiquidBlob({
   mood, compact = false, size = compact ? 52 : 120,
-  followPointer = false, lookAt, look, learn,
+  followPointer = false, lookAt, look, learn, expressive = false, longQuestion = false,
 }: BlobProps) {
   const saved = useAlar(s => s.settings.look)
   const bodyId = useId()
@@ -266,36 +270,62 @@ export function LiquidBlob({
   const head = useRef<SVGGElement>(null)
   const network = useRef<SVGGElement>(null)
   const drops = useRef<SVGGElement>(null)
+  const fingertip = useRef<SVGCircleElement>(null)
   const motion = useRef(initialMotion(mood))
   const mass = useRef(dynamics())
-  const pointer = useRef<{ x: number; y: number } | null>(null)
-  const pointerAge = useRef(0)
-  const track = followPointer && !lookAt
+  const paused = useContext(MotionPaused)
+  const gesture = useRef(gestures())
+  const worn = useRef(outfit)
+  const idle = useRef(0)
+  const pointer = useRef<{ x: number; y: number; near: boolean } | null>(null)
+  const track = (followPointer || expressive) && !lookAt && !paused
+  useLayoutEffect(() => {
+    if (expressive && look && !calm() && !document.hidden) {
+      const slot = (Object.keys(look) as (keyof BlobLook)[]).find(k => look[k] !== worn.current[k])
+      if (slot) gesture.current.fit(svg.current!, slot)
+    }
+    worn.current = outfit
+  }, [expressive, look, outfit])
+  useEffect(() => {
+    if (longQuestion && !calm() && outfit.glasses !== 'none') gesture.current.cue('adjust')
+  }, [longQuestion, outfit.glasses])
+  useEffect(() => {
+    const el = svg.current!
+    function nod() { if (!calm() && !paused && mood === 'idle') gesture.current.cue('nod') }
+    el.addEventListener('alar:nod', nod)
+    return () => el.removeEventListener('alar:nod', nod)
+  }, [paused, mood])
   useEffect(() => {
     if (!track) return
+    function active() { idle.current = 0 }
     function move(e: PointerEvent) {
-      if (document.hidden) return
-      pointerAge.current = 0
+      if (document.hidden || calm() || e.pointerType === 'touch') return
+      active()
       const { left, top, width, height } = svg.current!.getBoundingClientRect()
-      const range = Math.max(96, width * .56)
+      const dx = e.clientX - left - width / 2, dy = e.clientY - top - height / 2
+      const range = Math.max(18, width * .37)
       pointer.current = {
-        x: (e.clientX - left - width / 2) / range,
-        y: (e.clientY - top - height / 2) / (range * .76),
+        x: dx / range, y: dy / (range * .78),
+        near: Math.abs(dx) <= width * .56 && Math.abs(dy) <= height * .6,
       }
     }
     function reset() { pointer.current = null }
+    window.addEventListener('keydown', active)
+    window.addEventListener('pointerdown', active)
     window.addEventListener('pointermove', move, { passive: true })
     document.documentElement.addEventListener('pointerleave', reset)
     window.addEventListener('blur', reset)
     return () => {
       reset()
+      window.removeEventListener('keydown', active)
+      window.removeEventListener('pointerdown', active)
       window.removeEventListener('pointermove', move)
       document.documentElement.removeEventListener('pointerleave', reset)
       window.removeEventListener('blur', reset)
     }
   }, [track])
 
-  const wake = useMotionFrame((dt, reduced) => {
+  useMotionFrame((dt, reduced) => {
     const previous = motion.current.pose
     if (motion.current.mood !== mood) {
       const from = { ...previous }
@@ -308,18 +338,29 @@ export function LiquidBlob({
       state.returningFrom = -1
       state.time = 0
     } else state.time += dt
-    const p = state.pose = poseAt(state, reduced)
-    const { sx, sy } = deform(mass.current, p, previous, dt, reduced)
-    // After a still pointer, let the corner Blob look around again.
-    if (compact && pointer.current && mood === 'idle') {
-      pointerAge.current += dt
-      if (pointerAge.current > 2.4) pointer.current = null
+    const p = state.pose = poseAt(state, reduced, expressive)
+    if (reduced || paused || mood !== 'idle') gesture.current.clear()
+    if (expressive && track && !reduced && mood === 'idle') {
+      idle.current += dt
+      if (idle.current > 38) {
+        gesture.current.cue('stretch')
+        idle.current = 0
+      }
     }
-    const target = lookAt ?? (track && !reduced ? pointer.current : null)
+    const { acting, push, squint } = gesture.current.paint(p, dt)
+    // Off the silhouette, glance only on the occasional curious beat.
+    const cursor = track && !reduced && !acting && (!expressive || mood === 'idle') ? pointer.current : null
+    const glance = state.time - state.curious
+    const target = lookAt ?? (cursor && (!expressive || cursor.near || (glance > 0 && glance < 1.45)) ? cursor : null)
     // Ease the turn at high pitch to keep the glasses inside the silhouette.
     const snap = reduced || (state.time === 0 && !state.changing)
     const turnX = mass.current.turnX(clamp(target?.x ?? p.gazeX), dt, 15, 9, snap)
     const turnY = mass.current.turnY(clamp(target?.y ?? p.gazeY), dt, 15, 9, snap)
+    const lean = mass.current.lean(expressive && cursor?.near ? 1 : 0, dt, 12, 8, snap)
+    p.tilt = reduced ? 0 : p.tilt * (1 - lean) + lean * turnX * 12
+    p.x += lean * turnX * 3.8
+    p.y += lean * turnY * 2
+    const { sx, sy } = deform(mass.current, p, previous, dt, reduced)
     const pitch = -.12 + .32 * clamp(turnY)
     const yaw = (.66 - 1.2 * pitch ** 2) * clamp(turnX)
     const press = learn?.press(dt, reduced) ?? 0
@@ -339,11 +380,16 @@ export function LiquidBlob({
     if (orbiting && !drops.current!.hasAttribute('display')) drops.current!.setAttribute('display', 'none')
     else if (!orbiting) drops.current!.removeAttribute('display')
 
-    const open = blink(mass.current, dt, reduced)
+    const open = blink(mass.current, dt, reduced) * (1 - squint)
     const faceX = faceRadius * cos(pitch) * sin(yaw)
     const faceY = 2 + faceRadius * sin(pitch)
-    face.current!.setAttribute('transform', `translate(${faceX} ${faceY})`)
-    head.current!.setAttribute('transform', `translate(${faceX * .32} ${faceY * .28})`)
+    face.current!.setAttribute('transform', `translate(${faceX} ${faceY - 6 * push}) rotate(${-5 * push})`)
+    if (fingertip.current && (push || fingertip.current.hasAttribute('transform'))) {
+      // The near hand passes in front of the rim as it nudges the glasses up.
+      if (push) fingertip.current.setAttribute('transform', `translate(${32 - 12 * push} ${15 - 8 * push}) scale(${push})`)
+      else fingertip.current.removeAttribute('transform')
+    }
+    head.current!.setAttribute('transform', `translate(${faceX * .32} ${faceY * .28}) scale(${cos(yaw * .56)} 1)`)
     learn?.paint(dt, reduced, { ...p, y, turnX, sx: width, sy: height }, drops.current!, restReach)
     if (learn && outfit.extra === 'book') {
       head.current!.firstElementChild!.setAttribute('opacity', String(1 - smooth(p.reading * 2)))
@@ -364,18 +410,11 @@ export function LiquidBlob({
       const angle = Math.atan2(lift, side * reach)
       const path = drops.current!.children[i]
       if (reach !== (side < 0 ? previous.left : previous.right)) path.setAttribute('d', arm(reach))
-      path.setAttribute('transform', `rotate(${angle * 180 / PI})`)
+      const depth = expressive ? side * yaw : 0
+      const foreshorten = 1 - Math.max(0, depth) * .38 - (side > 0 ? .5 * push : 0)
+      path.setAttribute('transform', `rotate(${angle * 180 / PI}) scale(${foreshorten} ${1 - depth * .23})`)
     })
   }, `${mood}/${lookAt?.x}/${lookAt?.y}/${learn?.raining}`)
-
-  const inLearn = !!learn
-  useEffect(() => {
-    if (!inLearn) return
-    // The shared frame sleeps in calm mode. Resume when Profile turns it off.
-    const observer = new MutationObserver(() => wake.current())
-    observer.observe(document.documentElement, { attributeFilter: ['data-calm'] })
-    return () => observer.disconnect()
-  }, [inLearn, wake])
 
   const character = (
     <g ref={body} id={bodyId} fill="var(--accent, #1737E0)">
@@ -386,6 +425,7 @@ export function LiquidBlob({
       <circle r={radius} />
       <g ref={drops}><path d={arm(restReach)} /><path d={arm(restReach)} /></g>
       <BlobOutfit look={outfit} compact={compact} headRef={head} faceRef={face} />
+      {expressive && <circle ref={fingertip} r="6" className="blob-tip" />}
       {learn?.foreground}
       {!learn && mood === 'reading' && outfit.extra !== 'book' && (
         <g transform="translate(-36 -7) scale(1.5)" stroke="#10101b" strokeWidth="1.8" strokeLinejoin="round">

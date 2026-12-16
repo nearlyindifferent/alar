@@ -1,14 +1,35 @@
 import { flushSync } from 'react-dom'
 import { reduced } from './motion'
+import { nod } from './blobGestures'
 
 export const still = () => document.hidden || reduced() || !Element.prototype.animate
 const ease = 'cubic-bezier(.22,.68,.28,1)'
+const active = new Set<Animation>()
+let unwatch: () => void
 
-export function move(el: Element, frames: Keyframe[], duration = 270, delay = 0) {
-  const a = el.animate(frames, { duration, easing: ease, delay, fill: 'backwards' })
-  const finish = () => a.finish()
+function watchMotion() {
+  const finish = () => {
+    if (still()) for (const a of active) if (a.playState !== 'idle') a.finish()
+  }
   document.addEventListener('visibilitychange', finish)
-  const remove = () => document.removeEventListener('visibilitychange', finish)
+  const media = matchMedia('(prefers-reduced-motion: reduce)')
+  media.addEventListener('change', finish)
+  const observer = new MutationObserver(finish)
+  observer.observe(document.documentElement, { attributeFilter: ['data-calm'] })
+  return () => {
+    document.removeEventListener('visibilitychange', finish)
+    media.removeEventListener('change', finish)
+    observer.disconnect()
+  }
+}
+
+export function move(el: Element, frames: Keyframe[], duration = 270, delay = 0, easing = ease, fill: FillMode = 'backwards') {
+  const a = el.animate(frames, { duration, easing, delay, fill })
+  if (!active.size) unwatch = watchMotion()
+  active.add(a)
+  const remove = () => {
+    if (active.delete(a) && !active.size) unwatch()
+  }
   a.addEventListener('finish', remove)
   a.addEventListener('cancel', remove)
   return a
@@ -52,6 +73,7 @@ export function completeRow(button: HTMLButtonElement, change: () => void) {
   const row = button.closest<HTMLElement>('.work-plan-row')
   const today = row?.closest<HTMLElement>('.work-today')
   if (!row || !today || button.ariaPressed === 'true' || still()) return change()
+  nod()
   const selector = '.work-plan-list > li, .work-more-btn, .work-done-tray, .work-today-empty'
   const before = new Map(Array.from(today.querySelectorAll<HTMLElement>(selector), el => [el, el.offsetTop]))
   const copy = row.cloneNode(true) as HTMLElement

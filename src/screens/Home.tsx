@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
+import { MotionPaused } from '../anim/Gooey'
+import { useDock, enterBoard } from '../anim/askMotion'
 import { AnimatedLogo } from '../anim/AnimatedLogo'
 import { FileGlyph } from '../anim/FileGlyph'
 import { flushSync } from 'react-dom'
 import { profileBloom, type Bloom } from '../anim/profileBloom'
 import { slidePage, slidePanel } from '../anim/startMotion'
-import { changeSubject, fitBoard, openSource } from '../anim/workspaceMotion'
+import { changeSubject, fitBoard, openSource, openLearn } from '../anim/workspaceMotion'
 import { useAlar } from '../lib/store'
 import { addNote, addSource, updateNote } from '../lib/subjects'
 import { readFile } from '../lib/readFile'
@@ -51,7 +53,6 @@ export function Home() {
   const [page, setPage] = useState<'subjects' | 'work' | 'profile'>('subjects')
   const [lastMainPage, setLastMainPage] = useState<'subjects' | 'work'>('subjects')
   const [profileClosing, setProfileClosing] = useState(false)
-  const [blobHover, setBlobHover] = useState(false)
   const [tips, setTips] = useState(() => !localStorage.getItem('alar.tips.seen'))
   const [learn, setLearn] = useState(false) // false: Blob waits in the middle; true: the Learn path
   const [reading, setReading] = useState(false) // a dropped file is being read
@@ -202,8 +203,6 @@ export function Home() {
         aria-current={page === 'profile' ? 'page' : undefined}
         aria-label={page === 'profile' ? `Close profile, rating ${overall}` : `Open profile, rating ${overall}`}
         title={page === 'profile' ? 'Back' : 'Profile'}
-        onPointerEnter={(e) => { if (e.pointerType === 'mouse') setBlobHover(true) }}
-        onPointerLeave={() => setBlobHover(false)}
         onAnimationEnd={e => {
           if (e.animationName === 'corner-xp-pop') e.currentTarget.classList.remove('xp-hit')
         }}
@@ -211,7 +210,7 @@ export function Home() {
       >
         <span className="corner-blob-tip" aria-hidden="true">{page === 'profile' ? 'Back' : 'Profile'}</span>
         <span className="corner-blob-figure">
-          <LiquidBlob mood={blobHover ? 'happy' : 'idle'} size={148} compact followPointer />
+          <MotionPaused value={!!sub}><LiquidBlob mood="idle" size={148} compact expressive /></MotionPaused>
         </span>
         <em className={`corner-blob-badge tier-${tier}`} aria-hidden="true">{overall}</em>
       </button>
@@ -232,12 +231,12 @@ export function Home() {
     if (open === id) setOpen(rest[subTabs.indexOf(id) - 1] ?? rest[0] ?? null)
   }
   // Asking from the middle starts a new board named after the question; Blob answers on it.
-  const newBoard = (q: string, spoken = false, focus?: number) => {
+  const newBoard = (q: string, spoken = false, focus?: number) => enterBoard(() => {
     const id = addNote(sub.id)
     if (q) updateNote(id, { title: q.length > 48 ? q.slice(0, 47).trimEnd() + '…' : q })
     setFirstAsk({ id, q, spoken, focus })
     openNote(id)
-  }
+  }, !!focus)
 
   // A file dropped anywhere in the subject (or picked) becomes a source. Scans and photos are read by Blob.
   const takeFile = async (f?: File) => {
@@ -256,8 +255,9 @@ export function Home() {
       {sideMounted && <Sources subjectId={sub.id} open={note?.id} learning={!note && learn} reading={reading}
         panelOpen={side}
         onAddFile={takeFile}
-        onLearn={() => { setOpen(null); setPlaying(null); setLearn(true); if (innerWidth <= 700) setSide(false) }}
-        onOpen={(id, row) => openSource(row, () => openNote(id))} onBack={back} onHide={hidePanel} />}
+        onLearn={() => openLearn(() => { setOpen(null); setPlaying(null); setLearn(true); if (innerWidth <= 700) setSide(false) })}
+        onOpen={(id, row) => openSource(row, () => openNote(id), s.sources.some(n => n.id === id && n.kind === 'text'))}
+        onBack={back} onHide={hidePanel} />}
 
       <main className="ws-main" aria-busy={reading}
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
@@ -313,7 +313,9 @@ export function Home() {
         ) : learn ? (
           <Learn subjectId={sub.id} onPlay={(c) => setPlaying({ chapter: c })} />
         ) : (
-          <SubjectHome name={sub.name} onAsk={newBoard} onCustomise={() => setCustom(true)} />
+          <MotionPaused value={custom}>
+            <SubjectHome name={sub.name} onAsk={newBoard} onCustomise={() => setCustom(true)} />
+          </MotionPaused>
         )}
       </main>
       {custom && <BlobSettings onClose={() => setCustom(false)} />}
@@ -327,6 +329,12 @@ export function Home() {
 function SubjectHome({ name, onAsk, onCustomise }: { name: string; onAsk: (t: string, spoken?: boolean, focus?: number) => void; onCustomise: () => void }) {
   const blobName = useAlar((s) => s.settings.blobName)
   const [text, setText] = useState('')
+  const [docked, setDocked] = useState(false)
+  const home = useDock(docked)
+  const type = (value: string) => {
+    setText(value)
+    if (value.trim()) setDocked(true)
+  }
   const [voice, setVoice] = useState(() => localStorage.getItem('alar.voice') === '1') // shared with the board
   const [hearing, setHearing] = useState<(() => void) | null>(null)
   const [micError, setMicError] = useState('')
@@ -335,21 +343,27 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; onAsk: (t: st
   const talk = () => {
     if (hearing) return hearing()
     setMicError('')
-    setHearing(() => listen(setText, (t, err) => {
+    // Start recognition once. React can re-run a state updater in StrictMode.
+    const stop = listen(type, (t, err) => {
       setHearing(null)
       if (t) onAsk(t, true)
       else if (err === 'not-allowed' || err === 'service-not-allowed') setMicError(`Allow the microphone to talk to ${blobName}.`)
       else if (err && err !== 'aborted' && err !== 'no-speech') setMicError('Could not hear that. Try again, or type.')
-    }))
+    })
+    setHearing(() => stop)
   }
   useEffect(() => () => hearing?.(), [hearing])
   return (
-    <div className="subject-home">
+    <div className="subject-home" ref={home} data-docked={docked || undefined}>
       <div className="subject-brand" aria-hidden><AnimatedLogo size={22} play="still" /><span>alar</span></div>
-      <button className="blob-btn" onClick={onCustomise} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}><LiquidBlob mood="idle" size={120} /></button>
+      <button className="blob-btn" onClick={onCustomise} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
+        <LiquidBlob mood="idle" size={120} expressive longQuestion={text.length >= 72} />
+      </button>
       <h1>What shall we study in {name}?</h1>
       <form className="composer" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { onAsk(text.trim()); setText('') } }}>
-        <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={hearing ? 'Listening...' : `Ask ${blobName} about ${name}`} aria-label={`Ask ${blobName}`} />
+        <span className="ask-seat" aria-hidden />
+        <input autoFocus value={text} onChange={(e) => type(e.target.value)} onBlur={() => { if (!text.trim()) setDocked(false) }}
+          placeholder={hearing ? 'Listening...' : `Ask ${blobName} about ${name}`} aria-label={`Ask ${blobName}`} />
         {canListen && (
           <button type="button" className={`board-voice board-mic ${hearing ? 'on' : ''}`} onClick={talk} aria-pressed={!!hearing} aria-label={hearing ? 'Stop listening' : `Talk to ${blobName}`} title={hearing ? 'Listening... tap to stop' : `Talk to ${blobName}`}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3" /></svg>

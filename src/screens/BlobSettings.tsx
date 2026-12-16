@@ -74,10 +74,10 @@ export function BlobSettings({ onClose }: { onClose: () => void }) {
     <div ref={ref} className="bs wardrobe" role="dialog" aria-modal="true" aria-label="Customise Blob"
       onKeyDown={keyDown} style={{ '--accent': accent(draft.theme) } as CSSProperties}>
       <button className="bs-btn" onClick={() => dismiss(onClose)} aria-label="Cancel"><Close size={20} /></button>
-      <button className="bs-btn bs-ok" onClick={() => dismiss(save, saved.theme !== draft.theme)} aria-label="Save"><Check size={22} /></button>
+      <button className="bs-btn bs-ok" onClick={() => dismiss(save)} aria-label="Save"><Check size={22} /></button>
 
       <div className="bs-hero">
-        <LiquidBlob mood="idle" look={draft.look} size={400} followPointer />
+        <LiquidBlob mood="idle" look={draft.look} size={400} expressive />
         <button className="bs-caption" aria-label="Edit name" onClick={() => {
           setTab('about')
           requestAnimationFrame(() => name.current?.select())

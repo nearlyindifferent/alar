@@ -302,10 +302,11 @@
 }
 
 /* Hide top bar and corner Blob when inside a subject or in focus mode */
-.home-shell[inert] .topbar,
+.home-shell[inert]:not(.crossing) .topbar,
 .home-shell[inert] .corner-blob {
   visibility: hidden;
 }
+.home-shell.crossing { isolation: isolate; }
 
 html[data-focus] .topbar,
 html[data-focus] .corner-blob {

@@ -19,9 +19,11 @@ export function useMotionFrame(
     const media = matchMedia('(prefers-reduced-motion: reduce)')
     const still = () => media.matches || 'calm' in document.documentElement.dataset // Profile's Reduce motion option
     let frame = 0
+    let disposed = false
     let last: number | undefined
     function tick(now: number) {
       frame = 0
+      if (disposed || document.hidden) return
       const dt = last === undefined ? 0 : Math.max(0, Math.min((now - last) / 1000, 0.05))
       last = now
       if (draw(dt, still()) !== false && !still() && !paused) {
@@ -35,15 +37,19 @@ export function useMotionFrame(
       if (!document.hidden) tick(performance.now())
     }
     wake.current = () => {
-      if (!frame && !document.hidden && !media.matches && !paused) frame = requestAnimationFrame(tick)
+      if (!disposed && !frame && !document.hidden && !still() && !paused) frame = requestAnimationFrame(tick)
     }
     media.addEventListener('change', refresh)
+    const observer = new MutationObserver(refresh)
+    observer.observe(document.documentElement, { attributeFilter: ['data-calm'] })
     document.addEventListener('visibilitychange', refresh)
     refreshIfIdle.current = () => {
       if (!frame) refresh()
     }
     return () => {
+      disposed = true
       cancelAnimationFrame(frame)
+      observer.disconnect()
       media.removeEventListener('change', refresh)
       document.removeEventListener('visibilitychange', refresh)
     }

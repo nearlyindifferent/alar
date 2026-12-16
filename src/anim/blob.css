@@ -1,3 +1,4 @@
+.blob-tip:not([transform]) { display: none; }
 body:has(> .wardrobe:not(.bs-leaving)) .blob-btn { opacity: 0; }
 .bs.wardrobe {
   grid-template-columns: minmax(0, 520px) minmax(360px, 460px);
@@ -52,7 +53,7 @@ body:has(> .wardrobe:not(.bs-leaving)) .blob-btn { opacity: 0; }
   border-bottom: 3px solid transparent;
   margin-bottom: -1px;
 }
-.bs-tabs button[aria-selected=true] { color: var(--accent); border-color: currentColor; }
+.bs-tabs button[aria-selected=true] { color: var(--ink); border-color: currentColor; }
 .wardrobe .bs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .wardrobe .bs-tile {
   display: flex;
@@ -67,7 +68,8 @@ body:has(> .wardrobe:not(.bs-leaving)) .blob-btn { opacity: 0; }
   letter-spacing: -.015em;
 }
 .wardrobe .bs-tile svg { width: 79%; height: 70%; }
-.wardrobe .bs-tile.on { color: var(--accent); }
+.wardrobe .bs-tile.on { color: var(--ink); }
+.wardrobe .bs-tile.on::after, .wardrobe .bs-row.on { box-shadow: none; outline: 2px solid var(--ink); }
 .wardrobe .bs-about h2, .bs-about label {
   display: block;
   font-size: 15px;
@@ -89,8 +91,8 @@ body:has(> .wardrobe:not(.bs-leaving)) .blob-btn { opacity: 0; }
 .wardrobe .bs-row { padding: 10px 16px; border-radius: 14px; }
 .wardrobe.bs-leaving .bs-caption { animation: bs-out 320ms ease-out forwards; }
 @media (hover: hover) {
-  .wardrobe .bs-tile:hover { background: var(--accent-soft); }
-  .bs-tabs button:hover { color: var(--accent); }
+  .wardrobe .bs-tile:hover { background: var(--paper-2); }
+  .bs-tabs button:hover { color: var(--ink); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .bs-swatch, .wardrobe .bs-tile { transition: transform 150ms ease; }

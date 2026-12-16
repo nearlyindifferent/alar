@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { reduced } from '../anim/motion'
 import { fold } from '../anim/startMotion'
+import { nod } from '../anim/blobGestures'
 import { FileGlyph } from '../anim/FileGlyph'
 import { addTask, toggleTask } from '../lib/actions'
 import { normalizeTaskKind } from '../lib/calendar'
@@ -370,7 +371,10 @@ export function Sources({ subjectId, open, learning, reading = false, panelOpen 
               const isToday = !t.done && when === 'Today'
               return (
                 <label key={t.id} className={`subj-task src-due-item ${t.done ? 'done' : ''}`}>
-                  <input type="checkbox" checked={t.done} onChange={() => toggleTask(t.id)} />
+                  <input type="checkbox" checked={t.done} onChange={() => {
+                    if (!t.done) nod()
+                    toggleTask(t.id)
+                  }} />
                   <span className="src-due-body">
                     <span className="src-due-title">{t.title}</span>
                     <span className="src-due-meta">
@@ -418,7 +422,7 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
           <button
             key={c ?? '_'}
             className={`unit ${urgentTest ? 'has-test' : ''}`}
-            style={{ '--unit': 'var(--accent)', animationDelay: `${260 + Math.min(i, 8) * 125}ms` } as React.CSSProperties}
+            style={{ '--unit': 'var(--accent)', animationDelay: `${150 + Math.min(i, 6) * 52}ms` } as React.CSSProperties}
             onClick={(e) => start(e.currentTarget, c)}
           >
             <span className="unit-kicker">Unit {unitNumber}</span>

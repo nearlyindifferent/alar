@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, getCommonBounds, newElementWith } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import '@excalidraw/excalidraw/index.css'
@@ -185,6 +185,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   // An empty board starts like an empty chat: the ask bar in the middle, and a click anywhere writes.
   // The moment there is anything on it (or Blob is asked), the bar glides down and it is a normal board.
   const [empty, setEmpty] = useState(false)
+  // The editor reports a blank canvas before placing a submitted question.
+  // Keep the composer at its destination during that first paint.
+  const [arriving, setArriving] = useState(!!firstAsk)
   // Our ink panel replaces Excalidraw's: what the next stroke (or the selection) looks like.
   const [color, setColor] = useState(INKS.black)
   const [width, setWidth] = useState(2)
@@ -340,7 +343,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     setFocusNote(done ? `Focus done: ${f.planned} minutes. +${f.planned} XP` : minutes ? `Focus ended early: ${minutes} of ${f.planned} minutes logged.` : '')
     if (done) say(`Focus done. ${f.planned} minutes, great work.`, () => {}, () => {}, 'game')
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!focus) return
     document.documentElement.dataset.focus = ''
     let last = Date.now() // count real elapsed seconds: browsers slow down timers, so ticks alone drift
@@ -359,9 +362,10 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     return () => { clearInterval(tick); removeEventListener('keydown', key); delete document.documentElement.dataset.focus }
   }, [!!focus]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (focusRef.current) stopFocus(false) }, []) // leaving the board ends focus and keeps the minutes
-  useEffect(() => { if (firstFocus) setFocus({ planned: firstFocus, studied: 0, away: 0 }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { if (firstFocus) setFocus({ planned: firstFocus, studied: 0, away: 0 }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!focusNote) return; const t = setTimeout(() => setFocusNote(''), 6000); return () => clearTimeout(t) }, [focusNote])
   const left = focus ? Math.max(0, Math.ceil(focus.planned * 60 - focus.studied)) : 0
+  const showStart = empty && !busy && !focus && !arriving
 
   return (
     <div className="draw">
@@ -369,7 +373,10 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         excalidrawAPI={(x) => {
           api.current = x
           void refit(x)
-          if (firstAsk && !asked.current) { asked.current = true; setTimeout(() => void ask(firstAsk, firstSpoken), 300) }
+          if (firstAsk && !asked.current) {
+            asked.current = true
+            setTimeout(() => { setArriving(false); void ask(firstAsk, firstSpoken) }, 300)
+          }
         }}
         initialData={initial}
         UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false }, tools: { image: false } }}
@@ -467,14 +474,14 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       )}
       {focusNote && <div className="focus-note" role="status">{focusNote}</div>}
 
-      <div className={`board-ask ${empty && !busy && !focus ? 'is-empty' : ''}`}>
-        {empty && !busy && !focus && (
+      <div className={`board-ask ${showStart ? 'is-empty' : ''}`}>
+        {showStart && (
           <div className="board-start">
             <h2>What are we working on?</h2>
             <p>Ask {blobName}, or click anywhere on the board to write.</p>
           </div>
         )}
-        {!busy && !empty && (
+        {!busy && !empty && !arriving && (
           <div className="board-chips">
             {picked > 0
               ? <span className="board-hint">Asking about the {picked} thing{picked === 1 ? '' : 's'} you selected</span>
@@ -482,7 +489,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           </div>
         )}
         <form className="composer" onSubmit={(e) => { e.preventDefault(); void ask(q) }}>
-          <span className="board-blob" ref={motion.home}><LiquidBlob mood={busy ? 'thinking' : 'idle'} size={44} compact /></span>
+          <span className="board-blob" ref={motion.home}><LiquidBlob mood={busy ? 'thinking' : 'idle'} size={44} compact expressive longQuestion={q.length >= 72} /></span>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={hearing ? 'Listening...' : busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy} />
           {canListen && (
             <button type="button" className={`board-voice board-mic ${hearing ? 'on' : ''}`} onClick={talk} disabled={busy} aria-pressed={!!hearing} aria-label={hearing ? 'Stop listening' : `Talk to ${blobName}`} title={hearing ? 'Listening... tap to stop' : `Talk to ${blobName}`}>

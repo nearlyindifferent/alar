@@ -356,13 +356,8 @@ button.tab, .tab > button:first-child { font: inherit; border: 0; background: no
 .bs-wave .bs-hero > svg { --accent: var(--prior); }
 .bs-wave .bs-hero use { --accent: var(--next); }
 .bs-wave { --next: var(--accent); }
-.bs-wave .bs-ok { background: var(--prior); }
-.bs-wave .bs-row.on { position: relative; box-shadow: 0 0 0 2px var(--prior); }
-.bs-wave :is(.bs-ok, .bs-row.on)::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
-.bs-wave .bs-ok::after { z-index: -1; background: var(--accent); }
-.bs-wave .bs-row.on::after { box-shadow: 0 0 0 2px var(--accent); }
 .bs-btn { position: absolute; top: 18px; left: 18px; z-index: 2; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; cursor: pointer; }
-.bs-ok { left: auto; right: 18px; background: var(--accent); color: #fff; border: 0; }
+.bs-ok { left: auto; right: 18px; background: var(--ink); color: #fff; border: 0; }
 .bs-hero { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; }
 .bs-name { font: inherit; font-size: 26px; font-weight: 500; letter-spacing: -0.03em; text-align: center; width: 240px; padding: 10px 20px; border-radius: 999px; border: 0; background: #fff; box-shadow: 0 0 0 1px var(--line); outline: none; }
 .bs-name:focus { box-shadow: 0 0 0 2px var(--accent); }
@@ -676,11 +671,11 @@ button.tab, .tab > button:first-child { font: inherit; border: 0; background: no
 .ws .tab > button:first-child { min-width: 0; overflow: hidden; }
 .ws .tab-x { margin-left: 4px; }
 @keyframes sources-in { from { translate: -56px 0; opacity: 0; } }
-@keyframes unit-in { from { translate: 0 36px; opacity: 0; } }
+@keyframes unit-in { from { transform: translateY(16px); opacity: 0; } }
 @keyframes ink-in { from { clip-path: inset(0 0 100%); opacity: 0; } to { clip-path: inset(0); opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
   .ws-side { animation: sources-in 720ms cubic-bezier(.22,.6,.35,1) backwards; }
-  .unit { animation: unit-in 760ms cubic-bezier(.22,.6,.35,1) backwards; }
+  .unit:not(:first-child) { animation: unit-in 400ms cubic-bezier(.22,.6,.35,1) backwards; }
   .note-board .draw .excalidraw__canvas.static { animation: ink-in 1150ms 360ms cubic-bezier(.25,.45,.45,1) backwards; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -701,7 +696,13 @@ button.tab, .tab > button:first-child { font: inherit; border: 0; background: no
 .subject-brand { position: absolute; top: 22px; left: 26px; display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 600; letter-spacing: -0.04em; color: var(--ink, #111); }
 @media (max-width: 900px) { .subject-brand { left: 50%; top: 34px; transform: translateX(-50%); } } /* clear of the menu button */
 .subject-home h1 { font-size: clamp(28px, 3.6vw, 40px); font-weight: 500; letter-spacing: -0.045em; margin: 0; max-width: 18ch; text-wrap: balance; }
-.subject-home .composer { width: min(620px, 100%); }
+.subject-home .composer { position: relative; width: min(620px, 100%); padding-left: 8px; }
+.subject-home .blob-btn { position: relative; z-index: 1; display: flex; flex: none; }
+.ask-seat { flex: none; width: 44px; height: 29px; }
+.subject-home:not([data-docked]) .composer input { margin-left: -36px; }
+.ws .composer input { min-width: 0; }
+.note-board[data-waiting] > :not(.subject-home), .ws-main:has(.note-board[data-waiting]) .tabs { visibility: hidden; }
+html[data-focus] .note-board .departing-rail { display: flex !important; position: fixed; inset: 0 auto 0 0; }
 
 /* ===== My work, top nav, first-minute tips ===== */
 .home-subjects .brand { right: max(24px, calc(50% - 480px)); }
@@ -757,8 +758,11 @@ button.work-subj:hover { background: #f3f3f1; color: var(--ink); }
 .toolbox .toolbox-btn { width: 52px; height: 52px; color: var(--ink); background: rgb(255 255 255 / 0.7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
   box-shadow: 0 1px 0 #fff inset, 0 0 0 1px rgb(0 0 0 / 0.06), 0 12px 30px -12px rgb(0 0 0 / 0.25); }
 .toolbox.open .toolbox-btn { box-shadow: none; background: #f3f3f1; }
-.board-ask { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; width: min(680px, calc(100% - 32px)); text-align: center; transition: bottom .55s cubic-bezier(.22,.6,.35,1); }
-.board-ask.is-empty { bottom: calc(50% - 110px); } /* an empty board: the bar waits in the middle, like an empty chat */
+.board-ask { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; width: min(680px, calc(100% - 32px)); text-align: center; }
+.board-ask.is-empty { transform: translate(-50%, calc(126px - 50cqh)); }
+@media (prefers-reduced-motion: no-preference) {
+  .board-ask { transition: transform .55s cubic-bezier(.22,.6,.35,1); }
+}
 .board-start h2 { margin: 0 0 6px; font-size: 30px; font-weight: 500; letter-spacing: -0.02em; color: var(--ink); }
 .board-start p { margin: 0 0 18px; font-size: 15px; color: var(--ink-2); }
 html[data-calm] .board-ask { transition: none; }
@@ -907,3 +911,18 @@ html[data-focus] .ws-main { margin: 0; border-radius: 0; box-shadow: none; }
 .next-tier-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .mark-grade { font-style: normal; font-weight: 700; font-size: 13px; min-width: 26px; padding: 2px 7px; border-radius: 8px; text-align: center; background: var(--paper-2); color: var(--ink); }
 .subject-home .focus-menu { bottom: auto; top: calc(100% + 10px); }
+@media (max-width: 480px) {
+  .ws .composer .focus-pick { position: static; }
+  .ws .composer { position: relative; gap: 5px; }
+  .ws .composer .focus-menu { right: 0; max-width: 100%; white-space: normal; }
+  .ws .composer .focus-menu button { white-space: nowrap; padding-inline: 9px; }
+  .subject-home:not([data-docked]) .composer input { margin-left: -33px; }
+}
+/* Reserve the editor's phone toolbar before its lazy UI has mounted. */
+@container (max-width: 730px) {
+  .draw .board-ask { bottom: 72px; }
+  .draw .board-ask.is-empty { transform: translate(-50%, calc(182px - 50cqh)); }
+}
+@container (max-width: 480px) {
+  .draw .board-ask .warn { min-height: 36px; }
+}

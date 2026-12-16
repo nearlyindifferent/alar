@@ -19,23 +19,23 @@ export function BlobOutfit({ look, compact, faceRef, headRef }: OutfitProps) {
 
   return (
     <g fill="none" stroke="#000" strokeWidth={compact ? 3.2 : 2.65} strokeLinecap="round" strokeLinejoin="round">
-      <g ref={faceRef}>
+      <g data-piece="glasses"><g ref={faceRef}>
         {sides.map(side => (
           <g key={side} transform={`translate(${side * (halfBridge + halfLens)} 0)`}>
             <g transform={side === 1 && frames.right === undefined ? 'scale(-1 1)' : undefined}>
               {side === 1 && frames.right !== undefined ? frames.right : frames.art}
             </g>
             <g stroke="white" strokeWidth={compact ? 4.2 : 3.85}>
-              {frames.id !== 'visor' && <g transform={`scale(${-side * eyeScale} ${eyeScale})`}>{eyes.art}</g>}
+              {frames.id !== 'visor' && <g transform={`scale(${-side * eyeScale} ${eyeScale})`}><g data-piece="eyes">{eyes.art}</g></g>}
             </g>
           </g>
         ))}
         {frames.bridge}
-      </g>
+      </g></g>
       <g ref={headRef}>
-        {extra.art}
-        <g transform={layered ? 'translate(0 -1) scale(1 .86)' : undefined}>{hair.art}</g>
-        <g transform={layered ? 'translate(0 -6)' : undefined}>{hat.art}</g>
+        <g data-piece="extra">{extra.art}</g>
+        <g transform={layered ? 'translate(0 -1) scale(1 .86)' : undefined}><g data-piece="hair">{hair.art}</g></g>
+        <g transform={layered ? 'translate(0 -6)' : undefined}><g data-piece="hat">{hat.art}</g></g>
       </g>
     </g>
   )
