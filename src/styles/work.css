@@ -2287,7 +2287,7 @@ html[data-calm] .work-page > .xp-fly { clip-path: inset(100%); }
   }
 
   .work-page > .xp-fly {
-    animation-duration: 0.01ms;
+    animation-duration: 0.01ms !important;
     clip-path: inset(100%);
   }
 

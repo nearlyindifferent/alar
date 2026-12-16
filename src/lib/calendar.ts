@@ -793,6 +793,7 @@ export function parentWeekSummary(s: AppState, now = Date.now()): ParentWeekSumm
     const endDue = t.endDue ? Math.max(startDue, startOfLocalDay(t.endDue)) : startDue
     if (t.done) {
       const doneDay = typeof t.doneAt === 'number' && Number.isFinite(t.doneAt) ? startOfLocalDay(t.doneAt) : endDue
+      if (!weekKeys.has(dayKey(doneDay))) continue // finished in an earlier week: not this week's work
       if (doneDay <= endDue) workOnTime += 1
       else workLateOrOverdue += 1
     } else if (endDue < todayMs) {

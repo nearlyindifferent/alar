@@ -131,7 +131,7 @@ export function fold(box: HTMLElement, open: boolean, change: () => void, onFold
   const shift = (v: number) => ({ transform: `translateY(${-v}px)` })
   const animations = [
     move(box, [clip(start), clip(end)], duration),
-    move(body, [{ opacity: 1 - start / distance }, { opacity: open ? 1 : 0 }], duration),
+    move(body, [{ opacity: distance > 0 ? 1 - start / distance : open ? 0 : 1 } /* an empty chapter has 0 height */, { opacity: open ? 1 : 0 }], duration),
     ...following.map(el => move(el, [shift(start), shift(end)], duration)),
   ]
   folds.set(box, animations)

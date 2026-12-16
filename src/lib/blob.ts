@@ -108,6 +108,12 @@ export async function readImage(image: string): Promise<string> {
 // ---------- rules mode: reacts to the actual input, no AI service needed ----------
 const words = (t: string) => t.toLowerCase().match(/[a-z0-9²]+/g) ?? []
 
+/** JSON from the AI: code fences and outer whitespace removed, raw line breaks inside strings escaped (models often send them). */
+export function aiJson(text: string): unknown {
+  const body = text.trim().replace(/^```(?:json)?\s*|\s*```$/g, '').trim()
+  return JSON.parse(body.replace(/"(?:[^"\\]|\\.)*"/g, (m) => m.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')))
+}
+
 const QUAD = /(-?\d*)x(?:\^2|²)([-+]\d*)x([-+]\d+)=0/i
 const findQuad = (x: string) => x.replace(/\s/g, '').replace(/−/g, '-').match(QUAD)
 
@@ -124,6 +130,7 @@ export function rulesReply(input: string, s: AppState, subjectId?: string, earli
     const a = quad[1] === '' ? 1 : quad[1] === '-' ? -1 : +quad[1]
     const b = quad[2] === '+' ? 1 : quad[2] === '-' ? -1 : +quad[2]
     const c = +quad[3]
+    if (a === 0) return b === 0 ? 'With no x terms left there is nothing to solve.' : `With $0x^2$ this is not a quadratic: $${b}x = ${-c}$, so $x = ${+(-c / b).toFixed(3)}$.`
     if (s.settings.answerStyle === 'socratic' && !wantsWorking)
       return `Let's find it together. ${a === 1 ? `What two numbers multiply to $${c}$ and add up to $${b}$?` : `Work out the discriminant first: what is $b^2 - 4ac$ here?`} Type "show me" if you want the full working.`
     const d = b * b - 4 * a * c
@@ -160,7 +167,7 @@ const QUIZ_PROMPT = [
 
 export function parseQuiz(text: string, subjectId: string, topic: string): QuizQuestion[] {
   let j: { questions?: unknown }
-  try { j = JSON.parse(text.replace(/^```(json)?|```$/g, '').trim()) } catch { return [] }
+  try { j = (aiJson(text) ?? {}) as { questions?: unknown } } catch { return [] }
   const seen = new Set<string>()
   return (Array.isArray(j.questions) ? j.questions : []).flatMap((x: any) => {
     const q = typeof x?.q === 'string' ? x.q.trim() : ''
@@ -196,7 +203,8 @@ export function clozeQuiz(text: string, subjectId: string, title: string): QuizQ
     const wrong = vocab.filter((w) => w !== key).sort(() => Math.random() - 0.5).slice(0, 3)
     if (wrong.length < 3) continue
     const options = [key, ...wrong].sort(() => Math.random() - 0.5)
-    out.push({ id: uid(), subjectId, topic, q: 'Fill the gap: ' + sent.replace(new RegExp(key, 'i'), '_____'), options, answer: options.indexOf(key), why: sent, origin: 'notes' }) // made by rules from the notes, not by AI
+    const blank = new RegExp(`\\b${key}\\b`, 'gi') // whole word, every time it appears (key is letters and digits only)
+    out.push({ id: uid(), subjectId, topic, q: 'Fill the gap: ' + sent.replace(blank, '_____'), options, answer: options.indexOf(key), why: sent, origin: 'notes' }) // made by rules from the notes, not by AI
     if (out.length === 5) break
   }
   return out
@@ -213,7 +221,7 @@ export function cleanDiagram(d: unknown): Diagram | undefined {
   if (!x || !Array.isArray(x.nodes) || !x.nodes.length) return undefined
   const nodes = x.nodes.filter((n) => n && typeof n.id === 'string' && typeof n.label === 'string').slice(0, 8)
   const ids = new Set(nodes.map((n) => n.id))
-  const edges = (Array.isArray(x.edges) ? x.edges : []).filter((e) => e && ids.has(e.from) && ids.has(e.to)).slice(0, 12)
+  const edges = (Array.isArray(x.edges) ? x.edges : []).filter((e) => e && e.from !== e.to && ids.has(e.from) && ids.has(e.to)) // a self-loop has no arrow to draw.slice(0, 12)
   return nodes.length ? { nodes, edges } : undefined
 }
 
@@ -240,7 +248,7 @@ picture: a generated illustration, which is costly. Leave it null unless the stu
   try {
     const r = await callBrain(system, [{ role: 'user', content: question }], true, false, image)
     try {
-      const j = JSON.parse(r.text.replace(/^```(?:json)?|```$/g, '').trim())
+      const j = (aiJson(r.text) ?? {}) as Record<string, unknown>
       if (typeof j.text === 'string') {
         const drawing = (typeof j.svg === 'string' ? svgDrawing(j.svg) : undefined) ?? cleanDrawing(j.drawing)
         const picture = typeof j.picture === 'string' && j.picture.trim() ? j.picture.trim().slice(0, 300) : undefined
@@ -249,7 +257,7 @@ picture: a generated illustration, which is costly. Leave it null unless the stu
     } catch {
       // Not JSON, or cut off part way: keep just the words if they are there.
       const m = r.text.match(/"text"\s*:\s*"((?:[^"\\]|\\.)*)"/)
-      if (m) return { text: JSON.parse('"' + m[1] + '"'), brain: r.brain }
+      if (m) { try { return { text: JSON.parse('"' + m[1].replace(/\n/g, '\\n') + '"'), brain: r.brain } } catch { return { text: m[1], brain: r.brain } } }
     }
     return { text: r.text, brain: r.brain }
   } catch {
@@ -275,7 +283,10 @@ export async function boardRules(question: string, board: string, s: AppState, s
     return `Quick question: ${quiz.q}\n` + quiz.options.map((o, i) => `${'ABCD'[i]}) ${o}`).join('   ') + '\nWrite your answer, then type "answer" to see if you were right.'
   }
   if (/^\s*(answer|show answer|reveal)\s*$/.test(q) && quiz && board.includes('Quick question:')) {
-    return `The answer is ${'ABCD'[quiz.answer]}) ${quiz.options[quiz.answer]}. ${quiz.why}`
+    // The options were shuffled when the question was shown, so read the letter off the board, not this new shuffle.
+    const key = quiz.options[quiz.answer]
+    const shown = board.slice(board.lastIndexOf('Quick question:')).match(new RegExp(`([ABCD])\\) ${key}(?=\\s|$)`))
+    return `The answer is ${shown?.[1] ?? 'ABCD'[quiz.answer]}) ${key}. ${quiz.why}`
   }
   if (/check (my|the) working|check my (maths|math|sums)/.test(q)) {
     const { checkMaths } = await import('./check') // mathjs is big: load it only when asked
@@ -291,7 +302,8 @@ export async function boardRules(question: string, board: string, s: AppState, s
 export async function makePicture(prompt: string): Promise<string | null> {
   const r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) }).catch(() => null)
   if (!r?.ok) return null
-  return ((await r.json()) as { image?: string }).image ?? null
+  const j = (await r.json().catch(() => null)) as { image?: unknown } | null
+  return typeof j?.image === 'string' ? j.image : null
 }
 
 // ---------- Parent view: a parent asks Blob about the student ----------

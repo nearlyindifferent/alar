@@ -7,7 +7,7 @@ import { useBoardMotion } from '../anim/boardMotion'
 import '../anim/board.css'
 import { askBoard, makePicture, type Diagram } from '../lib/blob'
 import { drawingSkeleton, INKS, type Drawing } from '../lib/sketch'
-import { uid, useAlar } from '../lib/store'
+import { setState, uid, useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
 import { logFocus } from '../lib/actions'
 import { canListen, listen, say } from '../lib/voice'
@@ -166,11 +166,12 @@ const TOOLS = [
 ] as const
 
 // firstAsk/firstSpoken/firstFocus: what the student started on the subject's start page before this board existed.
-type Props = { note: Source; subjectName: string; firstAsk?: string; firstSpoken?: boolean; firstFocus?: number }
+// onFirstAskDone: tells Home the start-page question is used up, so coming back to this tab does not ask it again.
+type Props = { note: Source; subjectName: string; firstAsk?: string; firstSpoken?: boolean; firstFocus?: number; onFirstAskDone?: () => void }
 
 /** A note is a board, and the board is the chat: write or draw anything, ask Blob at the bottom, and Blob writes its
  * answer (and diagrams) onto the board. Select something first to ask about just that part. Saves itself. */
-export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFocus }: Props) {
+export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFocus, onFirstAskDone }: Props) {
   const blobName = useAlar((s) => s.settings.blobName)
   // Wait for the hand font before the first scene is measured, or the first lines are cut off.
   const [initial] = useState(() => handFont(note.scene ?? plainMaths(note.text)).then(() => ({ elements: fit((note.scene ? JSON.parse(note.scene) : seed(note.text)) as ReturnType<typeof seed>), appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true,
@@ -232,7 +233,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const [busy, setBusy] = useState(false)
   const running = useRef(false)
   const [picked, setPicked] = useState(0)
-  const [voice, setVoice] = useState(() => localStorage.getItem('alar.voice') === '1')
+  // Read aloud is settings.voice, the same switch as Voice in Customise Blob.
+  const voice = useAlar((s) => s.settings.voice)
+  const setVoice = (v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } }))
   const [offline, setOffline] = useState(false)
 
   // Talking to Blob: speak, the words appear in the box, then Blob answers on the board and out loud.
@@ -324,7 +327,6 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     a.updateScene({ elements: [...rest, ...pic], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
   }
 
-  useEffect(() => { localStorage.setItem('alar.voice', voice ? '1' : '0') }, [voice])
 
   // Focus mode: one board, everything else hidden, a line at the top that runs down. Only time with the board
   // in front of you counts (the timer pauses when you switch tabs), and the minutes go to the focus log.
@@ -362,7 +364,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     return () => { clearInterval(tick); removeEventListener('keydown', key); delete document.documentElement.dataset.focus }
   }, [!!focus]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (focusRef.current) stopFocus(false) }, []) // leaving the board ends focus and keeps the minutes
-  useLayoutEffect(() => { if (firstFocus) setFocus({ planned: firstFocus, studied: 0, away: 0 }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { if (firstFocus) { setFocus({ planned: firstFocus, studied: 0, away: 0 }); if (!firstAsk) onFirstAskDone?.() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!focusNote) return; const t = setTimeout(() => setFocusNote(''), 6000); return () => clearTimeout(t) }, [focusNote])
   const left = focus ? Math.max(0, Math.ceil(focus.planned * 60 - focus.studied)) : 0
   const showStart = empty && !busy && !focus && !arriving
@@ -375,7 +377,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           void refit(x)
           if (firstAsk && !asked.current) {
             asked.current = true
-            setTimeout(() => { setArriving(false); void ask(firstAsk, firstSpoken) }, 300)
+            setTimeout(() => { setArriving(false); void ask(firstAsk, firstSpoken); onFirstAskDone?.() }, 300)
           }
         }}
         initialData={initial}

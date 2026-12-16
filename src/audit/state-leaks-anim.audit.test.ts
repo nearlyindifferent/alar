@@ -223,12 +223,14 @@ describe('state resilience, resource leaks, geometry, and animation audit reprod
       })
       Object.defineProperty(globalThis, 'matchMedia', {
         configurable: true,
-        value: () => ({ matches: false }),
+        value: () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }),
       })
       Object.defineProperty(globalThis, 'getComputedStyle', {
         configurable: true,
         value: () => ({ marginTop: '0px' }),
       })
+      // startMotion now also watches the Reduce motion switch (Codex A18), so the fake browser needs these too.
+      vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} })
 
       const body = {
         offsetHeight: 0,

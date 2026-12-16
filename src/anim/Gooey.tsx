@@ -72,7 +72,7 @@ export function spring() {
     const d = x - target
     const e = Math.exp(-decay * dt)
     const c = Math.cos(frequency * dt)
-    const s = Math.sin(frequency * dt) / frequency
+    const s = frequency ? Math.sin(frequency * dt) / frequency : dt // the limit as frequency goes to 0
     x = target + e * (d * c + (v + decay * d) * s)
     v = e * (v * c - (v * decay + d * (decay ** 2 + frequency ** 2)) * s)
     if (snap || (Math.abs(x - target) < .0005 && Math.abs(v) < .01)) {

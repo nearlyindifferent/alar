@@ -8,7 +8,7 @@ import { flushSync } from 'react-dom'
 import { profileBloom, type Bloom } from '../anim/profileBloom'
 import { slidePage, slidePanel } from '../anim/startMotion'
 import { changeSubject, fitBoard, openSource, openLearn } from '../anim/workspaceMotion'
-import { useAlar } from '../lib/store'
+import { setState, useAlar } from '../lib/store'
 import { addNote, addSource, updateNote } from '../lib/subjects'
 import { readFile } from '../lib/readFile'
 import { canListen, listen } from '../lib/voice'
@@ -298,7 +298,7 @@ export function Home() {
                 <input className="note-title" value={note.title} onChange={(e) => updateNote(note.id, { title: e.target.value })} aria-label="Board title" />
               </div>
               <Suspense fallback={<div className="draw" />}>
-                <Draw note={note} subjectName={sub.name} {...(firstAsk?.id === note.id ? { firstAsk: firstAsk.q || undefined, firstSpoken: firstAsk.spoken, firstFocus: firstAsk.focus } : {})} />
+                <Draw note={note} subjectName={sub.name} {...(firstAsk?.id === note.id ? { firstAsk: firstAsk.q || undefined, firstSpoken: firstAsk.spoken, firstFocus: firstAsk.focus, onFirstAskDone: () => setFirstAsk(null) } : {})} />
               </Suspense>
             </div>
           ) : (
@@ -335,11 +335,11 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; onAsk: (t: st
     setText(value)
     if (value.trim()) setDocked(true)
   }
-  const [voice, setVoice] = useState(() => localStorage.getItem('alar.voice') === '1') // shared with the board
+  const voice = useAlar((s) => s.settings.voice) // the same switch as the board and Customise Blob
   const [hearing, setHearing] = useState<(() => void) | null>(null)
   const [micError, setMicError] = useState('')
   const [picking, setPicking] = useState(false)
-  const toggleVoice = () => { localStorage.setItem('alar.voice', voice ? '0' : '1'); setVoice(!voice) }
+  const toggleVoice = () => ((v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } })))(!voice)
   const talk = () => {
     if (hearing) return hearing()
     setMicError('')
