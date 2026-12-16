@@ -39,6 +39,11 @@ export function overallFromRating(rating: number): number {
 /** Preview a tier for the demo: open the app with ?card=silver, ?card=gold or ?card=special (?card=off to stop).
  * It sticks for this browser tab, so moving around the app keeps it. Real ratings are untouched. */
 const PREVIEW: Record<string, number> = { bronze: 58, silver: 70, gold: 80, special: 92 }
+/** Show the card as another tier for this tab (tapping a tier chip), or null to go back to the real rating. */
+export function previewTier(tier: CardTier | null) {
+  if (tier) sessionStorage.setItem('alar.card.preview', tier)
+  else sessionStorage.removeItem('alar.card.preview')
+}
 function previewOverall(): number | undefined {
   if (typeof location === 'undefined') return undefined
   const asked = new URLSearchParams(location.search).get('card')

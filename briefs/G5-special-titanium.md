@@ -20,6 +20,12 @@ The student wants the Special tier (85+) to feel like the top prize. Everything 
    All of this must be flat shapes: depth comes only from layering and motion, never from shading on Blob.
 4. **Arrival.** When the Special card first appears, the sheen sweeps across it once.
 
+5. **Tap a tier chip to see that card.** The Bronze, Silver, Gold and Special chips beside the card become buttons.
+   - Tapping one calls `previewTier(tier)` from `src/lib/profile.ts` (already there) and re-renders, so the card instantly shows that tier, with its tier-up moment.
+   - Tapping the chip that is already showing calls `previewTier(null)` to go back to the real rating.
+   - While previewing, show a small "Preview" tag on the card.
+   - The student said they could not find the other versions of the card, so this must be obvious.
+
 ## Rules
 - Blob itself stays our flat blue Blob with glasses, with the student's colour and cosmetics. Do not add gradients or shading to Blob. The metal and the sheen belong to the card, not to Blob.
 - Respect reduced motion: no tilt, no sweep and no idle sway, but keep the static titanium look.
