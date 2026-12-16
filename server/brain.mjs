@@ -48,7 +48,7 @@ async function viaOpenRouter({ system, messages, json, image }, model) {
     headers: { Authorization: `Bearer ${OR_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Alar' },
     body: JSON.stringify({
       model,
-      max_tokens: MAX_TOKENS,
+      max_tokens: json ? 1600 : MAX_TOKENS, // board replies can carry a drawing: room for its points (about $0.002 at most)
       messages: [{ role: 'system', content: system }, ...messages],
       ...(json ? { response_format: { type: 'json_object' } } : {}),
     }),

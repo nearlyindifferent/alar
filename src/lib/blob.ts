@@ -3,6 +3,7 @@ import { getState, setState, uid } from './store'
 import { makePlan, topicScores } from './planner'
 import { checkMaths } from './check'
 import type { AppState, QuizQuestion } from './types'
+import { cleanDrawing, type Drawing } from './sketch'
 
 // ---------- Blob's UI state (one character: chat + status + mood) ----------
 export type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy'
@@ -222,7 +223,7 @@ export function clozeQuiz(text: string, subjectId: string, title: string): QuizQ
 
 // ---------- The board is the chat: Blob answers on the student's freeform board ----------
 export interface Diagram { nodes: { id: string; label: string }[]; edges: { from: string; to: string; label?: string }[] }
-export interface BoardReply { text: string; diagram?: Diagram; brain: 'openrouter' | 'codex' | 'rules' }
+export interface BoardReply { text: string; diagram?: Diagram; drawing?: Drawing; brain: 'openrouter' | 'codex' | 'rules' }
 
 /** Keep only a well-formed, small diagram from whatever the model returned. */
 export function cleanDiagram(d: unknown): Diagram | undefined {
@@ -243,14 +244,22 @@ You are answering on the student's freeform board (like a whiteboard), not in a 
 What is already on the board:
 """${board.slice(-3000)}"""
 ${image ? 'The image shows their drawing (or the part they selected). Read handwriting, sums and diagrams in it.' : ''}
-Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}}.
+Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}, "drawing": null or {"parts": [...]}}.
 text: under 90 words, plain words, no markdown, no LaTeX (write x^2, sqrt(x), a/b). No [n] citation numbers on the board: say "your notes say" instead. Do not talk about sources being empty or missing; just teach.
-diagram: you are a visual tutor, so draw one whenever the answer has steps, a process, a cycle, cause and effect, a comparison, a classification or parts of something (most explanations do). Use null only for a single fact, a yes/no, a greeting or one short sum. Nodes are short labels (under 5 words) in reading order; edges show the order or the link, with a 1 to 3 word label when it helps ("leads to", "needs", "then"). Even when you teach with a guiding question instead of the full answer, still draw the diagram: it is the hint. At most 6 nodes. The text then explains the diagram in words; do not repeat every label.`
+diagram: you are a visual tutor, so draw one whenever the answer has steps, a process, a cycle, cause and effect, a comparison, a classification or parts of something (most explanations do). Use null only for a single fact, a yes/no, a greeting or one short sum. Nodes are short labels (under 5 words) in reading order; edges show the order or the link, with a 1 to 3 word label when it helps ("leads to", "needs", "then"). Even when you teach with a guiding question instead of the full answer, still draw the diagram: it is the hint. At most 6 nodes. The text then explains the diagram in words; do not repeat every label.
+drawing: you can also draw by hand, like a teacher with a pen. Draw when the student asks you to draw, sketch, plot or show something, or when a picture explains it better than boxes: a graph (y = x^2, a speed-time graph), geometry (a triangle with its angles, a circle with its radius), a labelled thing (a cell, a leaf, a heart, an atom, a circuit, apparatus), a number line, a fraction bar. Give either a diagram or a drawing, never both.
+The drawing lives in a 100 by 100 box, x to the right, y DOWN (y = 0 is the top). Parts:
+{"kind": "line", "points": [[x,y], ...], "closed": bool} straight segments; {"kind": "curve", "points": [...], "closed": bool} a smooth curve through the points (use 8 to 30 points for a graph);
+{"kind": "circle", "x", "y", "r", "ry" optional for an oval}; {"kind": "rect", "x", "y", "w", "h"}; {"kind": "arrow", "points": [[x,y],[x,y]]}; {"kind": "text", "x", "y", "text"} a short label (under 4 words) placed beside what it names.
+Every part may have "color": "blue" (default), "black", "red", "green", "orange" or "purple". At most 30 parts. For a graph: draw the axes as arrows, label them, plot the curve from real computed values scaled into the box, and mark key points with a small circle and a label.`
   try {
     const r = await callBrain(system, [{ role: 'user', content: question }], true, false, image)
     try {
       const j = JSON.parse(r.text.replace(/^```(?:json)?|```$/g, '').trim())
-      if (typeof j.text === 'string') return { text: j.text, diagram: cleanDiagram(j.diagram), brain: r.brain }
+      if (typeof j.text === 'string') {
+        const drawing = cleanDrawing(j.drawing)
+        return { text: j.text, ...(drawing ? { drawing } : { diagram: cleanDiagram(j.diagram) }), brain: r.brain }
+      }
     } catch { /* not JSON: use the words as they are */ }
     return { text: r.text, brain: r.brain }
   } catch {

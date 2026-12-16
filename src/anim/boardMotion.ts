@@ -27,8 +27,16 @@ function reveal(svg: SVGSVGElement, answer: readonly ExcalidrawElement[], delay:
 
   const [left, top] = getCommonBounds(answer)
   let index = 1
-  for (const shape of answer) {
-    if (shape.type !== 'rectangle' && shape.type !== 'arrow') continue
+  for (const [i, shape] of answer.entries()) {
+    // The first element is the answer's words; bound labels travel with their box or arrow.
+    if (i === 0 || (shape.type === 'text' && shape.containerId)) continue
+    if (shape.type !== 'rectangle' && shape.type !== 'arrow') {
+      // A hand drawing's lines, circles and labels appear one stroke after another.
+      const group = groups[index++]
+      if (group) play(group, [{ opacity: 0 }, { opacity: 1 }], 380, delay)
+      delay += 110
+      continue
+    }
     const group = groups[index++]
     const label = shape.boundElements?.some(b => b.type === 'text') ? groups[index++] : null
     if (shape.type === 'rectangle') {

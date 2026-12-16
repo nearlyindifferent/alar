@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob } from '@excalidraw/excalidraw'
+import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, newElementWith } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import '@excalidraw/excalidraw/index.css'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { useBoardMotion } from '../anim/boardMotion'
 import '../anim/board.css'
 import { askBoard, type Diagram } from '../lib/blob'
+import { drawingSkeleton, INKS, type Drawing } from '../lib/sketch'
 import { uid, useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
 import { canListen, listen, say } from '../lib/voice'
@@ -58,16 +59,22 @@ function fit<T extends { type: string; text?: string; width: number; fontSize?: 
 }
 
 /** The hand-drawn font (Excalifont) is loaded on demand; wait for it before measuring text. */
-const handFont = () => Promise.all([16, 20].map((px) => document.fonts.load(`${px}px Excalifont`))).catch(() => undefined)
+// The font comes in pieces by character range; passing the text loads every piece it needs (^, ², ×), not just a-z.
+const handFont = (text = 'a') => Promise.all([16, 20].map((px) => document.fonts.load(`${px}px Excalifont, Xiaolai`, text))).catch(() => undefined)
+
+// Tools that put ink down, and the soft fill that goes with each ink.
+const INKING = new Set(['freedraw', 'text', 'rectangle', 'ellipse', 'arrow', 'line'])
+const SOFT: Record<string, string> = { [INKS.black]: '#f1f3f5', [INKS.blue]: '#dbe4ff', [INKS.red]: '#ffe3e3', [INKS.green]: '#d3f9d8', [INKS.orange]: '#ffe8cc', [INKS.purple]: '#e5dbff' }
 
 const BLOB_INK = '#1d3fe0'
 const YOU_INK = '#6b6b6b'
 
 /** Blob's answer as board elements: the words, then (if any) a diagram of boxes and arrows under them. */
-export function answerElements(text: string, diagram: Diagram | undefined, x: number, y: number) {
+export function answerElements(text: string, diagram: Diagram | undefined, x: number, y: number, drawing?: Drawing) {
   const lines = wrap('Blob: ' + plainMaths(text), 56)
   const sk: Record<string, unknown>[] = [{ type: 'text', x, y, text: lines.join('\n'), fontSize: 20, strokeColor: BLOB_INK }]
-  if (diagram) {
+  if (drawing) sk.push(...drawingSkeleton(drawing, x, y + lines.length * 26 + 40))
+  else if (diagram) {
     const top = y + lines.length * 26 + 40
     const tag = uid()
     const id = (n: string) => `${tag}-${n}`
@@ -120,7 +127,7 @@ type Props = { note: Source; subjectName: string; firstAsk?: string }
 export default function Draw({ note, subjectName, firstAsk }: Props) {
   const blobName = useAlar((s) => s.settings.blobName)
   // Wait for the hand font before the first scene is measured, or the first lines are cut off.
-  const initial = useRef(handFont().then(() => ({ elements: fit((note.scene ? JSON.parse(note.scene) : seed(note.text)) as ReturnType<typeof seed>), appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true })))
+  const [initial] = useState(() => handFont(note.scene ?? plainMaths(note.text)).then(() => ({ elements: fit((note.scene ? JSON.parse(note.scene) : seed(note.text)) as ReturnType<typeof seed>), appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true })))
   const last = useRef(note.scene ?? '')
   const timer = useRef(0)
   const api = useRef<ExcalidrawImperativeAPI | null>(null)
@@ -128,6 +135,46 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
   const asked = useRef(false)
   const [tools, setTools] = useState(false)
   const [tool, setTool] = useState('selection')
+  // Our ink panel replaces Excalidraw's: what the next stroke (or the selection) looks like.
+  const [color, setColor] = useState(INKS.black)
+  const [width, setWidth] = useState(2)
+  const [size, setSize] = useState(20)
+  const [fill, setFill] = useState(false)
+  const [selKinds, setSelKinds] = useState('') // element types in the selection, e.g. 'rectangle,text'
+  const restyle = (patch: { color?: string; width?: number; size?: number; fill?: boolean; remove?: boolean }) => {
+    const a = api.current
+    if (!a) return
+    const st = a.getAppState()
+    const sel = st.selectedElementIds
+    const c = patch.color ?? st.currentItemStrokeColor
+    const filled = patch.fill ?? st.currentItemBackgroundColor !== 'transparent'
+    const bg = filled ? SOFT[c] ?? '#f1f3f5' : 'transparent'
+    const elements = a.getSceneElements().map((e) => {
+      const picked = sel[e.id] || ('containerId' in e && e.containerId && sel[e.containerId])
+      if (!picked) return e
+      if (patch.remove) return newElementWith(e, { isDeleted: true })
+      const p: Record<string, unknown> = {}
+      if (patch.color) p.strokeColor = c
+      if (patch.width && e.type !== 'text') p.strokeWidth = patch.width
+      if ((patch.color || patch.fill !== undefined) && (e.type === 'rectangle' || e.type === 'ellipse')) { p.backgroundColor = bg; p.fillStyle = 'solid' }
+      if (patch.size && e.type === 'text' && !e.containerId) {
+        p.fontSize = patch.size
+        p.width = (e.width * patch.size) / e.fontSize
+        p.height = (e.height * patch.size) / e.fontSize
+      }
+      return Object.keys(p).length ? newElementWith(e, p as never) : e
+    })
+    a.updateScene({
+      elements,
+      appState: {
+        ...(patch.color ? { currentItemStrokeColor: c } : {}),
+        ...(patch.width ? { currentItemStrokeWidth: patch.width } : {}),
+        ...(patch.size ? { currentItemFontSize: patch.size } : {}),
+        ...(patch.color || patch.fill !== undefined ? { currentItemBackgroundColor: bg, currentItemFillStyle: 'solid' as const } : {}),
+      } as never, // only the keys that changed
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    })
+  }
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
   const [picked, setPicked] = useState(0)
@@ -148,6 +195,18 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
     }))
   }
 
+  // Excalidraw registers the font's pieces only when the board mounts, so text measured before that (the note
+  // and saved boards) can be too narrow. Once the board is up and the pieces are loaded, widen any text that needs it.
+  const refit = async (a: ExcalidrawImperativeAPI) => {
+    const els = a.getSceneElements()
+    await handFont(els.map((e) => ('text' in e ? e.text : '')).join(''))
+    await document.fonts.ready
+    const now = a.getSceneElements()
+    const fitted = fit(now)
+    if (fitted.every((e, i) => e === now[i])) return
+    a.updateScene({ elements: now.map((e, i) => (fitted[i] === e ? e : newElementWith(e, { width: fitted[i].width }))), captureUpdate: CaptureUpdateAction.NEVER })
+  }
+
   const ask = async (question: string, spoken = false) => {
     const a = api.current
     if (!a || !question.trim() || busy) return
@@ -160,14 +219,15 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
     const left = all.length ? Math.min(...all.map((e) => e.x)) : 0
     const x = sel.length ? Math.max(...sel.map((e) => e.x + e.width)) + 80 : left
     let y = sel.length ? Math.min(...sel.map((e) => e.y)) : all.length ? Math.max(...all.map((e) => e.y + e.height)) + 60 : 0
-    await handFont() // text is measured when it is made: measure with the real hand-drawn font, or lines get cut off
+    await handFont(question) // text is measured when it is made: measure with the real hand-drawn font, or lines get cut off
     const you = fit(convertToExcalidrawElements([{ type: 'text', x, y, text: wrap('You: ' + question.trim(), 56).join('\n'), fontSize: 16, strokeColor: YOU_INK }] as never))
     a.updateScene({ elements: [...a.getSceneElements(), ...you] })
     motion.focus(a, you)
     y += you[0].height + 18
     motion.think(a, x, y)
     const reply = await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus))
-    const ans = answerElements(reply.text, reply.diagram, x, y)
+    await handFont(plainMaths(reply.text) + JSON.stringify(reply.diagram ?? reply.drawing ?? ''))
+    const ans = answerElements(reply.text, reply.diagram, x, y, reply.drawing)
     a.updateScene({ elements: [...a.getSceneElements(), ...ans], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
     motion.focus(a, ans)
     setOffline(reply.brain === 'rules')
@@ -183,13 +243,19 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
       <Excalidraw
         excalidrawAPI={(x) => {
           api.current = x
+          void refit(x)
           if (firstAsk && !asked.current) { asked.current = true; setTimeout(() => void ask(firstAsk), 300) }
         }}
-        initialData={initial.current}
+        initialData={initial}
         UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false }, tools: { image: false } }}
         onChange={(elements, appState) => {
           setTool(appState.activeTool.type)
           setPicked(Object.keys(appState.selectedElementIds).length)
+          setColor(appState.currentItemStrokeColor)
+          setWidth(appState.currentItemStrokeWidth)
+          setSize(appState.currentItemFontSize)
+          setFill(appState.currentItemBackgroundColor !== 'transparent')
+          setSelKinds([...new Set(elements.filter((e) => appState.selectedElementIds[e.id]).map((e) => e.type))].sort().join(','))
           clearTimeout(timer.current)
           timer.current = window.setTimeout(() => {
             const live = (elements as readonly El[]).filter((e) => !e.isDeleted)
@@ -203,6 +269,44 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
       />
 
       <div className="board-ink" aria-hidden ref={motion.layer} />
+
+      {(picked > 0 || (tools && INKING.has(tool))) && (() => {
+        const kinds = picked ? selKinds.split(',') : [tool]
+        const hasText = kinds.includes('text')
+        const hasLine = kinds.some((k) => k !== 'text')
+        const hasShape = kinds.some((k) => k === 'rectangle' || k === 'ellipse')
+        return (
+          <div className="ink" role="toolbar" aria-label={picked ? 'Style what you selected' : 'Pen style'}>
+            <div className="ink-row">
+              {Object.entries(INKS).map(([name, c]) => (
+                <button key={name} className={`ink-dot ${color === c ? 'on' : ''}`} style={{ ['--c' as string]: c }} onClick={() => restyle({ color: c })} aria-label={name} aria-pressed={color === c} title={name} />
+              ))}
+            </div>
+            {hasLine && (
+              <div className="ink-row">
+                {[1, 2, 4].map((w) => (
+                  <button key={w} className={width === w ? 'on' : ''} onClick={() => restyle({ width: w })} aria-label={['Thin', 'Medium', 'Bold'][[1, 2, 4].indexOf(w)]} aria-pressed={width === w}>
+                    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden><path d="M4 16c4-8 9 2 16-6" fill="none" stroke="currentColor" strokeWidth={w * 1.3} strokeLinecap="round" /></svg>
+                  </button>
+                ))}
+              </div>
+            )}
+            {hasText && (
+              <div className="ink-row">
+                {[16, 20, 28].map((z, i) => (
+                  <button key={z} className={size === z ? 'on' : ''} onClick={() => restyle({ size: z })} aria-label={['Small', 'Medium', 'Large'][i] + ' text'} aria-pressed={size === z}>
+                    <span style={{ fontSize: 11 + i * 4 }}>A</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {hasShape && (
+              <button className={`ink-fill ${fill ? 'on' : ''}`} onClick={() => restyle({ fill: !fill })} aria-pressed={fill}>Fill</button>
+            )}
+            {picked > 0 && <button className="ink-fill ink-del" onClick={() => restyle({ remove: true })}>Delete</button>}
+          </div>
+        )
+      })()}
 
       <div className={`toolbox ${tools ? 'open' : ''}`}>
         <div className="toolbox-items" inert={!tools}>
