@@ -757,7 +757,11 @@ button.work-subj:hover { background: #f3f3f1; color: var(--ink); }
 .toolbox .toolbox-btn { width: 52px; height: 52px; color: var(--ink); background: rgb(255 255 255 / 0.7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
   box-shadow: 0 1px 0 #fff inset, 0 0 0 1px rgb(0 0 0 / 0.06), 0 12px 30px -12px rgb(0 0 0 / 0.25); }
 .toolbox.open .toolbox-btn { box-shadow: none; background: #f3f3f1; }
-.board-ask { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; width: min(680px, calc(100% - 32px)); text-align: center; }
+.board-ask { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; width: min(680px, calc(100% - 32px)); text-align: center; transition: bottom .55s cubic-bezier(.22,.6,.35,1); }
+.board-ask.is-empty { bottom: calc(50% - 110px); } /* an empty board: the bar waits in the middle, like an empty chat */
+.board-start h2 { margin: 0 0 6px; font-size: 30px; font-weight: 500; letter-spacing: -0.02em; color: var(--ink); }
+.board-start p { margin: 0 0 18px; font-size: 15px; color: var(--ink-2); }
+html[data-calm] .board-ask { transition: none; }
 .board-ask .composer { padding-left: 8px; }
 .board-ask .composer input:disabled { background: none; }
 .board-chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }

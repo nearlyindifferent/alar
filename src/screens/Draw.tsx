@@ -181,6 +181,9 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
   const asked = useRef(false)
   const [tools, setTools] = useState(false)
   const [tool, setTool] = useState('selection')
+  // An empty board starts like an empty chat: the ask bar in the middle, and a click anywhere writes.
+  // The moment there is anything on it (or Blob is asked), the bar glides down and it is a normal board.
+  const [empty, setEmpty] = useState(false)
   // Our ink panel replaces Excalidraw's: what the next stroke (or the selection) looks like.
   const [color, setColor] = useState(INKS.black)
   const [width, setWidth] = useState(2)
@@ -370,6 +373,9 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
         UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false }, tools: { image: false } }}
         onChange={(elements, appState, files) => {
           setTool(appState.activeTool.type)
+          const blank = !elements.some((e) => !e.isDeleted)
+          setEmpty(blank)
+          if (blank && appState.activeTool.type === 'selection' && !appState.editingTextElement) api.current?.setActiveTool({ type: 'text' })
           setPicked(Object.keys(appState.selectedElementIds).length)
           setColor(appState.currentItemStrokeColor)
           setWidth(appState.currentItemStrokeWidth)
@@ -459,8 +465,14 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
       )}
       {focusNote && <div className="focus-note" role="status">{focusNote}</div>}
 
-      <div className="board-ask">
-        {!busy && (
+      <div className={`board-ask ${empty && !busy && !focus ? 'is-empty' : ''}`}>
+        {empty && !busy && !focus && (
+          <div className="board-start">
+            <h2>What are we working on?</h2>
+            <p>Ask {blobName}, or click anywhere on the board to write.</p>
+          </div>
+        )}
+        {!busy && !empty && (
           <div className="board-chips">
             {picked > 0
               ? <span className="board-hint">Asking about the {picked} thing{picked === 1 ? '' : 's'} you selected</span>
