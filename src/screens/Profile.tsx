@@ -4,7 +4,7 @@ import { LiquidBlob } from '../anim/LiquidBlob'
 import { addMark, grade, gradeAdvice, parseMark, predict, removeMark } from '../lib/actions'
 import { DEFAULT_RATING, formatDelta } from '../lib/journey'
 import { cardTier, overallFromRating, previewTier, profileStats, tierLabel, tierRank, type CardTier } from '../lib/profile'
-import { useAlar } from '../lib/store'
+import { setState, useAlar } from '../lib/store'
 import { accent } from '../lib/theme'
 import type { Subject } from '../lib/types'
 import { BlobSettings } from './BlobSettings'
@@ -993,6 +993,8 @@ export function Profile() {
       </div>
       <p className="warn">The next mark is a guess from the trend of your last three marks, not a promise.</p>
 
+      <MoreOptions />
+
       {custom && <BlobSettings onClose={() => setCustom(false)} />}
     </div>
   )
@@ -1081,5 +1083,56 @@ function GradeChart({ marks, next }: { marks: { id: string; label: string; perce
       <text x={x(last + 1) + 9} y={y(next) + 4} className="grade-val guess">{`~${next}% ${grade(next)}`}</text>
       <text x={x(last + 1)} y={H - 6} className="grade-x">Next</text>
     </svg>
+  )
+}
+
+const A11Y = [
+  ['large', 'Large text', 'Everything bigger and easier to read.'],
+  ['contrast', 'High contrast', 'Darker text and clearer edges.'],
+  ['calm', 'Reduce motion', 'Blob and the app keep still.'],
+] as const
+
+/** The end of Profile: accessibility, the parent view, and credits for everything we did not make ourselves. */
+function MoreOptions() {
+  const a11y = useAlar((s) => s.settings.a11y) ?? {}
+  const flip = (k: (typeof A11Y)[number][0]) =>
+    setState((s) => ({ ...s, settings: { ...s.settings, a11y: { ...s.settings.a11y, [k]: !s.settings.a11y?.[k] } } }))
+  return (
+    <section className="more-options" aria-labelledby="more-options-h">
+      <h2 id="more-options-h">More options</h2>
+      <div className="more-grid">
+        {A11Y.map(([k, title, note]) => (
+          <button key={k} type="button" className={`more-toggle ${a11y[k] ? 'on' : ''}`} aria-pressed={!!a11y[k]} onClick={() => flip(k)}>
+            <span><b>{title}</b><small>{note}</small></span>
+            <i aria-hidden />
+          </button>
+        ))}
+        <button type="button" className="more-toggle parent" onClick={() => { location.hash = 'parent' }}>
+          <span><b>Parent view</b><small>A read-only summary for a parent or teacher.</small></span>
+          <em aria-hidden>Open</em>
+        </button>
+      </div>
+      <details className="credits">
+        <summary>Credits and how we used AI</summary>
+        <p>Alar was built by team ARIS for the GlenTech Summit I AI Hackathon. The student in the app is sample data.</p>
+        <h3>AI inside Alar</h3>
+        <ul>
+          <li>Blob's answers, drawings and plans: DeepSeek V4.1 Flash, with Google Gemma as backup, through OpenRouter. When the AI is offline, Blob uses simple rules that still react to what you type.</li>
+          <li>Pictures in explanations: Google Gemini 3.1 Flash Lite Image.</li>
+          <li>Blob's voice: Fish Audio S3 and Kokoro (board), ElevenLabs voice Jessica (game cheers). Listening uses your browser's speech recognition.</li>
+          <li>AI can make mistakes. Check important answers.</li>
+        </ul>
+        <h3>AI tools we built with</h3>
+        <ul>
+          <li>Claude Code (Anthropic), Codex (OpenAI) and Antigravity (Google) helped write and check the code. We planned the product, made the design decisions and tested everything ourselves.</li>
+        </ul>
+        <h3>Code, fonts and libraries</h3>
+        <ul>
+          <li>Excalidraw (MIT) for the board, with its Excalifont and Xiaolai hand-drawn fonts (SIL Open Font License).</li>
+          <li>React and React DOM (MIT), Vite (MIT), PDF.js (Apache 2.0) to read PDFs, KaTeX (MIT) for maths, math.js (Apache 2.0) to check sums, chrono-node (MIT) to read dates.</li>
+          <li>Space Grotesk and Caveat fonts from Google Fonts (SIL Open Font License).</li>
+        </ul>
+      </details>
+    </section>
   )
 }

@@ -498,6 +498,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
                 </div>
               )}
 
+              {currentQ.origin === 'ai' && <p className="ai-made">Made by AI from your notes. AI can make mistakes.</p>}
               <h2>
                 <Rich text={currentQ.q} subjectId={subjectId} />
               </h2>

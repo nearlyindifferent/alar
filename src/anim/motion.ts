@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 
 const ease = 'cubic-bezier(.22,.6,.35,1)'
 export const panelDuration = 540
-export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+export const reduced = () => 'calm' in document.documentElement.dataset || matchMedia('(prefers-reduced-motion: reduce)').matches // the Reduce motion option in Profile counts too
 
 export function centre(rect: DOMRect) {
   return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }

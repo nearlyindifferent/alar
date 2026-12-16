@@ -840,3 +840,33 @@ label.chip:has(input:disabled) { cursor: progress; color: var(--muted); }
 .grade-val.guess { text-anchor: start; }
 .grade-row ol li { font-size: 12px; padding-top: 4px; padding-bottom: 4px; }
 .grade-chart text { font-family: inherit; }
+
+/* Profile, More options: accessibility toggles, parent view, credits. */
+.more-options { margin-top: 48px; }
+.more-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.more-toggle { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 18px; border: 0; border-radius: 18px; background: var(--paper-2); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.more-toggle span { display: grid; gap: 3px; }
+.more-toggle small { color: var(--ink-2); font-size: 13px; }
+.more-toggle i { flex: none; width: 38px; height: 22px; border-radius: 999px; background: #d9d9d6; position: relative; transition: background .2s; }
+.more-toggle i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.more-toggle.on i { background: var(--accent); }
+.more-toggle.on i::after { transform: translateX(16px); }
+.more-toggle em { font-style: normal; font-weight: 600; color: var(--accent); }
+.credits { margin-top: 14px; padding: 16px 18px; border-radius: 18px; background: var(--paper-2); font-size: 14px; line-height: 1.55; }
+.credits summary { cursor: pointer; font-weight: 600; }
+.credits h3 { margin: 16px 0 4px; font-size: 14px; }
+.credits ul { margin: 0; padding-left: 18px; }
+.credits p { margin: 10px 0 0; color: var(--ink-2); }
+
+/* Large text: the whole app is drawn bigger, except the board, which keeps its own zoom. */
+html[data-large] #root { zoom: 1.15; }
+html[data-large] .draw { zoom: calc(1 / 1.15); }
+/* High contrast: darker greys and visible edges. */
+html[data-contrast] { --ink-2: #1a1a1a; --ink-3: #3d3d3d; --line: #5c5c5c; }
+html[data-contrast] .chip, html[data-contrast] .composer, html[data-contrast] .more-toggle { box-shadow: inset 0 0 0 1px #5c5c5c; }
+/* Reduce motion: CSS animations and transitions stop; the motion code checks the same flag. */
+html[data-calm] *, html[data-calm] *::before, html[data-calm] *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+.ai-made { margin: 4px 0 -6px; font-size: 12px; color: var(--ink-2); }
+/* Zoom scales viewport units too, so full-height shells are divided back down to fit the screen. */
+html[data-large] .home-subjects, html[data-large] .ws, html[data-large] .home-shell { height: calc(100dvh / 1.15); }
+html[data-large] .draw { height: calc(100% * 1.15); }

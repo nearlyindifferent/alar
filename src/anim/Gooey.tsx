@@ -17,13 +17,14 @@ export function useMotionFrame(
   const refreshIfIdle = useRef(() => {})
   useLayoutEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)')
+    const still = () => media.matches || 'calm' in document.documentElement.dataset // Profile's Reduce motion option
     let frame = 0
     let last: number | undefined
     function tick(now: number) {
       frame = 0
       const dt = last === undefined ? 0 : Math.max(0, Math.min((now - last) / 1000, 0.05))
       last = now
-      if (draw(dt, media.matches) !== false && !media.matches && !paused) {
+      if (draw(dt, still()) !== false && !still() && !paused) {
         frame = requestAnimationFrame(tick)
       } else last = undefined
     }

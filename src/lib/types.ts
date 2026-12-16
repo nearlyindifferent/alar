@@ -86,6 +86,7 @@ export interface Settings {
   minutesToday: number
   onboarded: boolean
   look?: BlobLook // Blob's cosmetics; missing means DEFAULT_LOOK
+  a11y?: { large?: boolean; contrast?: boolean; calm?: boolean } // Profile, More options: large text, high contrast, reduce motion
 }
 
 export interface JourneyLevelProgress {
