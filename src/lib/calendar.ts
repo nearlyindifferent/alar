@@ -224,3 +224,375 @@ export function formatDayRange(startMs: number, endMs?: number): string {
   if (!endMs || startOfLocalDay(endMs) <= startOfLocalDay(startMs)) return fmt(startMs)
   return `${fmt(startMs)} – ${fmt(endMs)}`
 }
+
+export function isMultiDayTask(task: Pick<Task, 'due' | 'endDue'>): boolean {
+  return Boolean(task.endDue && startOfLocalDay(task.endDue) > startOfLocalDay(task.due))
+}
+
+/** Group monthGrid into Monday-first week rows of 7 cells. */
+export function monthWeeks(year: number, monthIndex: number): CalendarCell[][] {
+  const flat = monthGrid(year, monthIndex)
+  const weeks: CalendarCell[][] = []
+  for (let i = 0; i < flat.length; i += 7) {
+    weeks.push(flat.slice(i, i + 7))
+  }
+  return weeks
+}
+
+/** Build the 7-day Monday-first week containing `dayMs`. */
+export function weekCellsForDay(dayMs: number): CalendarCell[] {
+  const d = new Date(startOfLocalDay(dayMs))
+  const weekday = (d.getDay() + 6) % 7 // 0 = Mon .. 6 = Sun
+  const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - weekday, 0, 0, 0, 0)
+  const targetMonth = d.getMonth()
+  const cells: CalendarCell[] = []
+  for (let i = 0; i < 7; i++) {
+    const cur = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i, 0, 0, 0, 0)
+    cells.push({
+      key: dayKey(cur.getTime()),
+      dayMs: cur.getTime(),
+      date: cur,
+      dayNumber: cur.getDate(),
+      inMonth: cur.getMonth() === targetMonth,
+    })
+  }
+  return cells
+}
+
+export interface WeekSpanSegment {
+  task: Task
+  colStart: number // 1..7 (CSS grid column)
+  span: number // 1..7
+  lane: number // 0-based vertical lane
+  continuesLeft: boolean
+  continuesRight: boolean
+}
+
+/**
+ * Compute continuous multi-day bars for a single 7-day week row, packed into non-overlapping lanes.
+ */
+export function weekSpanSegments(
+  weekCells: CalendarCell[],
+  tasks: Task[],
+): { segments: WeekSpanSegment[]; laneCount: number } {
+  if (weekCells.length !== 7) return { segments: [], laneCount: 0 }
+  const weekStart = weekCells[0].dayMs
+  const weekEnd = weekCells[6].dayMs
+
+  const raw = tasks
+    .filter((t) => normalizeTaskKind(t.kind) !== 'study' && isMultiDayTask(t))
+    .map((task) => {
+      const start = startOfLocalDay(task.due)
+      const end = Math.max(start, startOfLocalDay(task.endDue!))
+      if (end < weekStart || start > weekEnd) return null
+      const clampedStart = Math.max(start, weekStart)
+      const clampedEnd = Math.min(end, weekEnd)
+      const startIdx = Math.max(0, Math.min(6, Math.round((clampedStart - weekStart) / DAY_MS)))
+      const endIdx = Math.max(startIdx, Math.min(6, Math.round((clampedEnd - weekStart) / DAY_MS)))
+      return {
+        task,
+        colStart: startIdx + 1,
+        span: endIdx - startIdx + 1,
+        continuesLeft: start < weekStart,
+        continuesRight: end > weekEnd,
+      }
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null)
+    .sort((a, b) => {
+      if (a.colStart !== b.colStart) return a.colStart - b.colStart
+      if (b.span !== a.span) return b.span - a.span
+      const ka = KIND_ORDER[normalizeTaskKind(a.task.kind)] ?? 4
+      const kb = KIND_ORDER[normalizeTaskKind(b.task.kind)] ?? 4
+      return ka - kb
+    })
+
+  // Greedy lane packing so overlapping multi-day spans never collide
+  const laneEnds: number[] = []
+  const segments: WeekSpanSegment[] = []
+  for (const item of raw) {
+    const colEnd = item.colStart + item.span - 1
+    let lane = laneEnds.findIndex((endCol) => item.colStart > endCol)
+    if (lane === -1) {
+      lane = laneEnds.length
+      laneEnds.push(colEnd)
+    } else {
+      laneEnds[lane] = colEnd
+    }
+    segments.push({ ...item, lane })
+  }
+
+  return { segments, laneCount: laneEnds.length }
+}
+
+export interface DayTaskPartition {
+  deadlines: Task[]
+  singleDayDeadlines: Task[]
+  multiDayDeadlines: Task[]
+  studySessions: Task[]
+}
+
+export function partitionDayTasks(tasks: Task[], dayMs: number): DayTaskPartition {
+  const all = tasksForDay(tasks, dayMs)
+  const deadlines: Task[] = []
+  const singleDayDeadlines: Task[] = []
+  const multiDayDeadlines: Task[] = []
+  const studySessions: Task[] = []
+
+  for (const t of all) {
+    if (normalizeTaskKind(t.kind) === 'study') {
+      studySessions.push(t)
+    } else {
+      deadlines.push(t)
+      if (isMultiDayTask(t)) multiDayDeadlines.push(t)
+      else singleDayDeadlines.push(t)
+    }
+  }
+  return { deadlines, singleDayDeadlines, multiDayDeadlines, studySessions }
+}
+
+export interface UpcomingDeadline {
+  task: Task
+  daysLeft: number
+  phrase: string
+  badge: string
+  urgent: boolean
+}
+
+export function formatDaysPhrase(days: number): string {
+  if (days < 0) {
+    const abs = Math.abs(days)
+    return abs === 1 ? '1 day overdue' : `${abs} days overdue`
+  }
+  if (days === 0) return 'today'
+  if (days === 1) return 'tomorrow'
+  return `in ${days} days`
+}
+
+export function upcomingDeadlines(tasks: Task[], now = Date.now(), limit = 5): UpcomingDeadline[] {
+  const today = startOfLocalDay(now)
+  return tasks
+    .filter((t) => !t.done && normalizeTaskKind(t.kind) !== 'study')
+    .sort((a, b) => a.due - b.due || (KIND_ORDER[normalizeTaskKind(a.kind)] ?? 4) - (KIND_ORDER[normalizeTaskKind(b.kind)] ?? 4))
+    .slice(0, limit)
+    .map((task) => {
+      const daysLeft = Math.round((startOfLocalDay(task.due) - today) / DAY_MS)
+      const badge = daysLeft < 0 ? 'LATE' : daysLeft === 0 ? 'TODAY' : `${daysLeft}d`
+      return {
+        task,
+        daysLeft,
+        phrase: formatDaysPhrase(daysLeft),
+        badge,
+        urgent: daysLeft <= 3,
+      }
+    })
+}
+
+export interface PlannerSuggestion {
+  id: string
+  kind: 'task' | 'revise' | 'quiz'
+  subjectId: string
+  title: string
+  minutes: number
+  reason: string
+  taskId?: string
+  topic?: string
+}
+
+export interface TodayPlanItem {
+  id: string
+  taskId?: string
+  subjectId: string
+  title: string
+  context: string
+  minutes: number
+  action: 'learn' | 'subject'
+  chapter?: string
+  kind: TaskKind | 'quiz'
+  done: boolean
+  late?: boolean
+}
+
+/**
+ * Unifies today's due/overdue tasks, today's Blob study sessions, and Blob's top prioritized
+ * plan blocks into a single clean, ordered list for the Today block (no duplicates).
+ */
+export function buildTodayPlan(
+  tasks: Task[],
+  planBlocks: PlannerSuggestion[],
+  now = Date.now(),
+  keepTaskIds?: ReadonlySet<string>,
+): TodayPlanItem[] {
+  const todayMs = startOfLocalDay(now)
+  const taskById = new Map(tasks.map((t) => [t.id, t]))
+  const out: TodayPlanItem[] = []
+  const coveredTasks = new Set<string>()
+  const coveredParents = new Set<string>()
+
+  // 1. Today's overdue open deadlines + deadlines spanning today + today's Blob study sessions
+  const todayTasks = tasks
+    .filter((t) => {
+      const spans = taskSpansDay(t, todayMs)
+      const overdue = !t.done && normalizeTaskKind(t.kind) !== 'study' && startOfLocalDay(t.due) < todayMs
+      const keep = Boolean(keepTaskIds?.has(t.id))
+      return (!t.done && (spans || overdue)) || (keep && (spans || startOfLocalDay(t.due) < todayMs))
+    })
+    .sort((a, b) => {
+      const aLate = !a.done && startOfLocalDay(a.due) < todayMs
+      const bLate = !b.done && startOfLocalDay(b.due) < todayMs
+      if (aLate !== bLate) return aLate ? -1 : 1
+      const ka = KIND_ORDER[normalizeTaskKind(a.kind)] ?? 4
+      const kb = KIND_ORDER[normalizeTaskKind(b.kind)] ?? 4
+      if (ka !== kb) return ka - kb
+      return a.due - b.due
+    })
+
+  for (const t of todayTasks) {
+    const kind = normalizeTaskKind(t.kind)
+    const late = !t.done && startOfLocalDay(t.due) < todayMs
+    const chapter = taskChapters(t)[0]
+    const parent = t.fromTask ? taskById.get(t.fromTask) : undefined
+
+    let title = t.title
+    let context = late ? formatDaysPhrase(Math.round((startOfLocalDay(t.due) - todayMs) / DAY_MS)) : kindLabel(kind, t.customKind)
+    let minutes = kind === 'study' ? 20 : kind === 'homework' || kind === 'custom' ? 30 : 25
+
+    if (kind === 'study') {
+      const clean = t.title.replace(/^Study:\s*/i, '').trim()
+      title = clean ? `Revise ${clean}` : t.title
+      if (parent) {
+        const parentDays = Math.round((startOfLocalDay(parent.due) - todayMs) / DAY_MS)
+        context = `For ${parent.title}, ${formatDaysPhrase(parentDays)}`
+      } else {
+        context = 'Scheduled revision'
+      }
+      minutes = 20
+    } else if (parent) {
+      context = `For ${parent.title}`
+    }
+
+    coveredTasks.add(t.id)
+    if (t.fromTask) coveredParents.add(t.fromTask)
+
+    out.push({
+      id: `today-${t.id}`,
+      taskId: t.id,
+      subjectId: t.subjectId,
+      title,
+      context,
+      minutes,
+      action: kind === 'study' || (isAssessmentKind(kind) && Boolean(chapter)) ? 'learn' : 'subject',
+      chapter,
+      kind,
+      done: t.done,
+      late,
+    })
+  }
+
+  // 2. Top up with Blob's priority plan items (up to 3 items total) without duplicating tasks/parents
+  const TARGET_ITEMS = 3
+  for (const b of planBlocks) {
+    if (out.length >= TARGET_ITEMS) break
+    if (b.taskId && (coveredTasks.has(b.taskId) || coveredParents.has(b.taskId))) continue
+    const linked = b.taskId ? taskById.get(b.taskId) : undefined
+    if (linked?.done) continue
+    if (b.taskId) coveredTasks.add(b.taskId)
+
+    const chapter = linked ? taskChapters(linked)[0] : undefined
+    const kind: TaskKind | 'quiz' = b.kind === 'quiz' ? 'quiz' : linked ? normalizeTaskKind(linked.kind) : 'homework'
+    const cleanReason = b.reason.replace(/\.$/, '').trim()
+    const context = linked
+      ? `${kindLabel(normalizeTaskKind(linked.kind), linked.customKind)} · ${formatDaysPhrase(Math.round((startOfLocalDay(linked.due) - todayMs) / DAY_MS))}`
+      : cleanReason
+    out.push({
+      id: `plan-${b.id}`,
+      taskId: b.taskId,
+      subjectId: b.subjectId,
+      title: b.title,
+      context,
+      minutes: b.minutes,
+      action: b.kind === 'revise' && chapter ? 'learn' : 'subject',
+      chapter,
+      kind,
+      done: false,
+    })
+  }
+
+  return out
+}
+
+/** Short, deterministic planner line spoken by Blob in the Today block (no AI calls). */
+export function blobPlannerSummary(
+  openCount: number,
+  doneTodayCount: number,
+  upcoming: UpcomingDeadline[],
+  now = Date.now(),
+): string {
+  const nextAssessment = upcoming.find((u) => isAssessmentKind(normalizeTaskKind(u.task.kind))) ?? upcoming[0]
+
+  if (openCount === 0) {
+    if (doneTodayCount > 0) {
+      return nextAssessment
+        ? `Done for today. ${nextAssessment.task.title} is ${nextAssessment.phrase}.`
+        : 'Done for today. Everything is on track.'
+    }
+    return nextAssessment
+      ? `Clear today. Next up: ${nextAssessment.task.title}, ${nextAssessment.phrase}.`
+      : 'Clear schedule today. Drag a subject onto any day to plan ahead.'
+  }
+
+  const target = nextAssessment
+    ? nextAssessment.daysLeft === 0
+      ? 'today'
+      : nextAssessment.daysLeft === 1
+        ? 'tomorrow'
+        : nextAssessment.daysLeft <= 6
+          ? new Date(addLocalDays(startOfLocalDay(now), nextAssessment.daysLeft, 9)).toLocaleDateString(undefined, {
+              weekday: 'long',
+            })
+          : nextAssessment.task.title
+    : 'the week ahead'
+
+  if (openCount === 1) return `Finish this one and you're ready for ${target}.`
+  return `Do these ${openCount} and you're ready for ${target}.`
+}
+
+export interface UpdateTaskPatch {
+  subjectId: string
+  title: string
+  kind: TaskKind
+  customKind?: string
+  due: number
+  endDue?: number
+  chapters?: string[]
+  sourceIds?: string[]
+  blob: boolean
+}
+
+/** Pure helper: updates a task in place and resyncs Blob's study sessions. */
+export function updateTaskInList(
+  tasks: Task[],
+  taskId: string,
+  patch: UpdateTaskPatch,
+  now = Date.now(),
+): Task[] {
+  const existing = tasks.find((t) => t.id === taskId)
+  if (!existing) return tasks
+  const chapters = (patch.chapters ?? []).filter((c) => c.trim().length > 0)
+  const sourceIds = (patch.sourceIds ?? []).filter((id) => id.trim().length > 0)
+  const blob = patch.kind === 'study' ? false : patch.blob
+  const updated: Task = {
+    ...existing,
+    subjectId: patch.subjectId,
+    title: patch.title.trim() || existing.title,
+    kind: patch.kind,
+    customKind: patch.kind === 'custom' && patch.customKind?.trim() ? patch.customKind.trim() : undefined,
+    due: patch.due,
+    endDue: patch.endDue && patch.endDue > patch.due ? patch.endDue : undefined,
+    chapter: chapters[0],
+    chapters: chapters.length ? chapters : undefined,
+    sourceIds: sourceIds.length ? sourceIds : undefined,
+    blob,
+  }
+  const replaced = tasks.map((t) => (t.id === taskId ? updated : t))
+  return syncBlobSessions(replaced, updated, now)
+}
