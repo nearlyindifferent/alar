@@ -614,7 +614,6 @@ async function handle(req, res) {
   const pathname = (req.url || '/').split('?')[0]
   if (pathname === '/api/parent' || pathname.startsWith('/api/parent/')) return handleParentApi(req, res, pathname)
   if (req.method === 'GET' && !req.url.startsWith('/api/') && fs.existsSync(DIST)) return serveApp(req, res)
-  if (req.method === 'GET' && req.url === '/api/brain') return send(res, 200, { openrouter: !!OR_KEY, codex: USE_CODEX, model: OR_MODEL, voice: !!(EL_KEY || OR_KEY), gameVoice: !!EL_KEY })
   if (req.method === 'POST' && req.url === '/api/speak') {
     const raw = await readBody(req, res, 8000)
     if (raw === null) return

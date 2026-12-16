@@ -94,49 +94,6 @@ export function formatHours(minutes: number): string {
   return `${hrs} hrs`
 }
 
-export interface SubjectImprovement {
-  subject: Subject
-  first: Mark | null
-  latest: Mark | null
-  delta: number | null
-  count: number
-  line: string
-}
-
-/** Compute first mark, latest mark, and change per subject for the Parent view Improvements section. */
-export function subjectImprovements(subjects: Subject[], marks: Mark[]): SubjectImprovement[] {
-  return subjects.map((subject) => {
-    const sorted = marks
-      .filter((m) => m.subjectId === subject.id)
-      .sort((a, b) => a.at - b.at)
-    if (sorted.length === 0) {
-      return { subject, first: null, latest: null, delta: null, count: 0, line: `${subject.name}: no marks yet` }
-    }
-    const first = sorted[0]
-    const latest = sorted[sorted.length - 1]
-    if (sorted.length === 1) {
-      return {
-        subject,
-        first,
-        latest,
-        delta: 0,
-        count: 1,
-        line: `${subject.name} ${latest.percent}% (1 mark)`,
-      }
-    }
-    const delta = latest.percent - first.percent
-    const change = delta > 0 ? `up ${delta}` : delta < 0 ? `down ${Math.abs(delta)}` : 'no change'
-    return {
-      subject,
-      first,
-      latest,
-      delta,
-      count: sorted.length,
-      line: `${subject.name} ${first.percent}% to ${latest.percent}% (${change})`,
-    }
-  })
-}
-
 export interface FocusComparison {
   thisWeekMinutes: number
   lastWeekMinutes: number

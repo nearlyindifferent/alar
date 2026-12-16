@@ -15,7 +15,6 @@ import {
   parseParentHash,
   qrSvgData,
   snapshotToAppState,
-  subjectImprovements,
 } from './parentLink'
 import { sampleState } from './sample'
 
@@ -138,17 +137,8 @@ describe('Parent plain numeric date formatting and improvements', () => {
     expect(formatNumericMonth(2026, 0)).toBe('01/2026')
   })
 
-  test('computes subject improvements and week-over-week focus hours', () => {
+  test('computes week-over-week focus hours', () => {
     const s = sampleState(WED_NOW)
-    const rows = subjectImprovements(s.subjects, s.marks)
-    const math = rows.find((r) => r.subject.id === 'math')
-    const phy = rows.find((r) => r.subject.id === 'phy')
-    const chem = rows.find((r) => r.subject.id === 'chem')
-
-    expect(math?.line).toBe('Mathematics 62% to 68% (up 6)')
-    expect(phy?.line).toBe('Physics 71% to 64% (down 7)')
-    expect(chem?.line).toBe('Chemistry: no marks yet')
-
     const focus = focusWeekComparison(s.focusLog, WED_NOW)
     expect(focus.thisWeekMinutes).toBe(120)
     expect(focus.lastWeekMinutes).toBe(65)

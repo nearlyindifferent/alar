@@ -147,7 +147,7 @@ function subjectStat(sub: Subject, s: AppState, usedCodes: Set<string>): CardSta
   }
 }
 
-/** Six short 1-99 stats from the student's real data (up to 4 subjects + STR, WRK, and fallbacks). */
+/** Six short 1-99 stats from the student's real data (up to 4 subjects + STREAK, DONE, and fallbacks). */
 export function profileStats(s: AppState, now = Date.now()): CardStat[] {
   const usedCodes = new Set<string>()
   const stats: CardStat[] = []

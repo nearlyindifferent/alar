@@ -1,4 +1,4 @@
-import { isAssessmentKind, normalizeTaskKind, taskChapters } from './calendar'
+import { DAY_MS as DAY, isAssessmentKind, normalizeTaskKind, startOfLocalDay, taskChapters } from './calendar'
 import type { AppState, Task } from './types'
 
 export interface PlanBlock {
@@ -13,17 +13,13 @@ export interface PlanBlock {
   topic?: string
 }
 
-const DAY = 86_400_000
-
 export function daysLeft(due: number, now: number) {
   return (due - now) / DAY
 }
 
 /** Calendar-day difference between `due` and `now` (0 = today, 1 = tomorrow, < 0 = overdue). */
 export function calendarDaysLeft(due: number, now = Date.now()): number {
-  const dueDay = new Date(due).setHours(0, 0, 0, 0)
-  const nowDay = new Date(now).setHours(0, 0, 0, 0)
-  return Math.round((dueDay - nowDay) / DAY)
+  return Math.round((startOfLocalDay(due) - startOfLocalDay(now)) / DAY)
 }
 
 export function isOverdue(due: number, now = Date.now()): boolean {

@@ -121,7 +121,7 @@ export function svgDrawing(source: string): Drawing | undefined {
         const text = el.textContent ?? ''
         const x = parseFloat(el.getAttribute('x') ?? '0'), y = parseFloat(el.getAttribute('y') ?? '0')
         const anchor = style.textAnchor === 'end' ? 'end' : style.textAnchor === 'middle' ? 'middle' : undefined
-        if (text) parts.push({ kind: 'text', ...(([px, py]) => ({ x: px, y: py }))(at(x, y)), text, color: color === 'black' ? 'black' : color, ...(anchor ? { anchor } : {}) })
+        if (text) parts.push({ kind: 'text', ...(([px, py]) => ({ x: px, y: py }))(at(x, y)), text, color, ...(anchor ? { anchor } : {}) })
         continue
       }
       if (style.stroke === 'none' && style.fill === 'none') continue

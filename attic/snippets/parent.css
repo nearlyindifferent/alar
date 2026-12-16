@@ -1,0 +1,44 @@
+/* From src/styles/parent.css (audit DEAD-02). Classes no longer used anywhere in the app. */
+.parent-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.parent-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.parent-list li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.parent-list-name {
+  font-weight: 500;
+  color: #000000;
+}
+
+.parent-list-val {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.parent-list-val.is-down {
+  color: var(--danger);
+}
+
+.parent-list li {
+    flex-direction: column;
+    gap: 2px;
+  }
+

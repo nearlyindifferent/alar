@@ -1,0 +1,146 @@
+/* From src/index.css (audit DEAD-02). Classes no longer used anywhere in the app. */
+.btn { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 8px 16px; font-weight: 500; transition: background 0.15s, border-color 0.15s; }
+
+.btn:hover { border-color: var(--ink); }
+
+.btn.small { padding: 4px 12px; font-size: 13px; }
+
+.btn:disabled { opacity: 0.4; cursor: default; }
+
+.msgs { overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
+
+.msg-user { align-self: flex-end; background: var(--paper-2); border-radius: 16px 16px 4px 16px; padding: 8px 14px; max-width: 80%; }
+
+.msg-ai { align-self: flex-start; max-width: 100%; }
+
+.cap.glass { background: rgb(255 255 255 / 0.14); border-color: rgb(255 255 255 / 0.3); color: #fff; padding: 9px 16px; }
+
+.cap.glass:hover { background: rgb(255 255 255 / 0.24); border-color: #fff; }
+
+.msg-user { background: var(--ink); color: #fff; border-radius: 18px 18px 6px 18px; }
+
+.side-open .sidebar { margin-right: 0; }
+
+.sidebar[inert] { position: absolute; top: 0; bottom: 0; left: 0; }
+
+.sidebar { z-index: 4; }
+
+.home:has(.sidebar[inert]) { background: #ececea; }
+
+.sidebar { position: relative; width: 300px; flex: none; margin: 12px 0 12px 12px; padding: 14px 10px 10px; border-radius: 26px; overflow: hidden;
+  background: rgb(244 244 242 / 0.82); backdrop-filter: blur(24px) saturate(1.5); -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 20px 50px -24px rgb(0 0 0 / 0.25); display: flex; flex-direction: column; gap: 4px; }
+
+.sidebar { position: absolute; inset: 0 12px 0 0; width: auto; z-index: 4; }
+
+.bs-tile.on.filling::after { animation: ring 620ms 120ms cubic-bezier(.2,.8,.2,1) backwards; }
+
+.bs-tile.on.filling::before { background: var(--accent); opacity: 0; animation: tile-fill 760ms cubic-bezier(.25,.45,.45,1); }
+
+.subj-add { display: flex; gap: 8px; }
+
+.subj-add input { flex: 1; font: inherit; font-size: 15px; border: 0; outline: none; border-radius: 14px; padding: 11px 14px; background: rgb(0 0 0 / 0.045); }
+
+.subj-add input:focus { background: #fff; box-shadow: 0 0 0 1px var(--accent); }
+
+.subj-journey-progress { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.journey-play-btn { padding: 4px 13px; font-weight: 500; transition: background 0.15s, border-color 0.15s, color 0.15s; }
+
+.journey-play-btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.next-rating { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; padding: 6px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--paper-2); line-height: 1.15; }
+
+.next-rating span { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+
+.next-rating b { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ink); }
+
+.journey-result-blob { margin-bottom: 4px; }
+
+.next-rating { align-items: flex-start; }
+
+.ws-label { display: flex; align-items: center; gap: 4px; padding: 18px 14px 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+
+.ws-mini { border: 0; background: none; font: inherit; font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink-2); padding: 4px 8px; border-radius: 999px; cursor: pointer; }
+
+.ws-mini:hover { background: rgb(0 0 0 / 0.06); color: var(--ink); }
+
+.ws-chapter { display: flex; align-items: center; padding: 12px 14px 4px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+
+.note-flight { position: fixed; z-index: 18; overflow: hidden; pointer-events: none; border: 1px solid var(--line); }
+
+.top-nav { margin-left: auto; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: #f3f3f1; }
+
+.top-nav button { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); padding: 8px 16px; border-radius: 999px; cursor: pointer; }
+
+.top-nav button.on { background: #fff; color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+
+.work-plan { border-radius: 24px; background: var(--accent-soft); padding: 18px 20px; margin-bottom: 26px; }
+
+.work-plan-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
+
+.work-plan-head span { font-size: 12px; color: var(--ink-2); }
+
+.work-plan ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+
+.work-plan li { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+
+.work-plan li i, .work-subj i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+
+.work-plan li .grow { display: flex; flex-direction: column; }
+
+.work-plan li .grow span { font-size: 13px; color: var(--ink-2); }
+
+.work-min { font-size: 13px; color: var(--ink-2); }
+
+.work-add { display: flex; gap: 8px; }
+
+.work-add input { flex: 1; font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 999px; padding: 13px 20px; outline: none; }
+
+.work-add input:focus { border-color: var(--accent); }
+
+.work-preview { font-size: 13px; color: var(--ink-2); padding: 8px 20px 0; }
+
+.work-group { margin-top: 26px; display: grid; gap: 2px; }
+
+.work-group h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 6px; }
+
+.work-group h2.late, .work-due.late { color: var(--danger); }
+
+.work-row { display: flex; align-items: center; gap: 12px; padding: 12px 6px; border-bottom: 1px solid var(--line); font-size: 15px; }
+
+.work-row input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+.work-row em { font-style: normal; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); margin-left: 6px; }
+
+.work-row.done .grow { color: var(--ink-3); text-decoration: line-through; }
+
+.work-subj { display: flex; align-items: center; gap: 6px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink-2); padding: 4px 8px; border-radius: 999px; cursor: pointer; }
+
+button.work-subj:hover { background: #f3f3f1; color: var(--ink); }
+
+.work-due { font-size: 13px; color: var(--ink-2); min-width: 72px; text-align: right; }
+
+.top-nav button { padding: 8px 10px; }
+
+.work-subj { display: none; }
+
+.work-group > .chip { justify-self: start; }
+
+.top-nav button { white-space: nowrap; }
+
+.top-nav button { padding: 8px 9px; font-size: 13px; }
+
+html[data-focus] .rail-bar { /* selector part only */ }
+
+/* From src/index.css (audit DEAD-02-keyframes). Classes no longer used anywhere in the app. */
+@keyframes breathe { 50% { transform: scale(1.04); } }
+
+@keyframes deal { from { transform: translateY(18px) scale(0.97); opacity: 0.4; filter: blur(4px); } }
+
+@keyframes tile-fill {
+  0% { clip-path: circle(0 at var(--tap-x) var(--tap-y)); opacity: .85; }
+  82% { clip-path: circle(var(--fill-radius) at var(--tap-x) var(--tap-y)); opacity: .32; }
+  100% { clip-path: circle(var(--fill-radius) at var(--tap-x) var(--tap-y)); opacity: 0; }
+}
+

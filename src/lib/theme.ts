@@ -1,6 +1,6 @@
 import type { ThemeName } from './types'
 
-// Same lightness/chroma as brand blue (#1737E0 ~ oklch(0.48 0.27 266)); only the hue turns.
+// Same lightness as brand blue (#1737E0 ~ oklch(0.48 0.27 266)). Chroma drops for hues that would clip at that lightness; graphite is nearly grey.
 export const THEMES: Record<ThemeName, { hue: number; chroma: number; label: string }> = {
   blue: { hue: 266, chroma: 0.27, label: 'Blue' },
   violet: { hue: 295, chroma: 0.25, label: 'Violet' },
