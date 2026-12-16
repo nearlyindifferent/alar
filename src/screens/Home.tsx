@@ -4,7 +4,9 @@ import { AnimatedLogo } from '../anim/AnimatedLogo'
 import { FileGlyph } from '../anim/FileGlyph'
 import { reduced } from '../anim/motion'
 import { changeSubject, convertChat, fitBoard, openSource, toggleBlob } from '../anim/workspaceMotion'
-import { askBlob, setBlob, useBlob } from '../lib/blob'
+import { askBlob, explainNote, setBlob, useBlob } from '../lib/blob'
+import { say } from '../lib/voice'
+import type { Source } from '../lib/types'
 import { checkMaths } from '../lib/check'
 import { useAlar } from '../lib/store'
 import { noteFromChat, updateNote } from '../lib/subjects'
@@ -29,6 +31,8 @@ export function Home() {
   const [side, setSide] = useState(() => innerWidth > 700)
   const [blobOpen, setBlobOpen] = useState(false)
   const [custom, setCustom] = useState(false)
+  const [learn, setLearn] = useState(false) // false: Blob waits in the middle; true: the Learn path
+  const [explaining, setExplaining] = useState<string | null>(null) // note id Blob is explaining out loud
   useLayoutEffect(() => {
     if (open) document.querySelector('.ws .tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [open, side])
@@ -47,7 +51,7 @@ export function Home() {
     <div className="home-subjects" inert={!!sub}>
       <header className="brand"><AnimatedLogo size={34} play="intro" /><span>alar</span></header>
       <Subjects onOpen={(id, card) => changeSubject(card, () => {
-        setSubId(id); setTabs([]); setOpen(null); setPlaying(null); setSide(innerWidth > 700)
+        setSubId(id); setTabs([]); setOpen(null); setPlaying(null); setLearn(false); setExplaining(null); setSide(innerWidth > 700)
         setBlobOpen(false); setBlob({ msgs: [] })
       })} />
     </div>
@@ -70,8 +74,8 @@ export function Home() {
   const workspace = (
     <div className={`home ws ${side ? 'side-open' : ''}`}>
       <button className="side-btn" onClick={() => setSide(!side)} aria-label={side ? 'Hide sources' : 'Show sources'} aria-expanded={side}><span /><span /></button>
-      {side && <Sources subjectId={sub.id} open={note?.id} learning={!note}
-        onLearn={() => { setOpen(null); setPlaying(null); if (innerWidth <= 700) setSide(false) }}
+      {side && <Sources subjectId={sub.id} open={note?.id} learning={!note && learn}
+        onLearn={() => { setOpen(null); setPlaying(null); setLearn(true); if (innerWidth <= 700) setSide(false) }}
         onOpen={(id, row) => openSource(row, () => openNote(id))} onBack={back} />}
 
       <main className="ws-main">
@@ -97,6 +101,7 @@ export function Home() {
                 <input className="note-title" value={note.title} onChange={(e) => updateNote(note.id, { title: e.target.value })} aria-label="Note title" />
               </div>
               <Suspense fallback={<div className="draw" />}><Draw note={note} /></Suspense>
+              {explaining === note.id && <Explain note={note} onAsk={() => { setExplaining(null); setBlobOpen(true) }} onClose={() => setExplaining(null)} />}
             </div>
           ) : (
             <article className="note">
@@ -107,19 +112,71 @@ export function Home() {
           )
         ) : playing ? (
           <Journey key={playing.chapter ?? ''} subjectId={sub.id} chapter={playing.chapter} onClose={() => setPlaying(null)} />
-        ) : (
+        ) : learn ? (
           <Learn subjectId={sub.id} onPlay={(c) => setPlaying({ chapter: c })} />
+        ) : (
+          <SubjectHome name={sub.name} onAsk={(t) => { void askBlob(t, sub.id); setBlobOpen(true) }} onLearn={() => setLearn(true)} />
         )}
       </main>
 
       {blobOpen
         ? <BlobPanel subjectId={sub.id} chapter={note?.chapter ?? playing?.chapter} scene={note?.scene} noteName={note ? 'this note' : sub.name}
             onClose={() => setBlobOpen(false)} onCustomise={() => setCustom(true)} onNote={openNote} />
-        : <button className="blob-orb" onClick={() => toggleBlob(() => setBlobOpen(true))} aria-label={`Ask ${s.settings.blobName}`}><LiquidBlob mood="idle" size={46} compact /></button>}
+        : (note || playing || learn) && explaining !== note?.id && (
+          <button className="blob-orb" onClick={() => note ? setExplaining(note.id) : toggleBlob(() => setBlobOpen(true))}
+            aria-label={note ? `${s.settings.blobName}, explain this note` : `Ask ${s.settings.blobName}`} title={note ? 'Explain this note' : undefined}>
+            <LiquidBlob mood="idle" size={46} compact />
+          </button>)}
       {custom && <BlobSettings onClose={() => setCustom(false)} />}
     </div>
   )
   return <>{grid}{workspace}</>
+}
+
+/** Opening a subject: Blob waits in the middle, like a fresh chat. Asking moves the chat into the right-hand column. */
+function SubjectHome({ name, onAsk, onLearn }: { name: string; onAsk: (t: string) => void; onLearn: () => void }) {
+  const blobName = useAlar((s) => s.settings.blobName)
+  const [text, setText] = useState('')
+  return (
+    <div className="subject-home">
+      <LiquidBlob mood="idle" size={120} />
+      <h1>What shall we study in {name}?</h1>
+      <form className="composer" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { onAsk(text.trim()); setText('') } }}>
+        <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={`Ask ${blobName} about ${name}`} aria-label={`Ask ${blobName}`} />
+        <button className="round-send" disabled={!text.trim()} aria-label="Send"><ArrowUp /></button>
+      </form>
+      <button className="chip" onClick={onLearn}>Or play the Learn path</button>
+    </div>
+  )
+}
+
+/** Blob comes onto the note and talks the student through it out loud (ElevenLabs, or the browser voice), with captions. */
+function Explain({ note, onAsk, onClose }: { note: Source; onAsk: () => void; onClose: () => void }) {
+  const name = useAlar((s) => s.settings.blobName)
+  const [line, setLine] = useState('')
+  const [state, setState] = useState<'thinking' | 'talking' | 'done'>('thinking')
+  useEffect(() => {
+    let stop = () => {}
+    let live = true
+    void (async () => {
+      const image = note.scene ? await import('./Draw').then((m) => m.drawingPng(note.scene)) : undefined
+      const text = await explainNote(note, image)
+      if (!live) return
+      setState('talking')
+      stop = say(text, setLine, () => setState('done'))
+    })()
+    return () => { live = false; stop() }
+    // Explain once per opening; edits to the note while Blob talks do not restart it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note.id])
+  return (
+    <div className="explain" role="status" aria-live="polite">
+      <LiquidBlob mood={state === 'thinking' ? 'thinking' : state === 'talking' ? 'talking' : 'happy'} size={84} />
+      <p className="grow">{state === 'thinking' ? `${name} is reading your note...` : line || '...'}</p>
+      <button className="chip" onClick={onAsk}>Ask a question</button>
+      <button className="bp-x" onClick={onClose} aria-label="Stop explaining"><Close /></button>
+    </div>
+  )
 }
 
 type PanelProps = { subjectId: string; chapter?: string; scene?: string; noteName: string; onClose: () => void; onCustomise: () => void; onNote: (id: string) => void }

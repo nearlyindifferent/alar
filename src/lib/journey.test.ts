@@ -83,7 +83,7 @@ test('buildJourneyLevels splits sample notes into 5 levels with reading cards an
 test('buildJourneyLevels falls back to clozeQuiz when a subject has no existing questions', () => {
   const s = sampleState(Date.now())
   s.questions = []
-  const levels = buildJourneyLevels(s, 'phy')
+  const levels = buildJourneyLevels(s, 'phy', 'Chapter 1: Forces')
   expect(levels).toHaveLength(5)
   expect(levels[0].questions.length).toBeGreaterThan(0)
   expect(levels[0].questions[0].q).toContain('Fill the gap:')
@@ -140,4 +140,12 @@ test('getJourney returns safe defaults for an old saved state without journeys',
   expect(journey.unlocked).toBe(1)
   expect(journey.levels).toHaveLength(5)
   expect(journey.levels.every((l) => !l.done && l.stars === 0)).toBe(true)
+})
+
+test('a chapter only uses its own questions when it has enough', () => {
+  const s = sampleState(Date.now())
+  const levels = buildJourneyLevels(s, 'math', 'Chapter 2: Simultaneous equations')
+  const topics = new Set(levels.flatMap((l) => l.questions.map((q) => q.topic)))
+  expect(topics.has('Quadratics')).toBe(false)
+  expect(topics.has('Indices')).toBe(false)
 })

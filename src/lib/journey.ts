@@ -218,7 +218,9 @@ function buildQuestionPool(s: AppState, subjectId: string, sources: Source[], ch
     ...list.filter((q) => !q.hard),
     ...list.filter((q) => q.hard),
   ]
-  const orderedExisting = [...sortDifficulty(matched), ...sortDifficulty(rest)]
+  // A chapter only borrows other chapters' questions when it has too few of its own (ponytail: 3 = one level).
+  const ownCount = matched.length + (sources.some((x) => x.text.trim()) ? QUESTIONS_PER_LEVEL : 0)
+  const orderedExisting = [...sortDifficulty(matched), ...(chapter && ownCount >= QUESTIONS_PER_LEVEL ? [] : sortDifficulty(rest))]
 
   // Top up with rules-based clozeQuiz questions from the chapter's notes (no AI call).
   const combinedText = sources.map((x) => x.text).join('\n')

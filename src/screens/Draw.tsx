@@ -22,6 +22,7 @@ export const plainMaths = (t: string) => t
   .replace(/\\d?frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
   .replace(/\\pm/g, '±').replace(/\\times/g, '×').replace(/\\cdot/g, '·').replace(/\\(left|right)/g, '')
   .replace(/\$([^$]+)\$/g, '$1')
+  .replace(/[ᵐⁿⁱˣʸ⁺⁻]+/g, (m) => '^' + [...m].map((c) => 'mnixy+-'['ᵐⁿⁱˣʸ⁺⁻'.indexOf(c)]).join('')) // the hand font has no raised letters
 
 /** A note's text as hand-written text blocks on the board, one per paragraph. */
 function seed(text: string) {

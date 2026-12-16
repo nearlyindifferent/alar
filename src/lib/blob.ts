@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { getState, setState, uid } from './store'
 import { makePlan, topicScores } from './planner'
-import type { AppState, QuizQuestion } from './types'
+import type { AppState, QuizQuestion, Source } from './types'
 
 // ---------- Blob's UI state (one character: chat + status + mood) ----------
 export type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy'
@@ -208,4 +208,21 @@ export function clozeQuiz(text: string, subjectId: string, title: string): QuizQ
     if (out.length === 5) break
   }
   return out
+}
+
+// ---------- Explain: Blob talks a student through a note out loud ----------
+/** A short spoken explanation of a note. AI when it is on; otherwise the note's own sentences, read in order. */
+export async function explainNote(n: Source, image?: string): Promise<string> {
+  const s = getState()
+  const system = `You are ${s.settings.blobName}, a friendly study tutor explaining a student's note out loud.
+Explain it in 4 to 6 short spoken sentences for a 13 to 15 year old. Start with the big idea, then the steps, then one tip.
+Plain words only: no markdown, no LaTeX, no symbols that sound odd when read aloud (say "x squared", not x^2).
+Only use what is in the note${image ? ' and their drawing' : ''}. If something in the note looks wrong, say so kindly.`
+  try {
+    const r = await callBrain(system, [{ role: 'user', content: `Note title: ${n.title}\n\n${n.text.slice(0, 4000)}` }], false, false, image)
+    return r.text
+  } catch {
+    const sentences = n.text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean).slice(0, 6)
+    return sentences.length ? `Let's go through ${n.title}. ${sentences.join(' ')}` : `${n.title} is empty so far. Write or draw something and I will explain it.`
+  }
 }

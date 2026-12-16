@@ -28,9 +28,21 @@ const BANK: Omit<QuizQuestion, 'id'>[] = [
   { subjectId: 'bio', topic: 'Cells', q: 'What is the job of chloroplasts?', options: ['Make proteins', 'Photosynthesis', 'Control the cell', 'Store water'], answer: 1, why: 'Chloroplasts contain chlorophyll and carry out photosynthesis.', origin: 'checked' },
 ]
 
-const NOTES: Record<string, { title: string; text: string }> = {
+// The Learn demo: Mathematics has three chapters, each with its own notes and checked questions.
+const MORE_QUESTIONS: Omit<QuizQuestion, 'id'>[] = [
+  { subjectId: 'math', topic: 'Simultaneous equations', q: 'Solve x + y = 10 and x − y = 2.', options: ['x = 6, y = 4', 'x = 4, y = 6', 'x = 8, y = 2', 'x = 5, y = 5'], answer: 0, why: 'Add them: 2x = 12, so x = 6 and y = 4.', origin: 'checked' },
+  { subjectId: 'math', topic: 'Simultaneous equations', q: 'If y = 2x and x + y = 9, what is x?', options: ['3', '4.5', '6', '2'], answer: 0, why: 'Substitute: x + 2x = 9, so 3x = 9 and x = 3.', origin: 'checked' },
+  { subjectId: 'math', topic: 'Simultaneous equations', q: 'To eliminate y from 2x + y = 7 and 3x + y = 9, you should…', options: ['add the equations', 'subtract one from the other', 'multiply both by 2', 'square both'], answer: 1, why: 'Both have +y, so subtracting removes y: x = 2.', origin: 'checked' },
+  { subjectId: 'math', topic: 'Simultaneous equations', q: 'Solve 2x + 3y = 12 and x + y = 5.', options: ['x = 3, y = 2', 'x = 2, y = 3', 'x = 6, y = 0', 'x = 1, y = 4'], answer: 0, why: 'x = 5 − y, so 10 − 2y + 3y = 12, y = 2 and x = 3.', hard: true, origin: 'checked' },
+  { subjectId: 'math', topic: 'Indices', q: 'Simplify a³ × a⁴.', options: ['a⁷', 'a¹²', 'a', '2a⁷'], answer: 0, why: 'Multiply means add the powers: 3 + 4 = 7.', origin: 'checked' },
+  { subjectId: 'math', topic: 'Indices', q: 'What is 5⁰?', options: ['0', '1', '5', 'undefined'], answer: 1, why: 'Anything (except 0) to the power 0 is 1.', origin: 'checked' },
+  { subjectId: 'math', topic: 'Indices', q: 'Simplify (x²)³.', options: ['x⁵', 'x⁶', 'x⁸', '3x²'], answer: 1, why: 'A power of a power: multiply, 2 × 3 = 6.', origin: 'checked' },
+  { subjectId: 'math', topic: 'Indices', q: 'What is 2⁻³?', options: ['−8', '1/8', '−6', '1/6'], answer: 1, why: 'A negative power means one over: 1 / 2³ = 1/8.', hard: true, origin: 'checked' },
+]
+
+const NOTES: Record<string, { title: string; text: string; chapter: string }> = {
   phy: {
-    title: 'Forces — class notes',
+    title: 'Forces — class notes', chapter: 'Chapter 1: Forces',
     text: `Newton's first law: an object stays at rest or keeps moving at constant velocity unless a resultant force acts on it.
 Newton's second law: resultant force = mass × acceleration (F = ma). Force is in newtons (N), mass in kg, acceleration in m/s².
 Weight is the force of gravity on a mass: W = mg. On Earth g is about 10 N/kg.
@@ -38,7 +50,7 @@ If forces are balanced, the resultant force is zero and the object does not acce
 Friction acts against motion and turns kinetic energy into heat.`,
   },
   math: {
-    title: 'Quadratics — notes',
+    title: 'Quadratics — notes', chapter: 'Chapter 1: Quadratics',
     text: `A quadratic has the form ax² + bx + c = 0.
 Solve by factorising: find two numbers that multiply to c and add to b (when a = 1).
 Difference of two squares: a² − b² = (a − b)(a + b).
@@ -46,14 +58,14 @@ Quadratic formula: x = (−b ± √(b² − 4ac)) / 2a.
 The discriminant b² − 4ac tells you how many real roots: positive = two, zero = one, negative = none.`,
   },
   chem: {
-    title: 'The mole — notes',
+    title: 'The mole — notes', chapter: 'Chapter 1: Moles',
     text: `One mole contains 6.02 × 10²³ particles (Avogadro's constant).
 Relative formula mass (Mr) = sum of the relative atomic masses in the formula.
 moles = mass ÷ Mr, and mass = moles × Mr.
 Example: 36 g of water (Mr 18) is 2 moles.`,
   },
   bio: {
-    title: 'Cell structure — notes',
+    title: 'Cell structure — notes', chapter: 'Chapter 1: Cells',
     text: `Animal and plant cells both have a nucleus, cytoplasm, cell membrane, mitochondria and ribosomes.
 Plant cells also have a cellulose cell wall, chloroplasts and a large permanent vacuole.
 Mitochondria are where aerobic respiration releases energy.
@@ -62,17 +74,31 @@ Ribosomes make proteins.`,
   },
 }
 
+const MORE_NOTES = [
+  { id: 'src-math2', subjectId: 'math', chapter: 'Chapter 2: Simultaneous equations', title: 'Simultaneous equations — notes',
+    text: `Simultaneous equations are two equations with two unknowns that are both true at the same time.
+Elimination: add or subtract the equations so one unknown disappears.
+Substitution: rearrange one equation for x or y, then put it into the other.
+Always check your answer by putting both values back into both equations.` },
+  { id: 'src-math3', subjectId: 'math', chapter: 'Chapter 3: Indices', title: 'Indices — notes',
+    text: `When you multiply powers of the same base, add the indices: aᵐ × aⁿ = aᵐ⁺ⁿ.
+When you divide, subtract the indices.
+A power of a power: multiply the indices, so (a²)³ = a⁶.
+Anything to the power 0 is 1, and a negative power means one over: a⁻ⁿ = 1/aⁿ.` },
+]
+
 export function sampleState(now: number): AppState {
   return {
     version: 1,
     settings: { studentName: 'Sample Student', blobName: 'Blob', theme: 'blue', answerStyle: 'socratic', voice: false, minutesToday: 60, onboarded: false },
     subjects: [
-      { id: 'math', name: 'Mathematics', color: 'blue', mode: 'notes' },
+      { id: 'math', name: 'Mathematics', color: 'blue', mode: 'notes', chapters: ['Chapter 1: Quadratics', 'Chapter 2: Simultaneous equations', 'Chapter 3: Indices'] },
       { id: 'phy', name: 'Physics', color: 'violet', mode: 'notes' },
       { id: 'chem', name: 'Chemistry', color: 'teal', mode: 'notes' },
       { id: 'bio', name: 'Biology', color: 'green', mode: 'notes' },
     ],
-    sources: Object.entries(NOTES).map(([subjectId, n]) => ({ id: 'src-' + subjectId, subjectId, title: n.title, kind: 'text' as const, text: n.text, addedAt: now - 3 * DAY })),
+    sources: [...Object.entries(NOTES).map(([subjectId, n]) => ({ id: 'src-' + subjectId, subjectId, title: n.title, kind: 'text' as const, text: n.text, chapter: n.chapter, addedAt: now - 3 * DAY })),
+      ...MORE_NOTES.map((n, i) => ({ ...n, kind: 'text' as const, addedAt: now - (2 - i) * DAY }))],
     tasks: [
       { id: 't1', subjectId: 'phy', title: 'Forces worksheet (Q1–8)', kind: 'homework', due: at(now, 2), done: false },
       { id: 't2', subjectId: 'math', title: 'Quadratics test', kind: 'test', due: at(now, 3), done: false },
@@ -80,7 +106,7 @@ export function sampleState(now: number): AppState {
       { id: 't4', subjectId: 'bio', title: 'Cell diagram labelling', kind: 'homework', due: at(now, 8), done: false },
       { id: 't5', subjectId: 'bio', title: 'Read chapter 2', kind: 'homework', due: at(now, -1), done: true, doneAt: now - DAY },
     ],
-    questions: BANK.map((q, i) => ({ ...q, id: 'q' + i })),
+    questions: [...BANK, ...MORE_QUESTIONS].map((q, i) => ({ ...q, id: 'q' + i })),
     attempts: [
       { id: 'a1', subjectId: 'phy', topic: 'Forces', score: 2, total: 5, hard: false, at: now - 2 * DAY },
       { id: 'a2', subjectId: 'math', topic: 'Quadratics', score: 3, total: 5, hard: false, at: now - 4 * DAY },
