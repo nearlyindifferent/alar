@@ -817,3 +817,26 @@ label.chip:has(input:disabled) { cursor: progress; color: var(--muted); }
 .ink-del:hover { color: var(--danger); }
 @media (max-width: 700px) { .ink { right: 72px; bottom: 170px; } }
 @media (prefers-reduced-motion: reduce) { .ink { animation: none; } }
+
+/* Rating number in its tier's colour (Profile). Special uses a deep uranium green so it reads on the light tile. */
+.rating-ink.tier-bronze { color: #b0652f; }
+.rating-ink.tier-silver { color: #7b8494; }
+.rating-ink.tier-gold { color: #c08f00; }
+.rating-ink.tier-special { color: #6a9a00; }
+
+/* Grade chart: marks over time, dashed step to the estimate. */
+.grade-body { display: grid; gap: 8px; min-width: 0; }
+.grade-chart { width: 100%; max-width: 420px; height: auto; overflow: visible; }
+.grade-band line { stroke: var(--line); stroke-width: 1; }
+.grade-band text, .grade-x { font-size: 10px; fill: var(--ink-2); }
+.grade-band text { text-anchor: end; }
+.grade-x { text-anchor: middle; }
+.grade-line { fill: none; stroke: var(--sub); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.grade-line.guess { stroke-dasharray: 4 4; }
+.grade-dot { fill: var(--sub); stroke: #fff; stroke-width: 2; }
+.grade-dot.guess { fill: #fff; stroke: var(--sub); }
+.grade-hit { fill: transparent; }
+.grade-val { font-size: 12px; font-weight: 600; fill: var(--ink, #111); text-anchor: middle; }
+.grade-val.guess { text-anchor: start; }
+.grade-row ol li { font-size: 12px; padding-top: 4px; padding-bottom: 4px; }
+.grade-chart text { font-family: inherit; }

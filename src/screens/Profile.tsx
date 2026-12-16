@@ -964,7 +964,7 @@ export function Profile() {
         <div>
           <dt>Rating</dt>
           <dd className="profile-rating-dd">
-            <span>{rating}</span>
+            <span className={`rating-ink tier-${tier}`}>{rating}</span>
             <em className={`profile-delta ${lastDelta > 0 ? 'up' : lastDelta < 0 ? 'down' : ''}`}>
               {lastDelta === 0 ? '0' : formatDelta(lastDelta)}
             </em>
@@ -1008,6 +1008,8 @@ function GradeRow({ sub }: { sub: Subject }) {
   return (
     <section className="grade-row" style={{ ['--sub' as string]: accent(sub.color) }}>
       <h3>{sub.name}</h3>
+      <div className="grade-body">
+      {marks.length > 0 && next !== null && <GradeChart marks={marks} next={next} />}
       <ol>
         {marks.map((m) => (
           <li key={m.id}>
@@ -1022,14 +1024,8 @@ function GradeRow({ sub }: { sub: Subject }) {
             </button>
           </li>
         ))}
-        {next !== null && (
-          <li className="next">
-            <span>Next, about</span>
-            <b>{next}%</b>
-            <em>{grade(next)}</em>
-          </li>
-        )}
       </ol>
+      </div>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -1047,5 +1043,43 @@ function GradeRow({ sub }: { sub: Subject }) {
         </button>
       </form>
     </section>
+  )
+}
+
+/** A subject's marks over time: a solid line through the real marks, then a dashed step to the estimated next mark.
+ * Faint lines mark the grade boundaries. Only the latest mark and the estimate carry labels; every point has a tooltip. */
+function GradeChart({ marks, next }: { marks: { id: string; label: string; percent: number }[]; next: number }) {
+  const W = 360, H = 140, L = 38, R = 64, T = 16, B = 22
+  const all = [...marks.map((m) => m.percent), next]
+  const lo = Math.max(0, Math.floor((Math.min(...all) - 8) / 10) * 10)
+  const x = (i: number) => L + (i * (W - L - R)) / (all.length - 1)
+  const y = (p: number) => T + ((100 - p) * (H - T - B)) / (100 - lo)
+  const bands = [90, 80, 70, 60, 50, 40].filter((b) => b > lo)
+  const last = marks.length - 1
+  const tip = (label: string, p: number) => `${label}: ${p}% (${grade(p)})`
+  return (
+    <svg className="grade-chart" viewBox={`0 0 ${W} ${H}`} role="img"
+      aria-label={`Marks: ${marks.map((m) => `${m.label} ${m.percent}%`).join(', ')}. Estimated next: about ${next}%, grade ${grade(next)}.`}>
+      {bands.map((b) => (
+        <g key={b} className="grade-band">
+          <line x1={L} x2={W - R + 24} y1={y(b)} y2={y(b)} />
+          <text x={L - 14} y={y(b) + 3.5}>{grade(b)}</text>
+        </g>
+      ))}
+      <path d={marks.map((m, i) => `${i ? 'L' : 'M'}${x(i)},${y(m.percent)}`).join(' ')} className="grade-line" />
+      <path d={`M${x(last)},${y(marks[last].percent)} L${x(last + 1)},${y(next)}`} className="grade-line guess" />
+      {marks.map((m, i) => (
+        <g key={m.id}>
+          <circle cx={x(i)} cy={y(m.percent)} r={4.5} className="grade-dot" />
+          <circle cx={x(i)} cy={y(m.percent)} r={12} className="grade-hit"><title>{tip(m.label, m.percent)}</title></circle>
+          <text x={x(i)} y={H - 6} className="grade-x">{m.label.slice(0, 10)}</text>
+        </g>
+      ))}
+      <text x={x(last)} y={y(marks[last].percent) - 9} className="grade-val">{marks[last].percent}%</text>
+      <circle cx={x(last + 1)} cy={y(next)} r={4.5} className="grade-dot guess" />
+      <circle cx={x(last + 1)} cy={y(next)} r={12} className="grade-hit"><title>{tip('Estimate, about', next)}</title></circle>
+      <text x={x(last + 1) + 9} y={y(next) + 4} className="grade-val guess">{`~${next}% ${grade(next)}`}</text>
+      <text x={x(last + 1)} y={H - 6} className="grade-x">Next</text>
+    </svg>
   )
 }
