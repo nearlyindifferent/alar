@@ -1,6 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { useJourneyMotion } from '../anim/journeyMotion'
+import { LearnCompanion } from '../anim/learnCompanion'
+import { useLearnCompanion } from '../anim/learnMotion'
+import { reduced } from '../anim/motion'
+import '../anim/learn.css'
 import { Rich } from '../components/Rich'
 import { Check } from '../components/icons'
 import {
@@ -15,6 +19,7 @@ import {
   HARD_XP_MULTIPLIER,
   hardModeXp,
   LEVEL_COUNT,
+  PASS_SCORE,
   playJourneySound,
   questionTimerState,
   recordLevelFinish,
@@ -24,7 +29,6 @@ import {
   type LevelFinishResult,
 } from '../lib/journey'
 import { useAlar } from '../lib/store'
-import { accent } from '../lib/theme'
 import { say } from '../lib/voice'
 
 // Blob cheers in its ElevenLabs voice. A few fixed lines, so each is paid for once and then replayed from memory.
@@ -149,6 +153,8 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
   const [levelIdx, setLevelIdx] = useState(() => currentLevelIndex(journey))
   const [qIdx, setQIdx] = useState(0)
   const [picked, setPicked] = useState<number | null>(null)
+  const [pending, setPending] = useState<number | null>(null)
+  const blob = useLearnCompanion()
   const [hearts, setHearts] = useState(STARTING_HEARTS)
   const [combo, setCombo] = useState(0)
   const [maxCombo, setMaxCombo] = useState(0)
@@ -174,49 +180,15 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
   const currentQ = level?.questions[qIdx]
   const timer = questionTimerState(elapsedMs)
   const shownEarnedXp = hardModeXp(earnedXp, hardMode)
+  // Two misses in a three-question level put a pass out of reach.
+  // A recovery still brings the sun back, even on the last question.
+  const rainAt = Math.min(2, Math.max(1, level.questions.length - PASS_SCORE + 1))
+  const raining = combo === 0 && misses >= rainAt
+  const prompt = (hard?: boolean) => hardMode || hard ? 'hard' : 'question'
 
-  useEffect(() => {
-    if (!hardMode || view !== 'play' || picked !== null || !currentQ) return
-    const startedAt = Date.now()
-    let timedOut = false
-    const id = window.setInterval(() => {
-      const elapsed = Date.now() - startedAt
-      const snap = questionTimerState(elapsed)
-      setElapsedMs(elapsed)
-      if (snap.expired && !timedOut) {
-        timedOut = true
-        window.clearInterval(id)
-        setPicked(-1)
-        setCombo(0)
-        setMisses((m) => m + 1)
-        setHearts((h) => Math.max(0, h - 1))
-        setLastXp(0)
-        playJourneySound('wrong', soundEnabled)
-      }
-    }, 100)
-    return () => window.clearInterval(id)
-  }, [hardMode, view, levelIdx, qIdx, picked, currentQ, soundEnabled])
-
-  const beginLevel = (idx: number, isFirstTry = true, skipRead = false) => {
-    if (view === 'path') setUnlocked(false)
-    setLevelIdx(idx)
-    setQIdx(0)
-    setPicked(null)
-    setElapsedMs(0)
-    setHearts(STARTING_HEARTS)
-    setCombo(0)
-    setMaxCombo(0)
-    setCorrect(0)
-    setMisses(0)
-    setEarnedXp(0)
-    setLastXp(0)
-    setFirstTry(isFirstTry)
-    setResult(null)
-    setView(skipRead ? 'play' : 'read')
-  }
-
-  const choose = (optIdx: number) => {
+  const resolveAnswer = (optIdx: number) => {
     if (picked !== null || !currentQ) return
+    setPending(null)
     setPicked(optIdx)
     if (optIdx === currentQ.answer) {
       const nextCombo = combo + 1
@@ -229,14 +201,60 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
       setCorrect((c) => c + 1)
       setEarnedXp(nextBase)
       setLastXp(nextShown - prevShown)
+      blob.react(nextCombo >= 3 ? 'streak' : 'right')
       playJourneySound('correct', soundEnabled)
     } else {
       setCombo(0)
       setMisses((m) => m + 1)
       setHearts((h) => Math.max(0, h - 1))
       setLastXp(0)
+      blob.react(misses + 1 >= rainAt ? 'rain' : 'wrong')
       playJourneySound('wrong', soundEnabled)
     }
+  }
+  const settle = useEffectEvent(resolveAnswer)
+
+  useEffect(() => {
+    if (view !== 'play' || pending === null) return
+    const id = window.setTimeout(() => settle(pending), 280)
+    return () => window.clearTimeout(id)
+  }, [view, pending])
+
+  useEffect(() => {
+    if (!hardMode || view !== 'play' || pending !== null || picked !== null || !currentQ) return
+    const startedAt = Date.now()
+    let timedOut = false
+    const id = window.setInterval(() => {
+      const elapsed = Date.now() - startedAt
+      const snap = questionTimerState(elapsed)
+      setElapsedMs(elapsed)
+      if (snap.expired && !timedOut) {
+        timedOut = true
+        window.clearInterval(id)
+        settle(-1)
+      }
+    }, 100)
+    return () => window.clearInterval(id)
+  }, [hardMode, view, levelIdx, qIdx, picked, pending, currentQ])
+
+  const beginLevel = (idx: number, isFirstTry = true, skipRead = false) => {
+    if (view === 'path') setUnlocked(false)
+    setLevelIdx(idx)
+    setQIdx(0)
+    setPicked(null)
+    setPending(null)
+    blob.react(skipRead ? prompt(levels[idx].questions[0]?.hard) : 'read')
+    setElapsedMs(0)
+    setHearts(STARTING_HEARTS)
+    setCombo(0)
+    setMaxCombo(0)
+    setCorrect(0)
+    setMisses(0)
+    setEarnedXp(0)
+    setLastXp(0)
+    setFirstTry(isFirstTry)
+    setResult(null)
+    setView(skipRead ? 'play' : 'read')
   }
 
   const finishLevel = () => {
@@ -256,6 +274,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
       hard: hardMode,
     })
     setResult(res)
+    blob.react(res.passed ? 'passed' : 'failed')
     if (res.journey.unlocked > journey.unlocked) setUnlocked(true)
     if (res.passed) {
       playJourneySound('done', soundEnabled)
@@ -277,6 +296,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
     if (hearts <= 0 || qIdx + 1 >= level.questions.length) {
       finishLevel()
     } else {
+      blob.react(prompt(level.questions[qIdx + 1].hard))
       setQIdx((i) => i + 1)
       setPicked(null)
       setElapsedMs(0)
@@ -419,7 +439,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
                   <button
                     type="button"
                     className="chip"
-                    onClick={() => { setResult(null); setView('destination') }}
+                    onClick={() => { setResult(null); blob.react('passed'); setView('destination') }}
                   >
                     View destination
                   </button>
@@ -431,7 +451,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
       )}
 
       {(view === 'read' || view === 'play') && level && (
-        <div className="journey-stage">
+        <div className="journey-stage learn-stage">
           <div className="journey-hud">
             <button type="button" className="quiz-x journey-exit" onClick={() => setView('path')}>
               Path
@@ -453,6 +473,8 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
             </div>
           </div>
 
+          <LearnCompanion {...blob.props} raining={raining} locking={pending !== null} />
+
           {view === 'read' ? (
             <div className="journey-card journey-reading">
               <div className="note-sub">
@@ -467,7 +489,11 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
                 ))}
               </div>
               <div className="journey-card-foot">
-                <button type="button" className="cap blue onb-go" onClick={() => { setElapsedMs(0); setView('play') }}>
+                <button type="button" className="cap blue onb-go" onClick={() => {
+                  blob.react(prompt(currentQ?.hard))
+                  setElapsedMs(0)
+                  setView('play')
+                }}>
                   Start questions
                 </button>
               </div>
@@ -518,8 +544,15 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
                       type="button"
                       key={idx}
                       className={`quiz-opt journey-opt ${stateClass}`}
-                      disabled={picked !== null}
-                      onClick={() => choose(idx)}
+                      disabled={picked !== null || pending !== null}
+                      data-locked={pending === idx || undefined}
+                      onPointerEnter={e => { if (pending === null && picked === null) blob.watch(e.currentTarget) }}
+                      onFocus={e => blob.watch(e.currentTarget)}
+                      onClick={e => {
+                        if (reduced()) return resolveAnswer(idx)
+                        blob.watch(e.currentTarget, true)
+                        setPending(idx)
+                      }}
                     >
                       <Rich text={opt} subjectId={subjectId} />
                       {idx === picked && lastXp > 0 && (
@@ -568,9 +601,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
       {view === 'level-done' && level && result && (
         <div className="journey-stage">
           <div className={`journey-card journey-result ${result.passed ? 'passed' : 'failed'}`}>
-            <div className="journey-result-blob">
-              <LiquidBlob mood={result.passed ? 'happy' : 'idle'} size={86} />
-            </div>
+            <LearnCompanion {...blob.props} raining={raining} />
             <div className="note-sub">
               Level {level.number} of {LEVEL_COUNT} · {level.title}{hardMode ? ' · Hard mode' : ''}
             </div>
@@ -650,14 +681,12 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
       {view === 'destination' && (
         <div className="journey-stage">
           <div className="journey-card journey-destination">
-            <div className="journey-confetti" aria-hidden style={{ color: sub && accent(sub.color) }} />
+            <div className="journey-confetti" aria-hidden />
             <div className="journey-dest-badge">
               <FlagIcon size={22} />
               <span>Destination</span>
             </div>
-            <div className="journey-result-blob">
-              <LiquidBlob mood="happy" size={96} />
-            </div>
+            <LearnCompanion {...blob.props} />
             <div className="note-sub">
               {sub?.name} · {chapterLabel}
             </div>

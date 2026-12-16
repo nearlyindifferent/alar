@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { liquidArm, smooth, spring, useMotionFrame } from './Gooey'
-import { DEFAULT_LOOK, halfBridge, halfLens, sides, type BlobLook } from '../lib/blobLook'
+import { DEFAULT_LOOK, halfBridge, halfLens, itemFor, sides, type BlobLook } from '../lib/blobLook'
 import { useAlar } from '../lib/store'
 import { BlobOutfit } from './BlobOutfit'
 import { mergeDuration, orbits, paintThought, pinchAt, releaseAt } from './thought'
 
-type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy'
+type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy' | 'reading' | 'focused' | 'sad' | 'tickled'
 type BlobProps = {
   mood: Mood
   size?: number
@@ -72,6 +72,39 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean) {
   p.leftY = 1.3 * sin(t * 2.1)
   p.rightY = 1.5 * sin(t * 1.91 + .3)
   switch (state.mood) {
+    case 'reading': {
+      // Scan a line, then flick back to the start of the next one.
+      const line = t % 2.4
+      p.gazeX = -.32 + .64 * (smooth(line / 2) - smooth((line - 2) / .4))
+      p.gazeY = .79 + .1 * (Math.floor(t / 2.4) % 3)
+      p.left = p.right = 43
+      p.leftY = p.rightY = 32
+      break
+    }
+    case 'focused':
+      p.tilt = 6 + sin(2.4 * t)
+      p.x = 4
+      p.y += 2
+      p.size += .055
+      p.gazeX = .54
+      p.gazeY = .22
+      p.left -= 4
+      p.rightY -= 10
+      break
+    case 'sad':
+      p.gazeY = .85
+      p.y += 4
+      p.strain = -.06
+      p.leftY = 10
+      p.rightY = 21
+      p.right -= 5
+      break
+    case 'tickled':
+      p.tilt = -12 + 3 * sin(7 * t)
+      p.leftY -= 12
+      p.rightY -= 18
+      p.gazeY = -.22
+      break
     case 'idle': {
       if (t > state.next + 3) {
         state.next = t + 1.7 + Math.random() * 2.4
@@ -300,7 +333,8 @@ export function LiquidBlob({
       const lens = face.current!.children[i]
       const x = side * (halfBridge + halfLens * width)
       lens.setAttribute('transform', `translate(${x} 0) scale(${width} 1)`)
-      lens.children[1].setAttribute('transform', `scale(1 ${open})`)
+      const droop = mood === 'sad' ? `rotate(${side * 24}) scale(1 ${outfit.eyes === 'default' ? -.65 : .8})` : ''
+      lens.children[1].setAttribute('transform', `scale(1 ${open})${droop}`)
 
       if (orbiting) return
       const reach = side < 0 ? p.left : p.right
@@ -323,6 +357,11 @@ export function LiquidBlob({
         <circle r={radius} />
         <g ref={drops}><path d={arm(restReach)} /><path d={arm(restReach)} /></g>
         <BlobOutfit look={outfit} compact={compact} headRef={head} faceRef={face} />
+        {mood === 'reading' && outfit.extra !== 'book' && (
+          <g transform="translate(-36 -7) scale(1.5)" stroke="#10101b" strokeWidth="1.8" strokeLinejoin="round">
+            {itemFor('extra', 'book').art}
+          </g>
+        )}
       </g>
     </svg>
   )

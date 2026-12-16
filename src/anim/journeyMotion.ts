@@ -83,7 +83,7 @@ function answerMotion(root: Element, animate: Animate, combo: number) {
 function awardStars(root: Element, animate: Animate) {
   // Give just the first happy hop a little extra lift. LiquidBlob handles
   // the anticipation and landing, with its feet off the ground from 310–850ms.
-  animate(root.querySelector('.journey-result-blob')!, [
+  animate(root.querySelector('.learn-blob')!, [
     { transform: 'none', easing: 'ease-out' },
     { transform: 'translateY(-12px)', offset: .5, easing: 'ease-in' },
     { transform: 'none' },
