@@ -212,6 +212,7 @@ function SubjectHome({ name, reading, onFile, onAsk, onLearn, onCustomise }: { n
   const [text, setText] = useState('')
   return (
     <div className="subject-home">
+      <div className="subject-brand" aria-hidden><AnimatedLogo size={22} play="still" /><span>alar</span></div>
       <button className="blob-btn" onClick={onCustomise} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}><LiquidBlob mood="idle" size={120} /></button>
       <h1>What shall we study in {name}?</h1>
       <form className="composer" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { onAsk(text.trim()); setText('') } }}>
