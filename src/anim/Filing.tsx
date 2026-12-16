@@ -14,14 +14,15 @@ export function useFiling(subjects: Subject[], next: () => void) {
     origin.current = document.querySelector('.onb-drop .file-glyph, .onb-paste')?.getBoundingClientRect()
   }
 
-  function fileInto(id?: string) {
+  function fileInto(id?: string | string[]) {
+    const ids = id === undefined ? null : [id].flat()
     const layer = tray.current
     if (!layer || reduced()) return next()
     const step = layer.previousElementSibling as HTMLElement
     step.inert = true
     layer.hidden = false
     const folders = Array.from(layer.children) as HTMLElement[]
-    for (const folder of folders) folder.hidden = !!id && folder.dataset.id !== id
+    for (const folder of folders) folder.hidden = !!ids && !ids.includes(folder.dataset.id!)
     const visible = folders.filter(folder => !folder.hidden)
     visible.forEach((folder, i) => {
       const svg = folder.querySelector('svg')!

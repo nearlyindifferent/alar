@@ -5,6 +5,7 @@ export interface Subject {
   name: string
   color: ThemeName
   mode: 'notes' | 'freeform'
+  chapters?: string[] // student-made groups inside the subject, e.g. 'Chapter 1'
 }
 
 export interface Source {
@@ -14,6 +15,7 @@ export interface Source {
   kind: 'text' | 'pdf' | 'youtube'
   text: string
   addedAt: number
+  chapter?: string
 }
 
 export interface Task {

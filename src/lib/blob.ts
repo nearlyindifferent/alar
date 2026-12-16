@@ -38,12 +38,12 @@ const STYLE: Record<AppState['settings']['answerStyle'], string> = {
   critique: 'Act as a strict examiner: point out mistakes and missing marks precisely, then say how to fix them.',
 }
 
-export function sourcesFor(s: AppState, subjectId?: string) {
-  return s.sources.filter((x) => !subjectId || x.subjectId === subjectId)
+export function sourcesFor(s: AppState, subjectId?: string, chapter?: string) {
+  return s.sources.filter((x) => (!subjectId || x.subjectId === subjectId) && (!chapter || x.chapter === chapter))
 }
 
-export function systemPrompt(s: AppState, subjectId?: string) {
-  const srcs = sourcesFor(s, subjectId).slice(0, 8)
+export function systemPrompt(s: AppState, subjectId?: string, chapter?: string) {
+  const srcs = sourcesFor(s, subjectId, chapter).slice(0, 8)
   const plan = makePlan(s, Date.now())
   const subj = s.subjects.find((x) => x.id === subjectId)
   return [
@@ -52,7 +52,7 @@ export function systemPrompt(s: AppState, subjectId?: string) {
     'Rules: keep replies under 120 words unless showing full working. Write maths in LaTeX between $ signs, e.g. $x^2+3x=10$. When showing working, put each step on its own line.',
     'When you use a fact from the SOURCES, cite it as [n] using the source number. If the sources do not cover it, say so briefly and answer from general knowledge.',
     'Never claim to be a doctor or give medical advice. No emoji.',
-    subj ? `The student is in the subject: ${subj.name}.` : `Subjects: ${s.subjects.map((x) => x.name).join(', ')}.`,
+    subj ? `The student is in the subject: ${subj.name}${chapter ? `, ${chapter}. Only talk about ${chapter}; if asked about something else, say it is outside this chapter` : ''}.` : `Subjects: ${s.subjects.map((x) => x.name).join(', ')}.`,
     `Today's plan (made by rules, explain it if asked): ${plan.map((b) => `${b.title} (${b.reason})`).join('; ') || 'nothing urgent'}.`,
     'SOURCES:',
     ...srcs.map((x, i) => `[${i + 1}] ${x.title}\n${x.text.slice(0, 3000)}`),
@@ -80,19 +80,19 @@ async function callBrain(system: string, messages: { role: string; content: stri
   return (await r.json()) as { text: string; brain: 'openrouter' | 'codex' }
 }
 
-export async function askBlob(text: string, subjectId?: string) {
+export async function askBlob(text: string, subjectId?: string, chapter?: string) {
   const s = getState()
   const user: Msg = { id: uid(), role: 'user', content: text, subjectId }
   setBlob({ open: true, msgs: [...ui.msgs, user], mood: 'thinking' })
   let reply: Msg
   try {
     const history = [...ui.msgs].slice(-10).map((m) => ({ role: m.role, content: m.content }))
-    const r = await callBrain(systemPrompt(s, subjectId), history)
+    const r = await callBrain(systemPrompt(s, subjectId, chapter), history)
     reply = { id: uid(), role: 'assistant', content: r.text, brain: r.brain, subjectId }
   } catch (e) {
     const note = e instanceof BrainDown && e.limit ? '\n\n(Live AI has hit its usage limit, so I am in offline mode for now. Try again later.)' : ''
     const earlier = ui.msgs.filter((m) => m.role === 'user').map((m) => m.content)
-    reply = { id: uid(), role: 'assistant', content: rulesReply(text, s, subjectId, earlier) + note, brain: 'rules', subjectId }
+    reply = { id: uid(), role: 'assistant', content: rulesReply(text, s, subjectId, earlier, chapter) + note, brain: 'rules', subjectId }
   }
   setBlob({ msgs: [...ui.msgs, reply], mood: 'talking' })
   speak(reply.content)
@@ -105,7 +105,7 @@ const words = (t: string) => t.toLowerCase().match(/[a-z0-9²]+/g) ?? []
 const QUAD = /(-?\d*)x(?:\^2|²)([-+]\d*)x([-+]\d+)=0/i
 const findQuad = (x: string) => x.replace(/\s/g, '').replace(/−/g, '-').match(QUAD)
 
-export function rulesReply(input: string, s: AppState, subjectId?: string, earlier: string[] = []): string {
+export function rulesReply(input: string, s: AppState, subjectId?: string, earlier: string[] = [], chapter?: string): string {
   const t = input.toLowerCase()
   const wantsWorking = /show me|full working|answer|solve it/.test(t)
   const quad = findQuad(input) ?? (wantsWorking ? earlier.map(findQuad).reverse().find(Boolean) ?? null : null)
@@ -127,7 +127,7 @@ export function rulesReply(input: string, s: AppState, subjectId?: string, earli
     return `Use the quadratic formula with $a = ${a}$, $b = ${b}$, $c = ${c}$.\n$b^2 - 4ac = ${sq(b)}^2 - 4(${a})(${sq(c)}) = ${d}$\n$x = \\dfrac{${-b} \\pm \\sqrt{${d}}}{${2 * a}}$\n$x = ${+r1.toFixed(3)}$ or $x = ${+r2.toFixed(3)}$`
   }
   // find the best matching sentence in the student's own sources
-  const srcs = sourcesFor(s, subjectId)
+  const srcs = sourcesFor(s, subjectId, chapter)
   const q = new Set(words(input).filter((w) => w.length > 2))
   let best = { score: 0, sentence: '', n: 0 }
   srcs.forEach((src, i) =>

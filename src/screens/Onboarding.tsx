@@ -5,38 +5,45 @@ import { useFiling } from '../anim/Filing'
 import { setState, uid } from '../lib/store'
 import { emptyState, sampleState } from '../lib/sample'
 import { readFile } from '../lib/readFile'
+import { THEMES, accent } from '../lib/theme'
+import type { Subject, ThemeName } from '../lib/types'
 
 const SUBJECTS = sampleState(0).subjects
 
-/** First run: meet Blob, name it, give it notes, learn the two moves. */
+/** First run: meet Blob, name it, make your first subject, give it notes, learn the two moves. */
 export function Onboarding() {
   const [step, setStep] = useState(0)
   const [name, setName] = useState('Blob')
   const [file, setFile] = useState<Awaited<ReturnType<typeof readFile>> | null>(null)
   const [busy, setBusy] = useState(false)
   const [paste, setPaste] = useState<string | null>(null)
+  const [subName, setSubName] = useState('')
+  const [subColor, setSubColor] = useState<ThemeName>('blue')
   const blobName = name.trim() || 'Blob'
-  const filing = useFiling(SUBJECTS, () => setStep(3))
+  const mine: Subject = { id: 'first', name: subName.trim() || 'My subject', color: subColor, mode: 'notes', chapters: [] }
+  const filing = useFiling([...SUBJECTS, mine], () => setStep(4))
 
   const take = async (f?: File) => {
     if (!f) return
     filing.remember()
     setBusy(true)
-    try { setFile(await readFile(f)) } catch { setFile(null) } finally { setBusy(false) }
+    try { const got = await readFile(f); setFile(got); addFile(got) } catch { setFile(null) } finally { setBusy(false) }
   }
   const useSample = () => {
     filing.remember()
     setState((s) => ({ ...sampleState(Date.now()), settings: { ...s.settings, blobName } }))
-    filing.fileInto()
+    filing.fileInto(SUBJECTS.map((x) => x.id))
   }
-  const addFile = (subjectId: string) => {
-    if (!file) return
-    const subject = SUBJECTS.find((x) => x.id === subjectId)!
+  const addFile = (f: NonNullable<typeof file>) => {
     setState((s) => {
       const e = emptyState(Date.now())
-      return { ...e, settings: { ...s.settings, blobName }, subjects: [subject], sources: [{ id: uid(), subjectId, title: file.title, kind: file.kind, text: file.text, addedAt: Date.now() }] }
+      return { ...e, settings: { ...s.settings, blobName }, subjects: [mine], sources: [{ id: uid(), subjectId: mine.id, title: f.title, kind: f.kind, text: f.text, addedAt: Date.now() }] }
     })
-    filing.fileInto(subjectId)
+    filing.fileInto(mine.id)
+  }
+  const skip = () => {
+    setState((s) => ({ ...emptyState(Date.now()), settings: { ...s.settings, blobName }, subjects: [mine] }))
+    setStep(4)
   }
   const finish = () => setState((s) => ({ ...s, settings: { ...s.settings, onboarded: true } }))
 
@@ -56,8 +63,20 @@ export function Onboarding() {
           <button className="cap blue onb-go">Next</button>
         </form>}
 
-        {step === 2 && !file && paste === null && <>
-          <h1>Now give me something to study.</h1>
+        {step === 2 && <form onSubmit={(e) => { e.preventDefault(); if (subName.trim()) setStep(3) }}>
+          <h1>Make your first subject.</h1>
+          <span className="onb-folder" style={{ color: accent(subColor) }}><FileGlyph kind="folder" /></span>
+          <input className="onb-name" value={subName} onChange={(e) => setSubName(e.target.value)} maxLength={30} autoFocus placeholder="e.g. Physics" aria-label="Subject name" />
+          <div className="subj-colors onb-colors">
+            {(Object.keys(THEMES) as ThemeName[]).map((t) => (
+              <button type="button" key={t} aria-label={THEMES[t].label} aria-pressed={subColor === t} className={subColor === t ? 'on' : ''} style={{ background: accent(t) }} onClick={() => setSubColor(t)} />
+            ))}
+          </div>
+          <button className="cap blue onb-go" disabled={!subName.trim()}>Next</button>
+        </form>}
+
+        {step === 3 && !file && paste === null && <>
+          <h1>Now give me something to study in {mine.name}.</h1>
           <label className={`onb-drop ${busy ? 'busy' : ''}`}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); void take(e.dataTransfer.files[0]) }}>
@@ -71,34 +90,29 @@ export function Onboarding() {
             <span className="onb-opt"><b>TXT / MD</b>typed notes</span>
             <button className="onb-opt" onClick={() => setPaste('')}><b>Paste</b>copy from anywhere</button>
           </div>
-          <button className="onb-link" onClick={useSample}>Use sample notes instead</button>
+          <button className="onb-link" onClick={skip}>Skip for now</button>
+          <button className="onb-link" onClick={useSample}>Use the sample student instead</button>
         </>}
 
-        {step === 2 && !file && paste !== null && <form onSubmit={(e) => { e.preventDefault(); filing.remember(); if (paste.trim()) setFile({ title: paste.trim().split('\n')[0].slice(0, 40), kind: 'text', text: paste }) }}>
+        {step === 3 && !file && paste !== null && <form onSubmit={(e) => { e.preventDefault(); filing.remember(); if (paste.trim()) { const got = { title: paste.trim().split('\n')[0].slice(0, 40), kind: 'text' as const, text: paste }; setFile(got); addFile(got) } }}>
           <h1>Paste your notes.</h1>
           <textarea className="onb-paste" value={paste} onChange={(e) => setPaste(e.target.value)} autoFocus rows={7} aria-label="Notes" />
           <button className="cap blue onb-go" disabled={!paste.trim()}>Next</button>
         </form>}
 
-        {step === 2 && file && <>
-          <h1>Which subject is “{file.title}”?</h1>
-          <div className="onb-chips">
-            {SUBJECTS.map((x) => <button key={x.id} className="cap" onClick={() => addFile(x.id)}>{x.name}</button>)}
-          </div>
-        </>}
-
-        {step === 3 && <>
+        {step === 4 && <>
           <h1>{blobName} is ready.</h1>
           <ul className="onb-how">
             <li><b>Start</b> studies the next thing I pick for you.</li>
+            <li>The <b>folder</b> button, top left, opens your subjects.</li>
             <li><b>Ask</b> me anything. Even “I don’t know how to study.”</li>
             <li>I can make mistakes. Check important answers.</li>
           </ul>
           <button className="cap blue onb-go" onClick={finish}>Start studying</button>
         </>}
       </div>
-      {step === 2 && filing.animation}
-      <div className="onb-dots" aria-hidden>{[0, 1, 2, 3].map((i) => <i key={i} className={i === step ? 'on' : ''} />)}</div>
+      {step === 3 && filing.animation}
+      <div className="onb-dots" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i === step ? 'on' : ''} />)}</div>
     </div>
   )
 }

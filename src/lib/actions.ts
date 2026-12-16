@@ -59,11 +59,11 @@ export function parseTask(text: string, s: AppState, now = new Date()) {
   return { title, subjectId: subj?.id ?? s.subjects[0]?.id ?? '', due: due.getTime(), kind, matchedSubject: !!subj, matchedDate: !!parsed }
 }
 
-export function addTask(text: string) {
+export function addTask(text: string, subjectId?: string) {
   const s = getState()
   const p = parseTask(text, s)
-  if (!p.subjectId) return null
-  const t: Task = { id: uid(), subjectId: p.subjectId, title: p.title, kind: p.kind, due: p.due, done: false }
+  if (!(subjectId ?? p.subjectId)) return null
+  const t: Task = { id: uid(), subjectId: subjectId ?? p.subjectId, title: p.title, kind: p.kind, due: p.due, done: false }
   setState((st) => ({ ...st, tasks: [...st.tasks, t] }))
   return t
 }
