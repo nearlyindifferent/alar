@@ -274,32 +274,6 @@
   letter-spacing: .025em;
 }
 
-.player-card-preview {
-  position: absolute;
-  z-index: 4;
-  left: 4.5cqw;
-  bottom: 4cqw;
-  padding: 1.5cqw 3cqw;
-  border-radius: 999px;
-  background: var(--print);
-  color: var(--field);
-  font-size: 3cqw;
-  font-weight: 700;
-  letter-spacing: .09em;
-  text-transform: uppercase;
-  pointer-events: none;
-}
-
-.tier-special .player-card-preview {
-  top: 3.8cqw;
-  left: 3.8cqw;
-  bottom: auto;
-  z-index: 5;
-  background: var(--print);
-  color: var(--field);
-  transform: translateZ(68px);
-}
-
 .player-card-event {
   position: absolute;
   z-index: 3;
@@ -330,110 +304,6 @@
 .profile-hero .profile-sub { max-width: 35ch; font-size: 16px; }
 .profile-sub b { color: var(--ink); font-weight: 600; }
 
-.profile-tiers-block {
-  width: 100%;
-  margin: 12px 0 14px;
-  display: grid;
-  gap: 8px;
-}
-
-.profile-tiers-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.profile-tiers-hint {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--ink-2);
-}
-
-.profile-hero .profile-tiers {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  width: 100%;
-  padding: 0;
-  list-style: none;
-  margin: 0;
-}
-
-.profile-tiers li {
-  display: flex;
-  min-width: 0;
-}
-
-.profile-tier-btn {
-  display: grid;
-  place-items: center;
-  gap: 3px;
-  width: 100%;
-  padding: 11px 6px;
-  font-size: 13px;
-  color: var(--ink-2);
-  background: var(--paper);
-  border: 1.5px solid var(--line);
-  border-radius: 16px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
-  cursor: pointer;
-  transition: transform 160ms ease-out, border-color 160ms ease-out, background-color 160ms ease-out, box-shadow 160ms ease-out, color 160ms ease-out;
-}
-
-.profile-tier-btn svg { width: 20px; margin-bottom: 4px; }
-.profile-tier-btn b { font-size: 14px; font-weight: 600; color: var(--ink); }
-.profile-tier-btn span { font-variant-numeric: tabular-nums; }
-
-.profile-tier-btn[data-tier="bronze"] svg { color: #d67238; }
-.profile-tier-btn[data-tier="silver"] svg { color: #5b7fc0; }
-.profile-tier-btn[data-tier="gold"] svg { color: #c99d00; }
-.profile-tier-btn[data-tier="special"] svg { color: var(--accent, #1d3fe0); }
-.profile-tier-btn[data-tier="special"] {
-  border-color: color-mix(in oklch, var(--accent, #1d3fe0) 28%, var(--line));
-}
-
-.profile-tier-btn:hover {
-  border-color: var(--ink);
-  box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.14);
-}
-
-.profile-tier-btn:active {
-  transform: scale(0.97);
-}
-
-.profile-tier-btn:focus-visible {
-  outline: 2px solid var(--accent, #1d3fe0);
-  outline-offset: 2px;
-}
-
-.profile-tiers [aria-current] .profile-tier-btn {
-  background: var(--field);
-  border-color: var(--print);
-  color: var(--print);
-  box-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.2);
-}
-
-.profile-tiers [aria-current] .profile-tier-btn b,
-.profile-tiers [aria-current] .profile-tier-btn svg {
-  color: var(--print);
-}
-
-.profile-tiers [aria-current] .profile-tier-btn[data-tier="special"] {
-  background: #0b0b0c;
-  border-color: #0b0b0c;
-  color: #e0ff56;
-  box-shadow:
-    inset 0 0 0 1.5px rgb(224 255 86 / 0.55),
-    0 6px 16px -6px rgb(224 255 86 / 0.4),
-    0 4px 12px -6px rgb(0 0 0 / 0.35);
-}
-
-.profile-tiers [aria-current] .profile-tier-btn[data-tier="special"] b,
-.profile-tiers [aria-current] .profile-tier-btn[data-tier="special"] svg {
-  color: #e0ff56;
-}
-
 .profile-hero .profile-customise-btn { max-width: 100%; padding: 12px 22px; font-size: 15px; }
 .profile-customise-btn svg { flex: none; }
 
@@ -453,10 +323,6 @@
   }
   .profile-hero .profile-intro { width: 100%; justify-items: center; text-align: center; gap: 9px; }
   .profile-intro .label { display: none; }
-  .profile-tiers-block { margin: 6px 0 8px; }
-  .profile-tiers-head { justify-content: center; }
-  .profile-tier-btn { padding: 8px 4px; border-radius: 14px; }
-  .profile-tier-btn svg { width: 16px; margin-bottom: 0; }
   .profile-hero .profile-sub { font-size: 15px; }
 }
 
@@ -472,14 +338,11 @@
   .tier-up .player-card-event { animation: promotion 1.8s both; }
   .tier-special.tier-up .player-card-event { animation: promotion-special 1.8s both; }
   .tier-up .player-card-crest { animation: crest-pop .7s .22s both; }
-  .profile-hero[data-tier-up="true"] .profile-tiers [aria-current] .profile-tier-btn { animation: crest-pop .65s .25s both; }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .player-card-art:hover svg { transform: rotate(7deg) translateX(-2cqw); }
   .tier-special .player-card-art:hover svg { transform: rotate(4deg) translateY(-1.2cqw); }
-  .profile-tier-btn:hover { transform: translateY(-2px); }
-  .profile-tier-btn:active { transform: scale(0.97); }
 }
 
 @keyframes portrait-cheer {
@@ -531,7 +394,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .profile-hero .profile-customise-btn,
-  .profile-tier-btn { transition: none; transform: none; }
   .player-card.tier-special { transform: none; }
   .player-card-burst-ring { display: none; }
   .player-card-art[data-cheer=true] svg { transform: translateY(7.8%); }

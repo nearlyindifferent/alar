@@ -1,22 +1,5 @@
 /* ===== G2: My work joins the game + Hard mode in Learn ===== */
 
-/* Subject cards: next due item + overdue accent */
-.subject-card .subject-meta {
-  font-size: 13px;
-  color: var(--ink-2);
-}
-
-.subject-card .subject-due {
-  font-size: 13px;
-  color: var(--ink-2);
-  line-height: 1.35;
-}
-
-.subject-card .subject-due.late {
-  color: var(--danger);
-  font-weight: 500;
-}
-
 .subj-due.late {
   color: var(--danger);
   font-weight: 500;

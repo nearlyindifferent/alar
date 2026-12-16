@@ -3,7 +3,7 @@ import { smooth, useMotionFrame } from '../anim/Gooey'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { addMark, grade, gradeAdvice, parseMark, predict, removeMark } from '../lib/actions'
 import { DEFAULT_RATING, formatDelta } from '../lib/journey'
-import { cardTier, overallFromRating, previewTier, profileStats, tierLabel, tierRank, type CardTier } from '../lib/profile'
+import { cardTier, overallFromRating, profileStats, tierLabel, tierRank, type CardTier } from '../lib/profile'
 import { setState, useAlar } from '../lib/store'
 import { accent } from '../lib/theme'
 import type { Subject } from '../lib/types'
@@ -13,7 +13,6 @@ import '../anim/card.css'
 
 const WEEK = 7 * 86_400_000
 const TIER_KEY = 'alar.card.tier'
-const PREVIEW_KEY = 'alar.card.preview'
 const MAX_TILT = 11
 
 function isCardTier(v: string | null): v is CardTier {
@@ -36,28 +35,6 @@ function writeStoredTier(tier: CardTier) {
   } catch {
     /* ignore storage issues */
   }
-}
-
-function readPreviewTier(): CardTier | null {
-  try {
-    const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('card') : null
-    if (asked) return isCardTier(asked) ? asked : null
-    const stored = sessionStorage.getItem(PREVIEW_KEY)
-    return isCardTier(stored) ? stored : null
-  } catch {
-    /* ignore storage issues */
-  }
-  return null
-}
-
-function clearCardQueryParam() {
-  if (typeof location === 'undefined' || typeof history === 'undefined') return
-  const params = new URLSearchParams(location.search)
-  if (!params.has('card')) return
-  params.delete('card')
-  const qs = params.toString()
-  const next = `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`
-  history.replaceState(null, '', next)
 }
 
 type ParticleShape = 'drop' | 'teardrop' | 'spark' | 'arc'
@@ -747,7 +724,7 @@ function SpecialParticles({
 }
 
 const tiers: CardTier[] = ['bronze', 'silver', 'gold', 'special']
-const ranges = ['1–64', '65–74', '75–84', '85+']
+const FLOOR: Record<CardTier, number> = { bronze: 1, silver: 65, gold: 75, special: 85 }
 
 function TierEmblem({ tier }: { tier: CardTier }) {
   return (
@@ -811,44 +788,28 @@ export function Profile() {
   const [custom, setCustom] = useState(false)
   const [tierUp, setTierUp] = useState(false)
   const [tierUpSeq, setTierUpSeq] = useState(0)
-  const [, setPreviewTick] = useState(0)
 
   const rating = typeof s.rating === 'number' && Number.isFinite(s.rating) ? s.rating : DEFAULT_RATING
   const overall = overallFromRating(rating)
   const tier = cardTier(overall)
-  const previewing = readPreviewTier() !== null
   const isSpecial = tier === 'special'
   const stats = profileStats(s)
   const { cardRef, particleRefs, haloRefs, onPointerMove, onPointerLeave } = useSpecialStage(isSpecial, tierUpSeq)
 
   useEffect(() => {
-    if (previewing) return
     const prev = readStoredTier()
     if (prev && tierRank(tier) > tierRank(prev)) {
       setTierUp(true)
       setTierUpSeq((n) => n + 1)
     }
     writeStoredTier(tier)
-  }, [tier, previewing])
+  }, [tier])
 
   useEffect(() => {
     if (!tierUp) return
     const id = window.setTimeout(() => setTierUp(false), 1800)
     return () => window.clearTimeout(id)
   }, [tierUp, tier, tierUpSeq])
-
-  const onSelectTier = (item: CardTier) => {
-    clearCardQueryParam()
-    if (item === tier) {
-      previewTier(null)
-      setTierUp(false)
-    } else {
-      previewTier(item)
-      setTierUp(true)
-      setTierUpSeq((n) => n + 1)
-    }
-    setPreviewTick((n) => n + 1)
-  }
 
   const stars = Object.values(s.journeys ?? {}).reduce((n, j) => n + j.levels.reduce((m, l) => m + l.stars, 0), 0)
   const doneThisWeek = s.tasks.filter((t) => t.done && (t.doneAt ?? 0) > Date.now() - WEEK).length
@@ -871,8 +832,7 @@ export function Profile() {
           <section
             ref={cardRef}
             className={`player-card tier-${tier} ${tierUp ? 'tier-up' : ''}`}
-            data-preview={previewing || undefined}
-            aria-label={`${blobName} player card, overall ${overall}, ${tierLabel(tier)} tier${previewing ? ', preview' : ''}`}
+            aria-label={`${blobName} player card, overall ${overall}, ${tierLabel(tier)} tier`}
             onPointerMove={isSpecial ? onPointerMove : undefined}
             onPointerLeave={isSpecial ? onPointerLeave : undefined}
           >
@@ -898,7 +858,6 @@ export function Profile() {
                 {tierLabel(tier)}
               </div>
               <PosterBlob name={blobName} tierUp={tierUp} />
-              {previewing && <span className="player-card-preview">Preview</span>}
               {tierUp && <span key={tierUpSeq} className="player-card-event" role="status">Tier up · {tierLabel(tier)}</span>}
             </div>
             <ul className="player-card-stats" aria-label="Player stats">
@@ -914,37 +873,11 @@ export function Profile() {
 
         <div className="profile-intro">
           <span className="label">Profile</span>
-          <h1>{studentName}</h1>
+          <NameEdit name={studentName} />
           <p className="profile-sub">
             Studying with <b>{blobName}</b>. Play Learn levels to raise your overall rating.
           </p>
-          <div className="profile-tiers-block">
-            <div className="profile-tiers-head">
-              <span className="profile-tiers-hint">
-                {previewing ? 'Previewing · tap active tier to return' : 'Tap a tier to preview its card'}
-              </span>
-            </div>
-            <ol className="profile-tiers" aria-label="Card tiers">
-              {tiers.map((item, i) => {
-                const active = item === tier
-                return (
-                  <li key={item} aria-current={active ? 'step' : undefined}>
-                    <button
-                      type="button"
-                      className="profile-tier-btn"
-                      data-tier={item}
-                      aria-pressed={active}
-                      onClick={() => onSelectTier(item)}
-                    >
-                      <TierEmblem tier={item} />
-                      <b>{tierLabel(item)}</b>
-                      <span>{ranges[i]}</span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
-          </div>
+          <NextTier tier={tier} overall={overall} />
           <button className="cap blue profile-customise-btn" onClick={() => setCustom(true)}>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
               <path d="M3 7h3m6 0h9M3 17h9m6 0h3" />
@@ -1000,6 +933,45 @@ export function Profile() {
   )
 }
 
+/** Tiers unlock by playing, so only the next one is shown, with how far away it is. */
+function NextTier({ tier, overall }: { tier: CardTier; overall: number }) {
+  const next = tiers[tierRank(tier) + 1]
+  if (!next) return <p className="next-tier"><b>Top tier.</b> Keep playing to stay there.</p>
+  const from = FLOOR[tier], to = FLOOR[next]
+  return (
+    <div className="next-tier">
+      <p><b>Next: {tierLabel(next)}</b> at {to} overall. {to - overall} to go.</p>
+      <span className="next-tier-bar" aria-hidden><i style={{ width: `${Math.max(4, Math.min(100, ((overall - from) / (to - from)) * 100))}%` }} /></span>
+    </div>
+  )
+}
+
+/** The student's display name: anything they like, kept on this device only. */
+function NameEdit({ name }: { name: string }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  if (draft === null)
+    return (
+      <h1 className="profile-name">
+        {name}
+        <button type="button" className="name-edit" onClick={() => setDraft(name)} aria-label="Change your name" title="Change your name">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg>
+        </button>
+      </h1>
+    )
+  const save = () => {
+    const v = draft.trim().slice(0, 30)
+    if (v) setState((st) => ({ ...st, settings: { ...st.settings, studentName: v } }))
+    setDraft(null)
+  }
+  return (
+    <form className="name-form" onSubmit={(e) => { e.preventDefault(); save() }}>
+      <input autoFocus value={draft} maxLength={30} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setDraft(null)} aria-label="Your name" />
+      <button className="chip" type="submit">Save</button>
+      <small>A nickname is fine. It stays on this device.</small>
+    </form>
+  )
+}
+
 function GradeRow({ sub }: { sub: Subject }) {
   const marks = useAlar((x) => x.marks)
     .filter((m) => m.subjectId === sub.id)
@@ -1017,6 +989,7 @@ function GradeRow({ sub }: { sub: Subject }) {
           <li key={m.id}>
             <span>{m.label}</span>
             <b>{m.percent}%</b>
+            <em className="mark-grade">{grade(m.percent)}</em>
             <button
               className="mark-x"
               onClick={() => removeMark(m.id)}
