@@ -18,6 +18,84 @@ export function daysLeft(due: number, now: number) {
   return (due - now) / DAY
 }
 
+/** Calendar-day difference between `due` and `now` (0 = today, 1 = tomorrow, < 0 = overdue). */
+export function calendarDaysLeft(due: number, now = Date.now()): number {
+  const dueDay = new Date(due).setHours(0, 0, 0, 0)
+  const nowDay = new Date(now).setHours(0, 0, 0, 0)
+  return Math.round((dueDay - nowDay) / DAY)
+}
+
+export function isOverdue(due: number, now = Date.now()): boolean {
+  return calendarDaysLeft(due, now) < 0
+}
+
+export function dueLabel(due: number, now = Date.now()): string {
+  const days = calendarDaysLeft(due, now)
+  return days < 0 ? 'Overdue' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`
+}
+
+export function nextDueTask(tasks: Task[], subjectId: string): Task | undefined {
+  return tasks.filter((t) => t.subjectId === subjectId && !t.done).sort((a, b) => a.due - b.due)[0]
+}
+
+export interface UrgentChapterTest {
+  task: Task
+  days: number
+  message: string
+}
+
+/** Soonest open test for a chapter due within 7 days (including overdue/today). */
+export function chapterUrgentTest(
+  tasks: Task[],
+  subjectId: string,
+  chapter?: string,
+  now = Date.now(),
+): UrgentChapterTest | null {
+  if (!chapter) return null
+  const tests = tasks
+    .filter((t) => !t.done && t.kind === 'test' && t.subjectId === subjectId && t.chapter === chapter)
+    .map((task) => ({ task, days: calendarDaysLeft(task.due, now) }))
+    .filter((x) => x.days <= 7)
+    .sort((a, b) => a.task.due - b.task.due)
+
+  const next = tests[0]
+  if (!next) return null
+  const prefix =
+    next.days < 0
+      ? 'Test overdue'
+      : next.days === 0
+        ? 'Test today'
+        : next.days === 1
+          ? 'Test tomorrow'
+          : `Test in ${next.days} days`
+  return { task: next.task, days: next.days, message: `${prefix}. Play this first.` }
+}
+
+export interface OrderedLearnUnit {
+  chapter?: string
+  unitNumber: number
+  urgentTest: UrgentChapterTest | null
+}
+
+/** Move chapters with a test due within 7 days to the top of the Learn list (soonest test first). */
+export function sortLearnUnits(
+  units: (string | undefined)[],
+  tasks: Task[],
+  subjectId: string,
+  now = Date.now(),
+): OrderedLearnUnit[] {
+  const annotated = units.map((chapter, idx) => ({
+    chapter,
+    unitNumber: idx + 1,
+    urgentTest: chapterUrgentTest(tasks, subjectId, chapter, now),
+  }))
+  const urgent = annotated
+    .filter((u) => u.urgentTest !== null)
+    .sort((a, b) => a.urgentTest!.task.due - b.urgentTest!.task.due || a.unitNumber - b.unitNumber)
+  const rest = annotated.filter((u) => u.urgentTest === null)
+  return [...urgent, ...rest]
+}
+
 /** Latest quiz % per subject+topic. */
 export function topicScores(s: AppState) {
   const latest = new Map<string, { subjectId: string; topic: string; pct: number; at: number }>()

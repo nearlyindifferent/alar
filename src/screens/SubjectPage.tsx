@@ -3,14 +3,14 @@ import { reduced } from '../anim/motion'
 import { FileGlyph } from '../anim/FileGlyph'
 import { addTask, toggleTask } from '../lib/actions'
 import { ALL_NOTES_LABEL, getJourney, LEVEL_COUNT } from '../lib/journey'
+import { dueLabel, isOverdue, sortLearnUnits } from '../lib/planner'
 import { addChapter, addNote, chaptersOf } from '../lib/subjects'
 import { useAlar } from '../lib/store'
 import { dragKey } from '../lib/nav'
 import { accent } from '../lib/theme'
 
 export function dueIn(due: number) {
-  const days = Math.round((new Date(due).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000)
-  return days < 0 ? 'Overdue' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`
+  return dueLabel(due)
 }
 
 type SourcesProps = { subjectId: string; open?: string; learning: boolean; onLearn: () => void; onOpen: (noteId: string, row: HTMLElement) => void; onBack: () => void }
@@ -71,7 +71,7 @@ export function Sources({ subjectId, open, learning, onLearn, onOpen, onBack }: 
         <label key={t.id} className={`subj-task ${t.done ? 'done' : ''}`}>
           <input type="checkbox" checked={t.done} onChange={() => toggleTask(t.id)} />
           <span className="grow">{t.title}</span>
-          <span className="subj-due">{t.done ? 'Done' : dueIn(t.due)}</span>
+          <span className={`subj-due ${!t.done && isOverdue(t.due) ? 'late' : ''}`}>{t.done ? 'Done' : dueIn(t.due)}</span>
         </label>
       ))}
     </nav>
@@ -93,15 +93,22 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
   if (!sub) return null
   const chapters = chaptersOf(subjectId, s)
   const loose = s.sources.some((n) => n.subjectId === subjectId && !n.chapter)
-  const units: (string | undefined)[] = [...chapters, ...(loose || !chapters.length ? [undefined] : [])]
+  const rawUnits: (string | undefined)[] = [...chapters, ...(loose || !chapters.length ? [undefined] : [])]
+  const orderedUnits = sortLearnUnits(rawUnits, s.tasks, subjectId)
   return (
     <div className="learn">
-      {units.map((c, i) => {
+      {orderedUnits.map(({ chapter: c, unitNumber, urgentTest }, i) => {
         const done = getJourney(s, subjectId, c).levels.filter((l) => l.done).length
         return (
-          <button key={c ?? '_'} className="unit" style={{ '--unit': accent(sub.color), animationDelay: `${260 + Math.min(i, 8) * 125}ms` } as React.CSSProperties} onClick={(e) => start(e.currentTarget, c)}>
-            <span className="unit-kicker">Unit {i + 1}</span>
+          <button
+            key={c ?? '_'}
+            className={`unit ${urgentTest ? 'has-test' : ''}`}
+            style={{ '--unit': accent(sub.color), animationDelay: `${260 + Math.min(i, 8) * 125}ms` } as React.CSSProperties}
+            onClick={(e) => start(e.currentTarget, c)}
+          >
+            <span className="unit-kicker">Unit {unitNumber}</span>
             <b>{c ?? ALL_NOTES_LABEL}</b>
+            {urgentTest && <span className="unit-test">{urgentTest.message}</span>}
             <span className="unit-dots" aria-label={`${done} of ${LEVEL_COUNT} levels done`}>
               {Array.from({ length: LEVEL_COUNT }, (_, k) => <i key={k} className={k < done ? 'on' : ''} />)}
             </span>

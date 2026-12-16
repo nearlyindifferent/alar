@@ -1,12 +1,80 @@
 import * as chrono from 'chrono-node'
 import { getState, setState, uid } from './store'
+import { chaptersOf } from './subjects'
 import type { AppState, Task } from './types'
 
+export const TASK_XP: Record<Task['kind'], number> = { homework: 20, test: 40 }
+
+export function taskXp(kind: Task['kind']): number {
+  return TASK_XP[kind]
+}
+
+/** Add XP when ticking a task done, or take it back when unticking (never below 0). */
+export function applyTaskXp(currentXp: number, kind: Task['kind'], nextDone: boolean): number {
+  const base = Number.isFinite(currentXp) ? Math.max(0, currentXp) : 0
+  const delta = taskXp(kind) * (nextDone ? 1 : -1)
+  return Math.max(0, base + delta)
+}
+
+function escapeRegExp(v: string) {
+  return v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function stripChapterPrefix(chapter: string): string {
+  return chapter.replace(/^chapter\s+\d+\s*[:\-–—]?\s*/i, '').trim()
+}
+
+export function matchChapter(
+  text: string,
+  s: AppState,
+  subjectId?: string,
+): { subjectId: string; chapter: string } | null {
+  const low = text.toLowerCase()
+  const subjects = subjectId ? s.subjects.filter((x) => x.id === subjectId) : s.subjects
+  const scoped = Boolean(subjectId)
+
+  const hits: { subjectId: string; chapter: string; priority: number }[] = []
+
+  for (const sub of subjects) {
+    for (const ch of chaptersOf(sub.id, s)) {
+      const full = ch.trim().toLowerCase()
+      if (!full) continue
+      if (low.includes(full)) {
+        hits.push({ subjectId: sub.id, chapter: ch, priority: 4 })
+        continue
+      }
+      const topic = stripChapterPrefix(ch).toLowerCase()
+      if (topic.length >= 3 && low.includes(topic)) {
+        hits.push({ subjectId: sub.id, chapter: ch, priority: 3 })
+        continue
+      }
+      if (scoped) {
+        const numMatch = ch.match(/^(chapter\s+\d+)\b/i)
+        if (numMatch && new RegExp(`\\b${numMatch[1].replace(/\s+/, '\\s+')}\\b`, 'i').test(low)) {
+          hits.push({ subjectId: sub.id, chapter: ch, priority: 2 })
+          continue
+        }
+      }
+      if (topic.length >= 4) {
+        const stem = topic.slice(0, 4)
+        if (new RegExp(`\\b${escapeRegExp(stem)}`, 'i').test(low)) {
+          hits.push({ subjectId: sub.id, chapter: ch, priority: 1 })
+        }
+      }
+    }
+  }
+
+  if (!hits.length) return null
+  hits.sort((a, b) => b.priority - a.priority || b.chapter.length - a.chapter.length)
+  return { subjectId: hits[0].subjectId, chapter: hits[0].chapter }
+}
+
 // ---------- tasks from plain English ----------
-export function parseTask(text: string, s: AppState, now = new Date()) {
+export function parseTask(text: string, s: AppState, now = new Date(), subjectId?: string) {
   const parsed = chrono.parse(text, now, { forwardDate: true })[0]
   const low = text.toLowerCase()
   const subj =
+    (subjectId ? s.subjects.find((x) => x.id === subjectId) : undefined) ??
     s.subjects.find((x) => low.includes(x.name.toLowerCase())) ??
     s.subjects.find((x) => low.includes(x.name.toLowerCase().slice(0, 4)))
   let due = parsed?.start.date() ?? new Date(now.getTime() + 7 * 86_400_000)
@@ -14,20 +82,53 @@ export function parseTask(text: string, s: AppState, now = new Date()) {
   let title = parsed ? (text.slice(0, parsed.index) + text.slice(parsed.index + parsed.text.length)) : text
   title = title.replace(/\b(due|by|on|for|at)\s*$/i, '').replace(/\s+/g, ' ').trim() || text
   const kind: Task['kind'] = /\b(test|exam|quiz|mock|paper)\b/i.test(text) ? 'test' : 'homework'
-  return { title, subjectId: subj?.id ?? s.subjects[0]?.id ?? '', due: due.getTime(), kind, matchedSubject: !!subj, matchedDate: !!parsed }
+  const chMatch = kind === 'test' ? matchChapter(text, s, subjectId ?? subj?.id) : null
+  const resolvedSubjectId = subjectId ?? subj?.id ?? chMatch?.subjectId ?? s.subjects[0]?.id ?? ''
+  return {
+    title,
+    subjectId: resolvedSubjectId,
+    due: due.getTime(),
+    kind,
+    chapter: chMatch?.chapter,
+    matchedSubject: Boolean(subjectId || subj || chMatch),
+    matchedDate: !!parsed,
+  }
 }
 
 export function addTask(text: string, subjectId?: string) {
   const s = getState()
-  const p = parseTask(text, s)
-  if (!(subjectId ?? p.subjectId)) return null
-  const t: Task = { id: uid(), subjectId: subjectId ?? p.subjectId, title: p.title, kind: p.kind, due: p.due, done: false }
+  const p = parseTask(text, s, new Date(), subjectId)
+  const sid = subjectId ?? p.subjectId
+  if (!sid) return null
+  const t: Task = {
+    id: uid(),
+    subjectId: sid,
+    title: p.title,
+    kind: p.kind,
+    due: p.due,
+    done: false,
+    ...(p.chapter ? { chapter: p.chapter } : {}),
+  }
   setState((st) => ({ ...st, tasks: [...st.tasks, t] }))
   return t
 }
 
-export function toggleTask(id: string) {
-  setState((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done, doneAt: t.done ? undefined : Date.now() } : t)) }))
+export function toggleTask(id: string): { done: boolean; xpDelta: number } | null {
+  let change: { done: boolean; xpDelta: number } | null = null
+  setState((s) => {
+    const target = s.tasks.find((t) => t.id === id)
+    if (!target) return s
+    const nextDone = !target.done
+    const prevXp = typeof s.xp === 'number' && Number.isFinite(s.xp) ? s.xp : 0
+    const xp = applyTaskXp(prevXp, target.kind, nextDone)
+    change = { done: nextDone, xpDelta: nextDone ? taskXp(target.kind) : -taskXp(target.kind) }
+    return {
+      ...s,
+      xp,
+      tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: nextDone, doneAt: nextDone ? Date.now() : undefined } : t)),
+    }
+  })
+  return change
 }
 
 // ---------- countdown label ----------

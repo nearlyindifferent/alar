@@ -9,6 +9,16 @@ export const PASS_SCORE = 2
 export const DEFAULT_RATING = 800
 export const MIN_RATING = 100
 export const ALL_NOTES_LABEL = 'All notes'
+export const HARD_QUESTION_SECONDS = 15
+export const HARD_QUESTION_MS = HARD_QUESTION_SECONDS * 1000
+export const HARD_XP_MULTIPLIER = 1.5
+
+export interface TimerSnapshot {
+  remainingMs: number
+  secondsLeft: number
+  fraction: number
+  expired: boolean
+}
 
 const LEVEL_TITLES = ['Warm-up', 'Core ideas', 'Practice', 'Challenge', 'Destination'] as const
 
@@ -46,6 +56,7 @@ export interface LevelFinishInput {
   maxCombo: number
   earnedXp: number
   firstTry: boolean
+  hard?: boolean
 }
 
 export interface LevelFinishResult {
@@ -116,6 +127,25 @@ export function totalStars(journey: ChapterJourney): number {
 export function answerXp(combo: number): number {
   if (combo <= 0) return 0
   return 10 + (combo - 1) * 5
+}
+
+/** Apply the hard-mode XP multiplier (1.5x, rounded) when hard mode is on. */
+export function hardModeXp(baseXp: number, hard: boolean): number {
+  const safe = Number.isFinite(baseXp) ? Math.max(0, baseXp) : 0
+  return Math.round(safe * (hard ? HARD_XP_MULTIPLIER : 1))
+}
+
+/** Pure countdown helper for hard-mode questions (15 seconds each). */
+export function questionTimerState(elapsedMs: number, limitMs = HARD_QUESTION_MS): TimerSnapshot {
+  const safeLimit = Math.max(1, Number.isFinite(limitMs) ? limitMs : HARD_QUESTION_MS)
+  const elapsed = Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0)
+  const remainingMs = Math.max(0, safeLimit - elapsed)
+  return {
+    remainingMs,
+    secondsLeft: Math.ceil(remainingMs / 1000),
+    fraction: remainingMs / safeLimit,
+    expired: remainingMs <= 0,
+  }
 }
 
 /**
@@ -245,8 +275,14 @@ function buildQuestionPool(s: AppState, subjectId: string, sources: Source[], ch
 /**
  * Split the chapter's notes into 5 levels, each with a 2–4 sentence reading card and 3 questions.
  * Works completely offline with no AI required.
+ * When `hardMode` is true, hard questions come first.
  */
-export function buildJourneyLevels(s: AppState, subjectId: string, chapter?: string): JourneyLevel[] {
+export function buildJourneyLevels(
+  s: AppState,
+  subjectId: string,
+  chapter?: string,
+  hardMode = false,
+): JourneyLevel[] {
   const sub = s.subjects.find((x) => x.id === subjectId)
   const sources = chapterSources(s, subjectId, chapter)
   const sentences = splitSentences(sources)
@@ -255,8 +291,8 @@ export function buildJourneyLevels(s: AppState, subjectId: string, chapter?: str
 
   const hardPool = pool.filter((q) => q.hard)
   const normalPool = pool.filter((q) => !q.hard)
-  // Keep normal questions first and reserve hard questions for the later / destination levels.
-  const ordered = [...normalPool, ...hardPool]
+  // Keep normal questions first by default; in hard mode, put hard questions first.
+  const ordered = hardMode ? [...hardPool, ...normalPool] : [...normalPool, ...hardPool]
 
   return Array.from({ length: LEVEL_COUNT }, (_, levelIdx) => {
     const questions: QuizQuestion[] = []
@@ -265,8 +301,8 @@ export function buildJourneyLevels(s: AppState, subjectId: string, chapter?: str
       const want = Math.min(QUESTIONS_PER_LEVEL, ordered.length)
       const offset = (levelIdx * QUESTIONS_PER_LEVEL) % ordered.length
 
-      // On Level 5 (Destination), prefer including any hard question first if available.
-      if (levelIdx === LEVEL_COUNT - 1 && hardPool.length > 0) {
+      // In hard mode (or on Level 5 Destination), place hard questions first if available.
+      if ((hardMode || levelIdx === LEVEL_COUNT - 1) && hardPool.length > 0) {
         for (const hq of hardPool) {
           if (questions.length >= want) break
           if (!usedInLevel.has(hq.id)) {
@@ -327,11 +363,13 @@ export function recordLevelFinish(input: LevelFinishInput): LevelFinishResult {
     ? Math.min(LEVEL_COUNT, Math.max(prevJourney.unlocked, input.levelIndex + 2))
     : prevJourney.unlocked
 
+  const isHard = Boolean(input.hard)
+  const finalXp = hardModeXp(input.earnedXp, isHard)
   const updatedJourney: ChapterJourney = {
     ...prevJourney,
     unlocked: nextUnlocked,
     levels,
-    xp: prevJourney.xp + input.earnedXp,
+    xp: prevJourney.xp + finalXp,
     ratingDelta: prevJourney.ratingDelta + ratingRes.delta,
     completedAt: passed && input.levelIndex === LEVEL_COUNT - 1 ? Date.now() : prevJourney.completedAt,
   }
@@ -339,7 +377,7 @@ export function recordLevelFinish(input: LevelFinishInput): LevelFinishResult {
   setState((st) => ({
     ...st,
     rating: ratingRes.rating,
-    xp: (typeof st.xp === 'number' ? st.xp : 0) + input.earnedXp,
+    xp: (typeof st.xp === 'number' ? st.xp : 0) + finalXp,
     journeys: { ...(st.journeys ?? {}), [key]: updatedJourney },
     attempts: [
       ...st.attempts,
@@ -349,7 +387,7 @@ export function recordLevelFinish(input: LevelFinishInput): LevelFinishResult {
         topic: input.topic,
         score: input.correct,
         total: input.total,
-        hard: input.levelIndex === LEVEL_COUNT - 1,
+        hard: input.hard ?? (input.levelIndex === LEVEL_COUNT - 1),
         at: Date.now(),
       },
     ],
@@ -360,7 +398,7 @@ export function recordLevelFinish(input: LevelFinishInput): LevelFinishResult {
     stars,
     rating: ratingRes.rating,
     delta: ratingRes.delta,
-    earnedXp: input.earnedXp,
+    earnedXp: finalXp,
     journey: updatedJourney,
   }
 }

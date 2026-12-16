@@ -27,6 +27,7 @@ export interface Task {
   due: number // epoch ms
   done: boolean
   doneAt?: number
+  chapter?: string
 }
 
 export interface QuizQuestion {

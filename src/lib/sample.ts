@@ -101,7 +101,7 @@ export function sampleState(now: number): AppState {
       ...MORE_NOTES.map((n, i) => ({ ...n, kind: 'text' as const, addedAt: now - (2 - i) * DAY }))],
     tasks: [
       { id: 't1', subjectId: 'phy', title: 'Forces worksheet (Q1–8)', kind: 'homework', due: at(now, 2), done: false },
-      { id: 't2', subjectId: 'math', title: 'Quadratics test', kind: 'test', due: at(now, 3), done: false },
+      { id: 't2', subjectId: 'math', title: 'Quadratics test', kind: 'test', due: at(now, 3), done: false, chapter: 'Chapter 1: Quadratics' },
       { id: 't3', subjectId: 'chem', title: 'Moles practice sheet', kind: 'homework', due: at(now, 5), done: false },
       { id: 't4', subjectId: 'bio', title: 'Cell diagram labelling', kind: 'homework', due: at(now, 8), done: false },
       { id: 't5', subjectId: 'bio', title: 'Read chapter 2', kind: 'homework', due: at(now, -1), done: true, doneAt: now - DAY },

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { useJourneyMotion } from '../anim/journeyMotion'
 import { Rich } from '../components/Rich'
@@ -11,8 +11,12 @@ import {
   DEFAULT_RATING,
   formatDelta,
   getJourney,
+  HARD_QUESTION_SECONDS,
+  HARD_XP_MULTIPLIER,
+  hardModeXp,
   LEVEL_COUNT,
   playJourneySound,
+  questionTimerState,
   recordLevelFinish,
   resetChapterJourney,
   STARTING_HEARTS,
@@ -126,11 +130,14 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
   const totalXp = typeof s.xp === 'number' ? s.xp : 0
   const journey = getJourney(s, subjectId, chapter)
 
+  const [hardMode, setHardMode] = useState(false)
+  const [elapsedMs, setElapsedMs] = useState(0)
+
   const levels = useMemo(
-    () => buildJourneyLevels(s, subjectId, chapter),
-    // Rebuild only when notes or question bank change, not on every progress tick.
+    () => buildJourneyLevels(s, subjectId, chapter, hardMode),
+    // Rebuild only when notes, question bank, or mode change, not on every progress tick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [subjectId, chapter, s.sources, s.questions],
+    [subjectId, chapter, hardMode, s.sources, s.questions],
   )
 
   const [view, setView] = useState<View>('path')
@@ -147,19 +154,50 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
   const [firstTry, setFirstTry] = useState(true)
   const [result, setResult] = useState<LevelFinishResult | null>(null)
   const [unlocked, setUnlocked] = useState(false)
-  const screen = useJourneyMotion({ view, picked, combo, unlocked, result })
+  const screen = useJourneyMotion({
+    view,
+    picked: picked !== null && picked >= 0 ? picked : null,
+    combo,
+    unlocked,
+    result,
+  })
 
   const activeIdx = currentLevelIndex(journey)
   const allDone = journey.levels.every((l) => l.done)
   const earnedStarsTotal = totalStars(journey)
   const level = levels[levelIdx]
   const currentQ = level?.questions[qIdx]
+  const timer = questionTimerState(elapsedMs)
+  const shownEarnedXp = hardModeXp(earnedXp, hardMode)
+
+  useEffect(() => {
+    if (!hardMode || view !== 'play' || picked !== null || !currentQ) return
+    const startedAt = Date.now()
+    let timedOut = false
+    const id = window.setInterval(() => {
+      const elapsed = Date.now() - startedAt
+      const snap = questionTimerState(elapsed)
+      setElapsedMs(elapsed)
+      if (snap.expired && !timedOut) {
+        timedOut = true
+        window.clearInterval(id)
+        setPicked(-1)
+        setCombo(0)
+        setMisses((m) => m + 1)
+        setHearts((h) => Math.max(0, h - 1))
+        setLastXp(0)
+        playJourneySound('wrong', soundEnabled)
+      }
+    }, 100)
+    return () => window.clearInterval(id)
+  }, [hardMode, view, levelIdx, qIdx, picked, currentQ, soundEnabled])
 
   const beginLevel = (idx: number, isFirstTry = true, skipRead = false) => {
     if (view === 'path') setUnlocked(false)
     setLevelIdx(idx)
     setQIdx(0)
     setPicked(null)
+    setElapsedMs(0)
     setHearts(STARTING_HEARTS)
     setCombo(0)
     setMaxCombo(0)
@@ -178,11 +216,14 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
     if (optIdx === currentQ.answer) {
       const nextCombo = combo + 1
       const gain = answerXp(nextCombo)
+      const prevShown = hardModeXp(earnedXp, hardMode)
+      const nextBase = earnedXp + gain
+      const nextShown = hardModeXp(nextBase, hardMode)
       setCombo(nextCombo)
       setMaxCombo((m) => Math.max(m, nextCombo))
       setCorrect((c) => c + 1)
-      setEarnedXp((x) => x + gain)
-      setLastXp(gain)
+      setEarnedXp(nextBase)
+      setLastXp(nextShown - prevShown)
       playJourneySound('correct', soundEnabled)
     } else {
       setCombo(0)
@@ -207,6 +248,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
       maxCombo,
       earnedXp,
       firstTry,
+      hard: hardMode,
     })
     setResult(res)
     if (res.journey.unlocked > journey.unlocked) setUnlocked(true)
@@ -228,6 +270,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
     } else {
       setQIdx((i) => i + 1)
       setPicked(null)
+      setElapsedMs(0)
       setLastXp(0)
     }
   }
@@ -261,6 +304,22 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
               </span>
               <span className="journey-pill">Rating {rating}</span>
               <span className="journey-pill">{totalXp} XP</span>
+            </div>
+            <div className={`journey-hard-row ${hardMode ? 'on' : ''}`}>
+              <div className="journey-hard-copy">
+                <b>Hard mode</b>
+                <span>Hard questions first · {HARD_QUESTION_SECONDS}s timer · {HARD_XP_MULTIPLIER}x XP</span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={hardMode}
+                aria-label="Hard mode"
+                className={`journey-hard-switch ${hardMode ? 'on' : ''}`}
+                onClick={() => setHardMode((v) => !v)}
+              >
+                <span className="journey-hard-knob" aria-hidden />
+              </button>
             </div>
           </header>
 
@@ -399,7 +458,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
                 ))}
               </div>
               <div className="journey-card-foot">
-                <button type="button" className="cap blue onb-go" onClick={() => setView('play')}>
+                <button type="button" className="cap blue onb-go" onClick={() => { setElapsedMs(0); setView('play') }}>
                   Start questions
                 </button>
               </div>
@@ -412,8 +471,23 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
                 </span>
                 <span className="grow" />
                 <span className={`journey-combo ${combo >= 2 ? 'hot' : ''}`}>Combo {combo}x</span>
-                <span className="journey-xp">+{earnedXp} XP</span>
+                <span className="journey-xp">+{shownEarnedXp} XP</span>
               </div>
+
+              {hardMode && (
+                <div
+                  className={`journey-timer ${timer.secondsLeft <= 5 ? 'low' : ''}`}
+                  aria-label={`Time left: ${timer.secondsLeft} seconds`}
+                >
+                  <div className="journey-timer-head">
+                    <span>Hard mode · {HARD_XP_MULTIPLIER}x XP</span>
+                    <span>{timer.expired ? 'Time up' : `${timer.secondsLeft}s`}</span>
+                  </div>
+                  <div className="journey-timer-bar">
+                    <span className="journey-timer-fill" style={{ transform: `scaleX(${timer.fraction})` }} />
+                  </div>
+                </div>
+              )}
 
               <h2>
                 <Rich text={currentQ.q} subjectId={subjectId} />
@@ -449,7 +523,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
               {picked !== null && (
                 <div className={`journey-feedback ${picked === currentQ.answer ? 'right' : 'wrong'}`}>
                   <div className="journey-feedback-head">
-                    <b>{picked === currentQ.answer ? 'Correct.' : 'Not quite.'}</b>
+                    <b>{picked === currentQ.answer ? 'Correct.' : picked === -1 ? "Time's up." : 'Not quite.'}</b>
                     <span>
                       {picked === currentQ.answer
                         ? `+${lastXp} XP${combo >= 2 ? ` · ${combo}x combo` : ''}`
@@ -488,7 +562,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
               <LiquidBlob mood={result.passed ? 'happy' : 'idle'} size={86} />
             </div>
             <div className="note-sub">
-              Level {level.number} of {LEVEL_COUNT} · {level.title}
+              Level {level.number} of {LEVEL_COUNT} · {level.title}{hardMode ? ' · Hard mode' : ''}
             </div>
             <h1>
               {result.passed

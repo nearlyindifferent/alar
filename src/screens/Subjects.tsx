@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { FileGlyph } from '../anim/FileGlyph'
+import { dueLabel, isOverdue, nextDueTask } from '../lib/planner'
 import { addSubject } from '../lib/subjects'
 import { useAlar } from '../lib/store'
 import { THEMES, accent } from '../lib/theme'
@@ -16,13 +17,18 @@ export function Subjects({ onOpen }: { onOpen: (id: string, card: HTMLElement) =
       <h1>My subjects</h1>
       <div className="subjects-grid">
         {s.subjects.map((x) => {
-          const due = s.tasks.filter((t) => t.subjectId === x.id && !t.done).sort((a, b) => a.due - b.due)[0]
+          const due = nextDueTask(s.tasks, x.id)
           const n = s.sources.filter((y) => y.subjectId === x.id).length
           return (
             <button key={x.id} data-subject={x.id} className="subject-card" onClick={(e) => onOpen(x.id, e.currentTarget)}>
               <span className="subject-icon" style={{ color: accent(x.color) }}><FileGlyph kind="folder" /></span>
               <b>{x.name}</b>
-              <span>{n} note{n === 1 ? '' : 's'}{due ? ` · ${due.title}` : ''}</span>
+              <span className="subject-meta">{n} note{n === 1 ? '' : 's'}</span>
+              {due && (
+                <span className={`subject-due ${isOverdue(due.due) ? 'late' : ''}`}>
+                  {due.title}, {dueLabel(due.due)}
+                </span>
+              )}
             </button>
           )
         })}
