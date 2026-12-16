@@ -25,16 +25,17 @@
 }
 .learn-stage .learn-companion {
   position: sticky;
-  top: 72px;
+  /* Match the HUD plus its gap, even when the question card grows. */
+  top: 50px;
   flex-direction: column;
-  padding-top: 36px;
-  gap: 30px;
+  padding-top: 18px;
+  gap: 40px;
 }
 .learn-caption {
   display: flex;
   justify-content: center;
   align-items: end;
-  min-height: 94px;
+  min-height: 112px;
   max-width: 92%;
 }
 .learn-bubble {
@@ -75,19 +76,6 @@
 }
 .learn-pose { position: absolute; top: 0; inset-inline: 0; margin: auto; width: 100%; }
 .learn-pose > svg { display: block; width: 100%; height: auto; overflow: visible; }
-.learn-pose > .learn-weather, .learn-pose > .learn-reaction {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.learn-pose > [role="img"] { position: relative; }
-.learn-weather { visibility: hidden; }
-.learn-companion[data-rain] .learn-weather { visibility: visible; }
-/* Resize the SVG viewport so the glasses stay sharp during the rain. */
-.learn-companion[data-rain] .learn-pose { top: 55.5%; width: 65%; }
-.learn-canopy { transform-origin: -9px -72px; }
-.learn-umbrella { transform-origin: -52px 10px; }
-.learn-cloud { transform-origin: 0 -108px; }
 
 /* In a result card or above a narrow question, speak beside Blob. */
 .journey-card .learn-companion { max-width: 425px; flex-direction: row-reverse; }
@@ -105,7 +93,6 @@
     padding: 6px 0 10px;
   }
   .learn-stage .learn-blob { width: min(48%, 218px); }
-  .learn-stage .learn-companion[data-rain] .learn-pose { top: 49%; width: 68%; }
   .learn-stage .learn-caption { min-height: 0; width: 245px; justify-content: start; }
   .learn-stage .learn-bubble { font-size: 17px; border-radius: 20px; padding: 12px 16px; }
   .learn-stage .learn-bubble::after { left: -19px; bottom: 32%; transform: rotate(90deg); }
@@ -126,20 +113,6 @@
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-calm]) .learn-bubble { animation: learn-speak 240ms ease-out; }
   html:not([data-calm]) .learn-reaction { animation: learn-flash 380ms ease-out; }
-  html:not([data-calm]) .learn-companion[data-lock] .learn-blob { animation: learn-lock 280ms ease-in-out; }
-  html:not([data-calm]) .learn-pose { transition: top 410ms ease, width 410ms ease; }
-  html:not([data-calm]) .learn-weather { transition: visibility 0s 330ms; }
-  html:not([data-calm]) [data-rain] .learn-weather { transition-delay: 0s; }
-  html:not([data-calm]) .learn-cloud,
-  html:not([data-calm]) .learn-canopy,
-  html:not([data-calm]) .learn-umbrella {
-    transition: transform 300ms ease-in-out, opacity 250ms;
-  }
-  html:not([data-calm]) .learn-companion:not([data-rain]) .learn-cloud,
-  html:not([data-calm]) .learn-companion:not([data-rain]) .learn-umbrella { transform: scale(.1); opacity: 0; }
-  html:not([data-calm]) .learn-companion:not([data-rain]) .learn-canopy { transform: scaleX(.08) scaleY(1.4); }
-  html:not([data-calm]) [data-rain] .learn-canopy { transition-delay: 160ms; }
-  html:not([data-calm]) [data-rain] .learn-cloud g path { animation: learn-rain 710ms linear infinite; }
 }
 html[data-calm] .learn-companion * { transition: none !important; }
 @keyframes learn-speak {
@@ -148,13 +121,4 @@ html[data-calm] .learn-companion * { transition: none !important; }
 @keyframes learn-flash {
   from { opacity: 0; transform: scale(.65); }
   65% { transform: scale(1.08); }
-}
-@keyframes learn-lock {
-  36% { transform: translateY(6%) scale(1.08, .82); }
-  76% { transform: translateY(-3%) scale(.94, 1.09); }
-}
-@keyframes learn-rain {
-  0% { transform: translate(4px, -12px); opacity: 0; }
-  18%, 72% { opacity: 1; }
-  100% { transform: translate(-9px, 28px); opacity: 0; }
 }

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { createLearnLinePicker, type LearnSituation } from '../lib/learnLines'
-import { play, reduced } from './motion'
 
 // The picker belongs to the journey so it remembers prompts across retries.
 export function useLearnCompanion() {
@@ -18,17 +17,8 @@ export function useLearnCompanion() {
 
   useEffect(() => {
     if (!tap) return
-    const squish = !reduced() && button.current ? play(button.current, [
-      { transform: 'none' },
-      { transform: 'translateY(6%) scale(1.1,.78)', offset: .27 },
-      { transform: 'translateY(-6%) scale(.93,1.08)', offset: .6 },
-      { transform: 'none' },
-    ], 410) : undefined
     const timeout = window.setTimeout(() => setTap(''), 2400)
-    return () => {
-      squish?.cancel()
-      window.clearTimeout(timeout)
-    }
+    return () => window.clearTimeout(timeout)
   }, [tap])
 
   function watch(target: HTMLButtonElement, locking = false) {

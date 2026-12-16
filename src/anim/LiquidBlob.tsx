@@ -4,6 +4,7 @@ import { DEFAULT_LOOK, halfBridge, halfLens, itemFor, sides, type BlobLook } fro
 import { useAlar } from '../lib/store'
 import { BlobOutfit } from './BlobOutfit'
 import { mergeDuration, orbits, paintThought, pinchAt, releaseAt } from './thought'
+import type { LearnScene } from './learnScene'
 
 type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy' | 'reading' | 'focused' | 'sad' | 'tickled'
 type BlobProps = {
@@ -12,6 +13,7 @@ type BlobProps = {
   compact?: boolean
   followPointer?: boolean
   look?: BlobLook
+  learn?: LearnScene
   /** Normalized direction. Positive points right and down. Overrides the pointer. */
   lookAt?: { x: number; y: number }
 }
@@ -43,6 +45,7 @@ function rest() {
   return {
     left: restReach, right: restReach, leftY: 0, rightY: 0,
     x: 0, y: 0, tilt: 0, size: 1, strain: 0, gazeX: 0, gazeY: 0, hop: 0,
+    reading: 0, sad: 0,
   }
 }
 
@@ -73,6 +76,7 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean) {
   p.rightY = 1.5 * sin(t * 1.91 + .3)
   switch (state.mood) {
     case 'reading': {
+      p.reading = 1
       // Scan a line, then flick back to the start of the next one.
       const line = t % 2.4
       p.gazeX = -.32 + .64 * (smooth(line / 2) - smooth((line - 2) / .4))
@@ -92,6 +96,7 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean) {
       p.rightY -= 10
       break
     case 'sad':
+      p.sad = 1
       p.gazeY = .85
       p.y += 4
       p.strain = -.06
@@ -250,7 +255,7 @@ export function BlobPreview({ look }: { look: BlobLook }) {
 
 export function LiquidBlob({
   mood, compact = false, size = compact ? 52 : 120,
-  followPointer = false, lookAt, look,
+  followPointer = false, lookAt, look, learn,
 }: BlobProps) {
   const saved = useAlar(s => s.settings.look)
   const bodyId = useId()
@@ -290,7 +295,7 @@ export function LiquidBlob({
     }
   }, [track])
 
-  useMotionFrame((dt, reduced) => {
+  const wake = useMotionFrame((dt, reduced) => {
     const previous = motion.current.pose
     if (motion.current.mood !== mood) {
       const from = { ...previous }
@@ -317,9 +322,12 @@ export function LiquidBlob({
     const turnY = mass.current.turnY(clamp(target?.y ?? p.gazeY), dt, 15, 9, snap)
     const pitch = -.12 + .32 * clamp(turnY)
     const yaw = (.66 - 1.2 * pitch ** 2) * clamp(turnX)
-    const y = p.y + (1 - sy) * 25 * (1 - p.hop)
+    const press = learn?.press(dt, reduced) ?? 0
+    const y = p.y + (1 - sy) * 25 * (1 - p.hop) + 5 * press
+    const width = p.size * sx * (1 + .09 * press)
+    const height = p.size * sy * (1 - .18 * press)
     body.current!.setAttribute('transform',
-      `translate(${p.x} ${y}) rotate(${p.tilt}) scale(${p.size * sx} ${p.size * sy})`)
+      `translate(${p.x} ${y}) rotate(${p.tilt}) scale(${width} ${height})`)
 
     const orbiting = mood === 'thinking' && state.time >= releaseAt
     const returning = state.returningFrom >= 0 && state.time < mergeDuration
@@ -336,16 +344,21 @@ export function LiquidBlob({
     const faceY = 2 + faceRadius * sin(pitch)
     face.current!.setAttribute('transform', `translate(${faceX} ${faceY})`)
     head.current!.setAttribute('transform', `translate(${faceX * .32} ${faceY * .28})`)
+    learn?.paint(dt, reduced, { ...p, y, turnX, sx: width, sy: height }, drops.current!, restReach)
+    if (learn && outfit.extra === 'book') {
+      head.current!.firstElementChild!.setAttribute('opacity', String(1 - smooth(p.reading * 2)))
+    }
     sides.forEach((side, i) => {
       // Scale the far lens about its bridge joint, keeping the near lens full width.
       const width = side * yaw > 0 ? cos(yaw + side * lensOffset) / cos(lensOffset) : 1
       const lens = face.current!.children[i]
       const x = side * (halfBridge + halfLens * width)
       lens.setAttribute('transform', `translate(${x} 0) scale(${width} 1)`)
-      const droop = mood === 'sad' ? `rotate(${side * 24}) scale(1 ${outfit.eyes === 'default' ? -.65 : .8})` : ''
+      const sad = learn ? p.sad : Number(mood === 'sad')
+      const droop = sad ? `rotate(${side * 24 * sad}) scale(1 ${1 - sad * (outfit.eyes === 'default' ? 1.65 : .2)})` : ''
       lens.children[1].setAttribute('transform', `scale(1 ${open})${droop}`)
 
-      if (orbiting) return
+      if (orbiting || learn) return
       const reach = side < 0 ? p.left : p.right
       const lift = side < 0 ? p.leftY : p.rightY
       const angle = Math.atan2(lift, side * reach)
@@ -353,25 +366,38 @@ export function LiquidBlob({
       if (reach !== (side < 0 ? previous.left : previous.right)) path.setAttribute('d', arm(reach))
       path.setAttribute('transform', `rotate(${angle * 180 / PI})`)
     })
-  }, `${mood}/${lookAt?.x}/${lookAt?.y}`)
+  }, `${mood}/${lookAt?.x}/${lookAt?.y}/${learn?.raining}`)
 
+  const inLearn = !!learn
+  useEffect(() => {
+    if (!inLearn) return
+    // The shared frame sleeps in calm mode. Resume when Profile turns it off.
+    const observer = new MutationObserver(() => wake.current())
+    observer.observe(document.documentElement, { attributeFilter: ['data-calm'] })
+    return () => observer.disconnect()
+  }, [inLearn, wake])
+
+  const character = (
+    <g ref={body} id={bodyId} fill="var(--accent, #1737E0)">
+      <g ref={network} display="none">
+        <path fill="none" stroke="var(--accent, #1737E0)" strokeWidth={compact ? 2.8 : 1.6} />
+        <g>{orbits.map((_, i) => <circle key={i} r="1" />)}</g>
+      </g>
+      <circle r={radius} />
+      <g ref={drops}><path d={arm(restReach)} /><path d={arm(restReach)} /></g>
+      <BlobOutfit look={outfit} compact={compact} headRef={head} faceRef={face} />
+      {learn?.foreground}
+      {!learn && mood === 'reading' && outfit.extra !== 'book' && (
+        <g transform="translate(-36 -7) scale(1.5)" stroke="#10101b" strokeWidth="1.8" strokeLinejoin="round">
+          {itemFor('extra', 'book').art}
+        </g>
+      )}
+    </g>
+  )
   return (
     <svg ref={svg} role="img" aria-label={`Blob, ${mood}`} width={size} height={compact ? size * 34 / 52 : size * .64}
       viewBox={compact ? '-69 -45 138 90' : '-80 -51.2 160 102.4'} style={{ overflow: 'visible' }}>
-      <g ref={body} id={bodyId} fill="var(--accent, #1737E0)">
-        <g ref={network} display="none">
-          <path fill="none" stroke="var(--accent, #1737E0)" strokeWidth={compact ? 2.8 : 1.6} />
-          <g>{orbits.map((_, i) => <circle key={i} r="1" />)}</g>
-        </g>
-        <circle r={radius} />
-        <g ref={drops}><path d={arm(restReach)} /><path d={arm(restReach)} /></g>
-        <BlobOutfit look={outfit} compact={compact} headRef={head} faceRef={face} />
-        {mood === 'reading' && outfit.extra !== 'book' && (
-          <g transform="translate(-36 -7) scale(1.5)" stroke="#10101b" strokeWidth="1.8" strokeLinejoin="round">
-            {itemFor('extra', 'book').art}
-          </g>
-        )}
-      </g>
+      {learn ? <g ref={learn.stage}>{learn.sky}{character}</g> : character}
     </svg>
   )
 }
