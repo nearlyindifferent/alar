@@ -4,7 +4,7 @@ import { play, soundOn, type Sound } from '../lib/sound'
 // rapid taps don't stack voices. The two landings may overlap each other.
 const duration: Record<Sound, number> = {
   'logo-swell': 388, 'logo-shine': 292, 'drop-1': 202, 'drop-2': 199,
-  'blob-born': 133, tap: 63, pick: 95, back: 92, done: 501,
+  'blob-born': 133, tap: 63, pick: 280, back: 280, done: 501,
 }
 let until = 0
 let last: Sound | undefined

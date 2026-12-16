@@ -2,6 +2,7 @@
 // Muted by the sound switch (localStorage 'alar.sound' = '0'). Browsers only play after the first click or key press, so the
 // very first logo swell is silent unless the student has already touched the page; that is fine.
 
+// pick and back are softened (low-pass, gentle start and fade) from Kenney switch_006 and switch_007.
 export type Sound = 'logo-swell' | 'logo-shine' | 'drop-1' | 'drop-2' | 'blob-born' | 'tap' | 'pick' | 'back' | 'done'
 
 const cache = new Map<Sound, HTMLAudioElement>()
