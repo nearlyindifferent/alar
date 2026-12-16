@@ -165,11 +165,12 @@ const TOOLS = [
   ['hand', 'Move the board', I('M8 12V5.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V11m0-4.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-.5a6 6 0 01-5.1-2.8l-2.2-3.6a1.5 1.5 0 012.5-1.6L8 14')],
 ] as const
 
-type Props = { note: Source; subjectName: string; firstAsk?: string }
+// firstAsk/firstSpoken/firstFocus: what the student started on the subject's start page before this board existed.
+type Props = { note: Source; subjectName: string; firstAsk?: string; firstSpoken?: boolean; firstFocus?: number }
 
 /** A note is a board, and the board is the chat: write or draw anything, ask Blob at the bottom, and Blob writes its
  * answer (and diagrams) onto the board. Select something first to ask about just that part. Saves itself. */
-export default function Draw({ note, subjectName, firstAsk }: Props) {
+export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFocus }: Props) {
   const blobName = useAlar((s) => s.settings.blobName)
   // Wait for the hand font before the first scene is measured, or the first lines are cut off.
   const [initial] = useState(() => handFont(note.scene ?? plainMaths(note.text)).then(() => ({ elements: fit((note.scene ? JSON.parse(note.scene) : seed(note.text)) as ReturnType<typeof seed>), appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true,
@@ -358,6 +359,7 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
     return () => { clearInterval(tick); removeEventListener('keydown', key); delete document.documentElement.dataset.focus }
   }, [!!focus]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (focusRef.current) stopFocus(false) }, []) // leaving the board ends focus and keeps the minutes
+  useEffect(() => { if (firstFocus) setFocus({ planned: firstFocus, studied: 0, away: 0 }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!focusNote) return; const t = setTimeout(() => setFocusNote(''), 6000); return () => clearTimeout(t) }, [focusNote])
   const left = focus ? Math.max(0, Math.ceil(focus.planned * 60 - focus.studied)) : 0
 
@@ -367,7 +369,7 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
         excalidrawAPI={(x) => {
           api.current = x
           void refit(x)
-          if (firstAsk && !asked.current) { asked.current = true; setTimeout(() => void ask(firstAsk), 300) }
+          if (firstAsk && !asked.current) { asked.current = true; setTimeout(() => void ask(firstAsk, firstSpoken), 300) }
         }}
         initialData={initial}
         UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false }, tools: { image: false } }}

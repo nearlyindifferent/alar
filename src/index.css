@@ -906,3 +906,4 @@ html[data-focus] .ws-main { margin: 0; border-radius: 0; box-shadow: none; }
 .next-tier-bar { display: block; height: 8px; border-radius: 999px; background: var(--paper-2); overflow: hidden; }
 .next-tier-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .mark-grade { font-style: normal; font-weight: 700; font-size: 13px; min-width: 26px; padding: 2px 7px; border-radius: 8px; text-align: center; background: var(--paper-2); color: var(--ink); }
+.subject-home .focus-menu { bottom: auto; top: calc(100% + 10px); }

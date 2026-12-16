@@ -9,6 +9,7 @@ import { changeSubject, fitBoard, openSource } from '../anim/workspaceMotion'
 import { useAlar } from '../lib/store'
 import { addNote, addSource, updateNote } from '../lib/subjects'
 import { readFile } from '../lib/readFile'
+import { canListen, listen } from '../lib/voice'
 import { makeQuiz } from '../lib/blob'
 import { Rich } from '../components/Rich'
 import { ArrowUp, Close } from '../components/icons'
@@ -54,7 +55,7 @@ export function Home() {
   const [tips, setTips] = useState(() => !localStorage.getItem('alar.tips.seen'))
   const [learn, setLearn] = useState(false) // false: Blob waits in the middle; true: the Learn path
   const [reading, setReading] = useState(false) // a dropped file is being read
-  const [firstAsk, setFirstAsk] = useState<{ id: string; q: string } | null>(null) // a question asked before its board existed
+  const [firstAsk, setFirstAsk] = useState<{ id: string; q: string; spoken?: boolean; focus?: number } | null>(null) // started on the start page before its board existed
   const [parentView, setParentView] = useState(() => location.hash === '#parent')
   const shellRef = useRef<HTMLDivElement>(null)
   const bloom = useRef<Bloom | null>(null)
@@ -231,10 +232,10 @@ export function Home() {
     if (open === id) setOpen(rest[subTabs.indexOf(id) - 1] ?? rest[0] ?? null)
   }
   // Asking from the middle starts a new board named after the question; Blob answers on it.
-  const newBoard = (q: string) => {
+  const newBoard = (q: string, spoken = false, focus?: number) => {
     const id = addNote(sub.id)
-    updateNote(id, { title: q.length > 48 ? q.slice(0, 47).trimEnd() + '…' : q })
-    setFirstAsk({ id, q })
+    if (q) updateNote(id, { title: q.length > 48 ? q.slice(0, 47).trimEnd() + '…' : q })
+    setFirstAsk({ id, q, spoken, focus })
     openNote(id)
   }
 
@@ -297,7 +298,7 @@ export function Home() {
                 <input className="note-title" value={note.title} onChange={(e) => updateNote(note.id, { title: e.target.value })} aria-label="Board title" />
               </div>
               <Suspense fallback={<div className="draw" />}>
-                <Draw note={note} subjectName={sub.name} firstAsk={firstAsk?.id === note.id ? firstAsk.q : undefined} />
+                <Draw note={note} subjectName={sub.name} {...(firstAsk?.id === note.id ? { firstAsk: firstAsk.q || undefined, firstSpoken: firstAsk.spoken, firstFocus: firstAsk.focus } : {})} />
               </Suspense>
             </div>
           ) : (
@@ -322,19 +323,55 @@ export function Home() {
 }
 
 /** Opening a subject: Blob waits in the middle. Asking starts a new board with Blob's answer written on it. */
-function SubjectHome({ name, onAsk, onCustomise }: { name: string; onAsk: (t: string) => void; onCustomise: () => void }) {
+/** The same ask bar as a board: talk to Blob, start focus, read answers aloud. Anything started here opens a new board. */
+function SubjectHome({ name, onAsk, onCustomise }: { name: string; onAsk: (t: string, spoken?: boolean, focus?: number) => void; onCustomise: () => void }) {
   const blobName = useAlar((s) => s.settings.blobName)
   const [text, setText] = useState('')
+  const [voice, setVoice] = useState(() => localStorage.getItem('alar.voice') === '1') // shared with the board
+  const [hearing, setHearing] = useState<(() => void) | null>(null)
+  const [micError, setMicError] = useState('')
+  const [picking, setPicking] = useState(false)
+  const toggleVoice = () => { localStorage.setItem('alar.voice', voice ? '0' : '1'); setVoice(!voice) }
+  const talk = () => {
+    if (hearing) return hearing()
+    setMicError('')
+    setHearing(() => listen(setText, (t, err) => {
+      setHearing(null)
+      if (t) onAsk(t, true)
+      else if (err === 'not-allowed' || err === 'service-not-allowed') setMicError(`Allow the microphone to talk to ${blobName}.`)
+      else if (err && err !== 'aborted' && err !== 'no-speech') setMicError('Could not hear that. Try again, or type.')
+    }))
+  }
+  useEffect(() => () => hearing?.(), [hearing])
   return (
     <div className="subject-home">
       <div className="subject-brand" aria-hidden><AnimatedLogo size={22} play="still" /><span>alar</span></div>
       <button className="blob-btn" onClick={onCustomise} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}><LiquidBlob mood="idle" size={120} /></button>
       <h1>What shall we study in {name}?</h1>
       <form className="composer" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { onAsk(text.trim()); setText('') } }}>
-        <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={`Ask ${blobName} about ${name}`} aria-label={`Ask ${blobName}`} />
+        <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={hearing ? 'Listening...' : `Ask ${blobName} about ${name}`} aria-label={`Ask ${blobName}`} />
+        {canListen && (
+          <button type="button" className={`board-voice board-mic ${hearing ? 'on' : ''}`} onClick={talk} aria-pressed={!!hearing} aria-label={hearing ? 'Stop listening' : `Talk to ${blobName}`} title={hearing ? 'Listening... tap to stop' : `Talk to ${blobName}`}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3" /></svg>
+          </button>
+        )}
+        <span className="focus-pick">
+          <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="Focus mode" title="Focus mode: one board, no distractions">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z" /></svg>
+          </button>
+          {picking && (
+            <span className="focus-menu" role="menu">
+              <small>Focus on a new board for</small>
+              {[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); onAsk(text.trim(), false, m) }}>{m} min</button>)}
+            </span>
+          )}
+        </span>
+        <button type="button" className={`board-voice ${voice ? 'on' : ''}`} onClick={toggleVoice} aria-pressed={voice} aria-label="Read answers aloud" title="Read answers aloud">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={voice ? 'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11' : 'M4 10v4h3l5 4V6L7 10zM17 10l4 4M21 10l-4 4'} /></svg>
+        </button>
         <button className="round-send" disabled={!text.trim()} aria-label="Send"><ArrowUp /></button>
       </form>
-      <div className="warn">{blobName} answers on a new board you can draw on.</div>
+      <div className="warn">{micError && <b className="mic-error">{micError} </b>}{blobName} answers on a new board you can draw on.</div>
     </div>
   )
 }
