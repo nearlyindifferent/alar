@@ -7,6 +7,7 @@ import { DEFAULT_LOOK, halfBridge, halfLens, itemFor, sides, type BlobLook } fro
 import { useAlar } from '../lib/store'
 import { BlobOutfit } from './BlobOutfit'
 import { mergeDuration, orbits, paintThought, pinchAt, releaseAt } from './thought'
+import { paintTips, tipShapes, type TipStyle } from './tips'
 import type { LearnScene } from './learnScene'
 
 type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy' | 'reading' | 'focused' | 'sad' | 'tickled'
@@ -18,6 +19,9 @@ type BlobProps = {
   expressive?: boolean
   longQuestion?: boolean
   look?: BlobLook
+  tips?: TipStyle
+  /** Start a gallery preview this many seconds after the tips detach. */
+  initialThought?: number
   learn?: LearnScene
   /** Normalized direction. Positive points right and down. Overrides the pointer. */
   lookAt?: { x: number; y: number }
@@ -44,18 +48,18 @@ function idleGesture(t: number, tuck: boolean) {
   return (tuck ? -21 : 15) * start * snap
 }
 
-function initialMotion(mood: Mood) {
+function initialMotion(mood: Mood, time = 0) {
   return {
-    mood, time: 0, pose: rest(), from: rest(), changing: false,
+    mood, time, pose: rest(), from: rest(), changing: false,
     returningFrom: -1,
     jump: .12, curious: 0, tilt: -7,
     next: 1.65, side: 1, tuck: false, count: 0,
   }
 }
 
-function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean, expressive: boolean) {
+function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean, expressive: boolean, tips: TipStyle) {
   const p = rest()
-  const t = reduced ? 0 : state.time
+  const t = state.time
   const breath = sin(1.68 * t + .17 * sin(2.1 * t))
   p.size += .021 * breath
   p.y -= .83 * breath
@@ -149,6 +153,12 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean, expre
       p.right = 50 + 10 * pull - (1 - pull) * 4 * sin(5 * t)
       p.size *= .94 - .13 * pull
       p.x = 3 * burst * sin(49 * t)
+      if (tips === 'blackhole') {
+        const watch = smooth((t - releaseAt) / .78)
+        p.x -= 19 * watch
+        p.gazeX += 1.1 * watch
+        p.gazeY += .46 * watch
+      }
       p.tilt = -6 * (1 - pull) + 5 * burst * sin(36 * t)
       p.strain = burst * (.16 * sin(24 * t) - .04)
       break
@@ -242,6 +252,7 @@ export function BlobPreview({ look }: { look: BlobLook }) {
 
 export function LiquidBlob({
   mood, compact = false, size = compact ? 52 : 120,
+  tips = 'classic', initialThought,
   followPointer = false, lookAt, look, learn, expressive = false, longQuestion = false,
 }: BlobProps) {
   const saved = useAlar(s => s.settings.look)
@@ -254,7 +265,8 @@ export function LiquidBlob({
   const network = useRef<SVGGElement>(null)
   const drops = useRef<SVGGElement>(null)
   const fingertip = useRef<SVGCircleElement>(null)
-  const motion = useRef(initialMotion(mood))
+  const startTime = mood === 'thinking' && initialThought !== undefined ? releaseAt + initialThought : 0
+  const motion = useRef(initialMotion(mood, startTime))
   const mass = useRef(dynamics())
   const paused = useContext(MotionPaused)
   const gesture = useRef(gestures())
@@ -319,9 +331,9 @@ export function LiquidBlob({
     if (reduced) {
       state.changing = false
       state.returningFrom = -1
-      state.time = 0
+      state.time = startTime
     } else state.time += dt
-    const p = state.pose = poseAt(state, reduced, expressive)
+    const p = state.pose = poseAt(state, reduced, expressive, tips)
     if (reduced || paused || mood !== 'idle') gesture.current.clear()
     if (expressive && track && !reduced && mood === 'idle') {
       idle.current += dt
@@ -357,8 +369,10 @@ export function LiquidBlob({
     const returning = state.returningFrom >= 0 && state.time < mergeDuration
     if (orbiting || returning) {
       network.current!.removeAttribute('display')
-      paintThought(network.current!, orbiting ? state.time - releaseAt : state.returningFrom,
-        returning ? state.time : 0)
+      const elapsed = orbiting ? state.time - releaseAt : state.returningFrom
+      const back = returning ? state.time : 0
+      if (tips === 'classic') paintThought(network.current!, elapsed, back)
+      else paintTips(network.current!, tips, elapsed, back)
     } else if (!network.current!.hasAttribute('display')) network.current!.setAttribute('display', 'none')
     if (orbiting && !drops.current!.hasAttribute('display')) drops.current!.setAttribute('display', 'none')
     else if (!orbiting) drops.current!.removeAttribute('display')
@@ -397,13 +411,15 @@ export function LiquidBlob({
       const foreshorten = 1 - Math.max(0, depth) * .38 - (side > 0 ? .5 * push : 0)
       path.setAttribute('transform', `rotate(${angle * 180 / PI}) scale(${foreshorten} ${1 - depth * .23})`)
     })
-  }, `${mood}/${lookAt?.x}/${lookAt?.y}/${learn?.raining}`)
+  }, `${mood}/${lookAt?.x}/${lookAt?.y}/${learn?.raining}/${tips}`)
 
   const character = (
     <g ref={body} id={bodyId} fill="var(--accent, #1737E0)">
-      <g ref={network} display="none">
-        <path fill="none" stroke="var(--accent, #1737E0)" strokeWidth={compact ? 2.8 : 1.6} />
-        <g>{orbits.map((_, i) => <circle key={i} r="1" />)}</g>
+      <g key={tips} ref={network} display="none">
+        {tips === 'classic' ? <>
+          <path fill="none" stroke="var(--accent, #1737E0)" strokeWidth={compact ? 2.8 : 1.6} />
+          <g>{orbits.map((_, i) => <circle key={i} r="1" />)}</g>
+        </> : tipShapes(tips, compact)}
       </g>
       <circle r={radius} />
       <g ref={drops}><path d={arm(restReach)} /><path d={arm(restReach)} /></g>
