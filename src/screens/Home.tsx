@@ -13,9 +13,11 @@ import { accent } from '../lib/theme'
 import { Rich } from '../components/Rich'
 import { ArrowUp, Close } from '../components/icons'
 import { BlobSettings } from './BlobSettings'
+import { Journey } from './Journey'
 import { SubjectPage } from './SubjectPage'
 import { Subjects } from './Subjects'
 import { Quiz } from './Quiz'
+import { DEFAULT_RATING } from '../lib/journey'
 import type { Source } from '../lib/types'
 
 const Draw = lazy(() => import('./Draw'))
@@ -32,6 +34,7 @@ export function Home() {
   const [active, setActive] = useState('home')
   const [chapter, setChapter] = useState<Record<string, string | null>>({})
   const [quiz, setQuiz] = useState<Record<string, string | true>>({}) // subjectId -> topic, or true for mixed
+  const [journey, setJourney] = useState<Record<string, { chapter?: string } | undefined>>({}) // subjectId -> active chapter journey
   const [editing, setEditing] = useState<string | null>(null)
   const [custom, setCustom] = useState(false)
   const [split, setSplit] = useState<string | null | 'pick'>(null)
@@ -64,7 +67,11 @@ export function Home() {
     setTabs(rest)
     if (active === key) setActive(rest[tabs.indexOf(key) - 1] ?? 'home')
   }
-  const startQuiz = (subjectId: string, topic?: string) => { setQuiz((m) => ({ ...m, [subjectId]: topic ?? true })); openSubject(subjectId) }
+  const startQuiz = (subjectId: string, topic?: string) => {
+    setJourney((m) => ({ ...m, [subjectId]: undefined }))
+    setQuiz((m) => ({ ...m, [subjectId]: topic ?? true }))
+    openSubject(subjectId)
+  }
 
   // What Blob may talk about: the open note (its subject and chapter), else the open subject and chapter, else everything.
   const scopeSub = active === 'home' ? undefined : active === 'chat' ? lastScope.sub : subId
@@ -104,12 +111,17 @@ export function Home() {
       {n.kind === 'text' && <Suspense fallback={<div className="draw" />}><Draw key={n.id} note={n} /></Suspense>}
     </>
   )
+  const rating = typeof s.rating === 'number' ? s.rating : DEFAULT_RATING
   const nextUp = (
     <div className="next-strip">
       {blob(76)}
       <div className="grow">
         <span>Next up</span>
         <b>{next ? next.title : fresh ? `Learn: ${fresh.title}` : 'All caught up.'}</b>
+      </div>
+      <div className="next-rating" aria-label={`Rating ${rating}`}>
+        <span>Rating</span>
+        <b>{rating}</b>
       </div>
       {(next || fresh) && <button className="cap blue home-go" onClick={start}>Start</button>}
     </div>
@@ -175,11 +187,20 @@ export function Home() {
             <article className="note">{noteBody(note)}</article>
           </>
         ) : active.startsWith('s:') && sub ? (
-          quiz[subId] ? (
+          journey[subId] ? (
+            <Journey
+              key={`${subId}::${journey[subId]?.chapter ?? ''}`}
+              subjectId={subId}
+              chapter={journey[subId]?.chapter}
+              onClose={() => setJourney((m) => ({ ...m, [subId]: undefined }))}
+            />
+          ) : quiz[subId] ? (
             <Quiz key={subId} subjectId={subId} topic={quiz[subId] === true ? undefined : (quiz[subId] as string)} onClose={() => setQuiz((m) => ({ ...m, [subId]: '' }))} />
           ) : (
             <SubjectPage subjectId={subId} chapter={chapter[subId] ?? null} onChapter={(c) => setChapter((m) => ({ ...m, [subId]: c }))}
-              onQuiz={() => setQuiz((m) => ({ ...m, [subId]: true }))} onBack={() => setActive('home')}
+              onQuiz={() => setQuiz((m) => ({ ...m, [subId]: true }))}
+              onPlay={(ch) => setJourney((m) => ({ ...m, [subId]: { chapter: ch } }))}
+              onBack={() => setActive('home')}
               onOpen={(id) => { if (!s.sources.find((x) => x.id === id)?.text) setEditing(id); openNote(id) }} />
           )
         ) : chatting ? (

@@ -94,10 +94,13 @@ export function sampleState(now: number): AppState {
     ],
     focusLog: [{ subjectId: 'bio', minutes: 25, at: now - DAY }],
     archive: [],
+    journeys: {},
+    xp: 0,
+    rating: 800,
   }
 }
 
 export function emptyState(now: number): AppState {
   const s = sampleState(now)
-  return { ...s, settings: { ...s.settings, studentName: '', onboarded: false }, subjects: [], sources: [], tasks: [], attempts: [], marks: [], focusLog: [], questions: s.questions }
+  return { ...s, settings: { ...s.settings, studentName: '', onboarded: false }, subjects: [], sources: [], tasks: [], attempts: [], marks: [], focusLog: [], journeys: {}, xp: 0, rating: 800, questions: s.questions }
 }

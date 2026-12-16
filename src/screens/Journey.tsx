@@ -1,0 +1,607 @@
+import { useMemo, useState } from 'react'
+import { LiquidBlob } from '../anim/LiquidBlob'
+import { Rich } from '../components/Rich'
+import { Check } from '../components/icons'
+import {
+  ALL_NOTES_LABEL,
+  answerXp,
+  buildJourneyLevels,
+  currentLevelIndex,
+  DEFAULT_RATING,
+  formatDelta,
+  getJourney,
+  LEVEL_COUNT,
+  playJourneySound,
+  recordLevelFinish,
+  resetChapterJourney,
+  STARTING_HEARTS,
+  totalStars,
+  type LevelFinishResult,
+} from '../lib/journey'
+import { useAlar } from '../lib/store'
+
+type Props = {
+  subjectId: string
+  chapter?: string
+  onClose: () => void
+}
+
+type View = 'path' | 'read' | 'play' | 'level-done' | 'destination'
+
+function StarIcon({ filled, size = 18 }: { filled: boolean; size?: number }) {
+  return (
+    <svg
+      className={`journey-star ${filled ? 'on' : ''}`}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={filled ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.1 6.6 20l1-6.1-4.4-4.3 6.1-.9L12 3.2z" />
+    </svg>
+  )
+}
+
+function HeartIcon({ alive }: { alive: boolean }) {
+  return (
+    <svg
+      className={`journey-heart ${alive ? 'on' : 'lost'}`}
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill={alive ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M12 20.5s-7.5-4.7-9.2-9.2C1.7 8.4 3.6 5.5 6.8 5.5c2 0 3.7 1.1 5.2 2.8 1.5-1.7 3.2-2.8 5.2-2.8 3.2 0 5.1 2.9 4 5.8-1.7 4.5-9.2 9.2-9.2 9.2z" />
+    </svg>
+  )
+}
+
+function FlagIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg
+      className="journey-flag"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M5 21V4" />
+      <path d="M5 5h12l-2.5 4L17 13H5" />
+    </svg>
+  )
+}
+
+function LockIcon() {
+  return (
+    <svg
+      className="journey-lock"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="5" y="11" width="14" height="10" rx="2.5" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  )
+}
+
+function StarsRow({ count, size = 18, big = false }: { count: number; size?: number; big?: boolean }) {
+  return (
+    <div className={`journey-stars ${big ? 'big' : ''}`} aria-label={`${count} of 3 stars`}>
+      {[1, 2, 3].map((n) => (
+        <StarIcon key={n} filled={count >= n} size={size} />
+      ))}
+    </div>
+  )
+}
+
+/** Gamified 5-level chapter journey with reading cards, Duolingo-style play, and rating updates. */
+export function Journey({ subjectId, chapter, onClose }: Props) {
+  const s = useAlar((x) => x)
+  const sub = s.subjects.find((x) => x.id === subjectId)
+  const chapterLabel = chapter ?? ALL_NOTES_LABEL
+  const soundEnabled = s.settings.voice !== false
+  const rating = typeof s.rating === 'number' ? s.rating : DEFAULT_RATING
+  const totalXp = typeof s.xp === 'number' ? s.xp : 0
+  const journey = getJourney(s, subjectId, chapter)
+
+  const levels = useMemo(
+    () => buildJourneyLevels(s, subjectId, chapter),
+    // Rebuild only when notes or question bank change, not on every progress tick.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [subjectId, chapter, s.sources, s.questions],
+  )
+
+  const [view, setView] = useState<View>('path')
+  const [levelIdx, setLevelIdx] = useState(() => currentLevelIndex(journey))
+  const [qIdx, setQIdx] = useState(0)
+  const [picked, setPicked] = useState<number | null>(null)
+  const [hearts, setHearts] = useState(STARTING_HEARTS)
+  const [combo, setCombo] = useState(0)
+  const [maxCombo, setMaxCombo] = useState(0)
+  const [correct, setCorrect] = useState(0)
+  const [misses, setMisses] = useState(0)
+  const [earnedXp, setEarnedXp] = useState(0)
+  const [lastXp, setLastXp] = useState(0)
+  const [firstTry, setFirstTry] = useState(true)
+  const [result, setResult] = useState<LevelFinishResult | null>(null)
+
+  const activeIdx = currentLevelIndex(journey)
+  const allDone = journey.levels.every((l) => l.done)
+  const earnedStarsTotal = totalStars(journey)
+  const level = levels[levelIdx]
+  const currentQ = level?.questions[qIdx]
+
+  const beginLevel = (idx: number, isFirstTry = true, skipRead = false) => {
+    setLevelIdx(idx)
+    setQIdx(0)
+    setPicked(null)
+    setHearts(STARTING_HEARTS)
+    setCombo(0)
+    setMaxCombo(0)
+    setCorrect(0)
+    setMisses(0)
+    setEarnedXp(0)
+    setLastXp(0)
+    setFirstTry(isFirstTry)
+    setResult(null)
+    setView(skipRead ? 'play' : 'read')
+  }
+
+  const choose = (optIdx: number) => {
+    if (picked !== null || !currentQ) return
+    setPicked(optIdx)
+    if (optIdx === currentQ.answer) {
+      const nextCombo = combo + 1
+      const gain = answerXp(nextCombo)
+      setCombo(nextCombo)
+      setMaxCombo((m) => Math.max(m, nextCombo))
+      setCorrect((c) => c + 1)
+      setEarnedXp((x) => x + gain)
+      setLastXp(gain)
+      playJourneySound('correct', soundEnabled)
+    } else {
+      setCombo(0)
+      setMisses((m) => m + 1)
+      setHearts((h) => Math.max(0, h - 1))
+      setLastXp(0)
+      playJourneySound('wrong', soundEnabled)
+    }
+  }
+
+  const finishLevel = () => {
+    if (!level) return
+    const topic = chapter ?? level.questions[0]?.topic ?? ALL_NOTES_LABEL
+    const res = recordLevelFinish({
+      subjectId,
+      chapter,
+      levelIndex: level.index,
+      topic,
+      correct,
+      total: level.questions.length,
+      misses,
+      maxCombo,
+      earnedXp,
+      firstTry,
+    })
+    setResult(res)
+    if (res.passed) {
+      playJourneySound('done', soundEnabled)
+    }
+    if (res.passed && level.isDestination) {
+      setView('destination')
+    } else {
+      setView('level-done')
+    }
+  }
+
+  const advance = () => {
+    if (!level) return
+    if (hearts <= 0 || qIdx + 1 >= level.questions.length) {
+      finishLevel()
+    } else {
+      setQIdx((i) => i + 1)
+      setPicked(null)
+      setLastXp(0)
+    }
+  }
+
+  const handlePlayAgain = () => {
+    resetChapterJourney(subjectId, chapter)
+    setResult(null)
+    setLevelIdx(0)
+    setView('path')
+  }
+
+  const progressFraction =
+    view === 'read'
+      ? 0
+      : level && level.questions.length > 0
+        ? (qIdx + (picked !== null ? 1 : 0)) / level.questions.length
+        : 0
+
+  return (
+    <div className="journey" data-view={view}>
+      {view === 'path' && (
+        <div className="journey-path-screen">
+          <button className="quiz-x" onClick={onClose}>Back to {sub?.name ?? 'subject'}</button>
+          <header className="journey-head">
+            <div className="note-sub">{sub?.name}</div>
+            <h1>{chapterLabel}</h1>
+            <div className="journey-stats">
+              <span className="journey-pill">
+                <StarIcon filled size={14} /> {earnedStarsTotal} / {LEVEL_COUNT * 3} stars
+              </span>
+              <span className="journey-pill">Rating {rating}</span>
+              <span className="journey-pill">{totalXp} XP</span>
+            </div>
+          </header>
+
+          {!levels[0]?.questions.length ? (
+            <div className="journey-card journey-empty">
+              <h2>Not enough notes yet</h2>
+              <p className="quiz-why">Add a few sentences to your notes in {chapterLabel} so Blob can build questions for this journey.</p>
+              <button className="cap blue onb-go" onClick={onClose}>Back to {sub?.name ?? 'subject'}</button>
+            </div>
+          ) : (
+            <>
+              <ol className="journey-path" aria-label={`${chapterLabel} journey levels`}>
+                {levels.map((lvl, idx) => {
+                  const prog = journey.levels[idx]
+                  const status: 'done' | 'open' | 'locked' = prog.done
+                    ? 'done'
+                    : idx < journey.unlocked
+                      ? 'open'
+                      : 'locked'
+                  const isCurrent = idx === activeIdx
+                  const nodeClasses = [
+                    'journey-node',
+                    `step-${idx}`,
+                    status,
+                    isCurrent ? 'current' : '',
+                    lvl.isDestination ? 'destination' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+
+                  return (
+                    <li key={lvl.number} className={nodeClasses}>
+                      {idx < levels.length - 1 && (
+                        <span className={`journey-connector ${prog.done ? 'done' : ''}`} aria-hidden />
+                      )}
+                      {isCurrent && (
+                        <div className="journey-blob" aria-hidden>
+                          <LiquidBlob mood={allDone ? 'happy' : 'idle'} size={66} />
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        className="journey-node-btn"
+                        disabled={status === 'locked'}
+                        onClick={() => beginLevel(idx, true, false)}
+                        aria-label={`Level ${lvl.number}: ${lvl.title}, ${status}${prog.done ? `, ${prog.stars} of 3 stars` : ''}`}
+                      >
+                        <span className="journey-badge">
+                          {lvl.isDestination ? (
+                            <FlagIcon size={20} />
+                          ) : status === 'done' ? (
+                            <Check size={18} />
+                          ) : status === 'locked' ? (
+                            <LockIcon />
+                          ) : (
+                            lvl.number
+                          )}
+                        </span>
+                        <span className="journey-node-info">
+                          <span className="journey-node-title">
+                            Level {lvl.number} · {lvl.title}
+                          </span>
+                          <span className="journey-node-sub">
+                            {lvl.isDestination && status !== 'done'
+                              ? 'Destination · finish to earn your chapter rating'
+                              : status === 'done'
+                                ? 'Completed · tap to replay'
+                                : status === 'open'
+                                  ? 'Ready to play'
+                                  : 'Locked'}
+                          </span>
+                        </span>
+                        <StarsRow count={prog.stars} size={16} />
+                      </button>
+                    </li>
+                  )
+                })}
+              </ol>
+
+              <div className="journey-actions">
+                <button
+                  type="button"
+                  className="cap blue onb-go"
+                  onClick={() => beginLevel(activeIdx, true, false)}
+                >
+                  {allDone ? `Replay Level ${activeIdx + 1}` : `Play Level ${activeIdx + 1}`}
+                </button>
+                {allDone && (
+                  <button
+                    type="button"
+                    className="chip"
+                    onClick={() => setView('destination')}
+                  >
+                    View destination
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {(view === 'read' || view === 'play') && level && (
+        <div className="journey-stage">
+          <div className="journey-hud">
+            <button type="button" className="quiz-x journey-exit" onClick={() => setView('path')}>
+              Path
+            </button>
+            <div className="journey-bar" role="progressbar" aria-valuenow={Math.round(progressFraction * 100)} aria-valuemin={0} aria-valuemax={100}>
+              <span className="journey-bar-fill" style={{ transform: `scaleX(${progressFraction})` }} />
+            </div>
+            <div className="journey-hearts" aria-label={`${hearts} of ${STARTING_HEARTS} hearts left`}>
+              {Array.from({ length: STARTING_HEARTS }, (_, i) => (
+                <HeartIcon key={i} alive={i < hearts} />
+              ))}
+            </div>
+          </div>
+
+          {view === 'read' ? (
+            <div className="journey-card journey-reading">
+              <div className="note-sub">
+                Level {level.number} of {LEVEL_COUNT} · {level.title}
+              </div>
+              <h1>Quick read</h1>
+              <div className="journey-reading-body">
+                {level.reading.map((sentence, idx) => (
+                  <div key={idx} className="journey-reading-line">
+                    <Rich text={sentence} subjectId={subjectId} />
+                  </div>
+                ))}
+              </div>
+              <div className="journey-card-foot">
+                <button type="button" className="cap blue onb-go" onClick={() => setView('play')}>
+                  Start questions
+                </button>
+              </div>
+            </div>
+          ) : currentQ ? (
+            <div className="journey-card journey-question">
+              <div className="journey-counters">
+                <span>
+                  Level {level.number} · Question {qIdx + 1} of {level.questions.length}
+                </span>
+                <span className="grow" />
+                <span className={`journey-combo ${combo >= 2 ? 'hot' : ''}`}>Combo {combo}x</span>
+                <span className="journey-xp">+{earnedXp} XP</span>
+              </div>
+
+              <h2>
+                <Rich text={currentQ.q} subjectId={subjectId} />
+              </h2>
+
+              <div className="quiz-opts journey-opts">
+                {currentQ.options.map((opt, idx) => {
+                  const stateClass =
+                    picked === null
+                      ? ''
+                      : idx === currentQ.answer
+                        ? 'right'
+                        : idx === picked
+                          ? 'wrong'
+                          : 'dim'
+                  return (
+                    <button
+                      type="button"
+                      key={idx}
+                      className={`quiz-opt journey-opt ${stateClass}`}
+                      disabled={picked !== null}
+                      onClick={() => choose(idx)}
+                    >
+                      <Rich text={opt} subjectId={subjectId} />
+                    </button>
+                  )
+                })}
+              </div>
+
+              {picked !== null && (
+                <div className={`journey-feedback ${picked === currentQ.answer ? 'right' : 'wrong'}`}>
+                  <div className="journey-feedback-head">
+                    <b>{picked === currentQ.answer ? 'Correct.' : 'Not quite.'}</b>
+                    <span>
+                      {picked === currentQ.answer
+                        ? `+${lastXp} XP${combo >= 2 ? ` · ${combo}x combo` : ''}`
+                        : hearts === 0
+                          ? 'No hearts left'
+                          : '-1 heart'}
+                    </span>
+                  </div>
+                  <p className="quiz-why">
+                    <Rich text={currentQ.why} subjectId={subjectId} />
+                  </p>
+                  <button type="button" className="cap blue onb-go" onClick={advance}>
+                    {hearts <= 0
+                      ? 'See result'
+                      : qIdx + 1 < level.questions.length
+                        ? 'Next'
+                        : 'Finish level'}
+                  </button>
+                </div>
+              )}
+
+              <div className="quiz-origin">
+                {currentQ.origin === 'checked'
+                  ? 'Question checked by our team.'
+                  : 'Made from your notes.'}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      {view === 'level-done' && level && result && (
+        <div className="journey-stage">
+          <div className={`journey-card journey-result ${result.passed ? 'passed' : 'failed'}`}>
+            <div className="journey-result-blob">
+              <LiquidBlob mood={result.passed ? 'happy' : 'idle'} size={86} />
+            </div>
+            <div className="note-sub">
+              Level {level.number} of {LEVEL_COUNT} · {level.title}
+            </div>
+            <h1>
+              {result.passed
+                ? `Level ${level.number} complete`
+                : hearts <= 0
+                  ? 'Out of hearts'
+                  : 'Try this level again'}
+            </h1>
+            {result.passed ? (
+              <StarsRow count={result.stars} size={28} big />
+            ) : (
+              <p className="quiz-why">
+                {hearts <= 0
+                  ? 'You lost all 3 hearts. Give this level another go.'
+                  : `${correct} of ${level.questions.length} correct. Get at least 2 of 3 to pass.`}
+              </p>
+            )}
+
+            <div className="journey-summary">
+              <div className="journey-metric">
+                <span>Score</span>
+                <b>
+                  {correct} / {level.questions.length}
+                </b>
+              </div>
+              <div className="journey-metric">
+                <span>XP gained</span>
+                <b>+{result.earnedXp} XP</b>
+              </div>
+              <div className="journey-metric">
+                <span>Rating</span>
+                <b>
+                  {result.rating}{' '}
+                  <em className={`journey-delta ${result.delta >= 0 ? 'up' : 'down'}`}>
+                    {formatDelta(result.delta)}
+                  </em>
+                </b>
+              </div>
+              <div className="journey-metric">
+                <span>Best combo</span>
+                <b>{maxCombo}x</b>
+              </div>
+            </div>
+
+            {result.passed && level.number < LEVEL_COUNT && (
+              <p className="journey-unlock-note">Level {level.number + 1} is now unlocked.</p>
+            )}
+
+            <div className="journey-actions">
+              {result.passed && level.number < LEVEL_COUNT ? (
+                <button
+                  type="button"
+                  className="cap blue onb-go"
+                  onClick={() => beginLevel(level.index + 1, true, false)}
+                >
+                  Next level
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="cap blue onb-go"
+                  onClick={() => beginLevel(level.index, false, true)}
+                >
+                  Try again
+                </button>
+              )}
+              <button type="button" className="chip" onClick={() => setView('path')}>
+                Back to path
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {view === 'destination' && (
+        <div className="journey-stage">
+          <div className="journey-card journey-destination">
+            <div className="journey-dest-badge">
+              <FlagIcon size={22} />
+              <span>Destination</span>
+            </div>
+            <div className="journey-result-blob">
+              <LiquidBlob mood="happy" size={96} />
+            </div>
+            <div className="note-sub">
+              {sub?.name} · {chapterLabel}
+            </div>
+            <h1>Chapter complete</h1>
+            <p className="quiz-why">You finished all 5 levels of {chapterLabel}.</p>
+
+            <div className="journey-summary">
+              <div className="journey-metric">
+                <span>Stars total</span>
+                <b>
+                  {totalStars(result?.journey ?? journey)} / {LEVEL_COUNT * 3}
+                </b>
+              </div>
+              <div className="journey-metric">
+                <span>XP earned</span>
+                <b>+{(result?.journey ?? journey).xp} XP</b>
+              </div>
+              <div className="journey-metric">
+                <span>Rating</span>
+                <b>
+                  {result?.rating ?? rating}{' '}
+                  <em
+                    className={`journey-delta ${
+                      (result?.journey ?? journey).ratingDelta >= 0 ? 'up' : 'down'
+                    }`}
+                  >
+                    {formatDelta((result?.journey ?? journey).ratingDelta)}
+                  </em>
+                </b>
+              </div>
+            </div>
+
+            <div className="journey-actions">
+              <button type="button" className="cap blue onb-go" onClick={handlePlayAgain}>
+                Play again
+              </button>
+              <button type="button" className="chip" onClick={() => setView('path')}>
+                Back to path
+              </button>
+              <button type="button" className="chip" onClick={onClose}>
+                Back to {sub?.name ?? 'subject'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

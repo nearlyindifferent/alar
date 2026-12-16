@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FileGlyph } from '../anim/FileGlyph'
 import { addTask, toggleTask } from '../lib/actions'
+import { ALL_NOTES_LABEL, getJourney, LEVEL_COUNT } from '../lib/journey'
 import { addChapter, addNote, chaptersOf } from '../lib/subjects'
 import { useAlar } from '../lib/store'
 import { dragKey } from '../lib/nav'
@@ -17,11 +18,12 @@ type Props = {
   onChapter: (c: string | null) => void
   onOpen: (noteId: string) => void
   onQuiz: () => void
+  onPlay: (chapter?: string) => void
   onBack: () => void
 }
 
 /** One subject: its chapters and notes, its work with due dates, and a quiz. */
-export function SubjectPage({ subjectId, chapter, onChapter, onOpen, onQuiz, onBack }: Props) {
+export function SubjectPage({ subjectId, chapter, onChapter, onOpen, onQuiz, onPlay, onBack }: Props) {
   const s = useAlar((x) => x)
   const sub = s.subjects.find((x) => x.id === subjectId)
   const [work, setWork] = useState('')
@@ -55,21 +57,37 @@ export function SubjectPage({ subjectId, chapter, onChapter, onOpen, onQuiz, onB
             <button className="chip on">Add</button>
           </form>
         )}
-        {groups.map(([c, list]) => (c || list.length) ? (
-          <div key={c ?? '_'} className={`subj-group ${c && chapter === c ? 'on' : ''}`}>
-            {c && (
-              <button className="subj-chapter" onClick={() => onChapter(chapter === c ? null : c)} aria-pressed={chapter === c}>
-                {c}{chapter === c && <span> · Blob talks only about this chapter</span>}
-              </button>
-            )}
-            {list.map((n) => (
-              <button key={n.id} {...dragKey('n:' + n.id)} className="sb-row" onClick={() => onOpen(n.id)}>
-                <FileGlyph kind="file" /><span className="grow">{n.title}</span>
-              </button>
-            ))}
-            {c && !list.length && <div className="sb-empty">No notes in {c} yet.</div>}
-          </div>
-        ) : null)}
+        {groups.map(([c, list]) => {
+          if (!c && !list.length) return null
+          const prog = getJourney(s, subjectId, c)
+          const doneCount = prog.levels.filter((l) => l.done).length
+          return (
+            <div key={c ?? '_'} className={`subj-group ${c && chapter === c ? 'on' : ''}`}>
+              <div className="subj-group-head">
+                {c ? (
+                  <button className="subj-chapter" onClick={() => onChapter(chapter === c ? null : c)} aria-pressed={chapter === c}>
+                    {c}{chapter === c && <span> · Blob talks only about this chapter</span>}
+                  </button>
+                ) : (
+                  <span className="subj-chapter subj-chapter-static">{ALL_NOTES_LABEL}</span>
+                )}
+                <span className="grow" />
+                {doneCount > 0 && (
+                  <span className="subj-journey-progress">{doneCount}/{LEVEL_COUNT}</span>
+                )}
+                <button type="button" className="chip on journey-play-btn" onClick={() => onPlay(c)}>
+                  Play
+                </button>
+              </div>
+              {list.map((n) => (
+                <button key={n.id} {...dragKey('n:' + n.id)} className="sb-row" onClick={() => onOpen(n.id)}>
+                  <FileGlyph kind="file" /><span className="grow">{n.title}</span>
+                </button>
+              ))}
+              {c && !list.length && <div className="sb-empty">No notes in {c} yet.</div>}
+            </div>
+          )
+        })}
         {!notes.length && !chaptersOf(subjectId, s).length && <div className="sb-empty">No notes yet. Add one, or drop a file on the first-run screen.</div>}
       </section>
 

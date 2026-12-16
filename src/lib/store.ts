@@ -9,10 +9,16 @@ function load(): AppState {
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) {
-      const s = JSON.parse(raw) as AppState
+      const s = JSON.parse(raw) as Partial<AppState>
       if (s.version === 1) {
         const cutoff = Date.now() - ARCHIVE_DAYS * 86_400_000
-        return { ...s, archive: s.archive.filter((a) => a.archivedAt > cutoff) }
+        return {
+          ...(s as AppState),
+          archive: Array.isArray(s.archive) ? s.archive.filter((a) => a.archivedAt > cutoff) : [],
+          journeys: s.journeys && typeof s.journeys === 'object' ? s.journeys : {},
+          xp: typeof s.xp === 'number' && Number.isFinite(s.xp) ? s.xp : 0,
+          rating: typeof s.rating === 'number' && Number.isFinite(s.rating) ? s.rating : 800,
+        }
       }
     }
   } catch {

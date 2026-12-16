@@ -75,6 +75,23 @@ export interface Settings {
   onboarded: boolean
 }
 
+export interface JourneyLevelProgress {
+  done: boolean
+  stars: 0 | 1 | 2 | 3
+  bestScore: number
+  attempts: number
+}
+
+export interface ChapterJourney {
+  subjectId: string
+  chapter?: string // undefined means "All notes"
+  unlocked: number // 1..5
+  levels: JourneyLevelProgress[] // length 5
+  xp: number
+  ratingDelta: number
+  completedAt?: number
+}
+
 export interface AppState {
   version: 1
   settings: Settings
@@ -86,4 +103,7 @@ export interface AppState {
   marks: Mark[]
   focusLog: { subjectId: string | null; minutes: number; at: number }[]
   archive: ArchivedItem[]
+  journeys: Record<string, ChapterJourney>
+  xp: number
+  rating: number
 }
