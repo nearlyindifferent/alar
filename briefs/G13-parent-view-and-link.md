@@ -6,15 +6,22 @@ Read `BRAND.md` first. Design philosophy: calm like Apple Notes, lots of white, 
 
 ## Part 1: the parent view (`src/screens/Parent.tsx`, `src/styles/parent.css`)
 
-Areeb (Grade 8, the designer) says the parent view is mediocre. His notes:
+Areeb (Grade 8, the designer) says the parent view is mediocre and over-built. Make it **simple**. His words: "Make the entire interface white... make it simple. We don't need to do that much. Parents do not care."
 
-- **Keep:** the "Ask Blob about {student}" chat (it answers from `askAboutStudent` in `src/lib/blob.ts`), the line "Blob answers from what is in Alar. AI can make mistakes.", hours studied, and the sample-data notice.
-- **Blob is over-built:** Blob sits in a white rounded box, and the chat is a big blue-tinted panel. Remove the white box around Blob, drop the blue tint (neutral, like the rest of the app), and cut anything that is not needed. Blob should look as simple as he does on the rest of the app.
-- **Dates:** replace "Week of Dec 14 – Dec 20, 2026" with plain number dates: `14/12/2026 – 20/12/2026` (day/month/year). Use the same number format for dates everywhere in the parent view.
-- **Our logo:** show the alar logo (`AnimatedLogo` from `src/anim/AnimatedLogo.tsx`, `play="still"` or `intro`) with the word alar at the top left, like the start page's top bar.
-- **Calendar:** show a simple month calendar with the student's deadlines (tests, exams, homework) and Blob's study sessions, read only. Reuse what `src/lib/calendar.ts` already gives you; do not invent a second calendar model.
-- **Improvements:** a section that lets the parent see how the student is improving over time: focus hours per week for the last several weeks, and each subject's marks over time (first to latest, with the change). Plain, readable bars or a simple line; numbers labelled; no chart library.
-- Keep the page short and calm. Order: logo bar, student name and date range, Ask Blob, This week (hours studied and work on time), Improvements, Calendar, Grades.
+- **All white.** One plain white page, like the rest of Alar. No tinted panels, no grey or blue card backgrounds, no boxes inside boxes. Separate sections with space and a thin line at most.
+- **Blob is live and interactive**, the same Blob as everywhere else. Use `LiquidBlob` (`src/anim/LiquidBlob.tsx`) at a good size with `followPointer`, so he looks at the cursor and moves when he talks (mood `thinking` while waiting, `talking` or `happy` when an answer arrives). **No white box, card or circle behind him.** Nothing around Blob at all.
+- **Keep:**
+  - the Ask Blob chat (`askAboutStudent` in `src/lib/blob.ts`), plain: Blob, his messages as plain text, the idea chips and one input;
+  - the line "Blob answers from what is in Alar. AI can make mistakes.";
+  - hours studied;
+  - the sample-data notice.
+- **Add, small and simple:**
+  - the alar logo (`AnimatedLogo`) with the word alar at the top left;
+  - plain number dates, `14/12/2026 – 20/12/2026`, everywhere on the page;
+  - a compact read-only month calendar with deadlines and study sessions (reuse `src/lib/calendar.ts`);
+  - an Improvements line or two per subject: first mark, latest mark, and the change, for example `Physics 71% to 64% (down 7)`, plus focus hours this week against last week.
+- **Cut** everything else: extra stat cards, big charts, decorative panels. Fewer words.
+- **Order:** logo bar; student name and dates; Blob and the chat; This week (hours studied, work on time); Improvements; Calendar.
 
 ## Part 2: link a parent with a QR code or a short code
 
@@ -62,7 +69,7 @@ Today the parent view only works on the student's own device. Make it work on th
   - anything in `src/anim/`.
 
   If `#parent` routing lives in `src/screens/Home.tsx`, add your route in `src/App.tsx` (or the top-level component) instead, and report it.
-- **Also do not touch:** `src/audit/` and `attic/`, where another Neon run is working.
+- **Also do not touch:** `src/audit/` and `attic/`. Claude is fixing bugs in `src/lib/calendar.ts`, `planner.ts`, `actions.ts`, `journey.ts`, `check.ts`, `store.ts`, `theme.ts`, `voice.ts`, `sample.ts`, `profile.ts` and `src/screens/Work.tsx` right now: read them, never edit them.
 - Do not call paid APIs (OpenRouter, ElevenLabs, gemini-api). Do not read or print `.env`. Do not restart the brain on 8791; Claude will. Run your own copy on another port to test the endpoints, for example `PORT=8799`. Note that `PORT` also turns on hosted mode, so check what that changes.
 - No emoji. Do not commit.
 - `npx tsc -b`, `npx vitest run` and `npx vite build` must pass.
