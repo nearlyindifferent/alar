@@ -33,6 +33,49 @@ function SearchIcon() {
   )
 }
 
+function PanelHideIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="4" width="18" height="16" rx="3.5" />
+      <path d="M9 4v16" />
+      <path d="M16 9.5L13.5 12 16 14.5" />
+    </svg>
+  )
+}
+
+function ChevronIcon() {
+  return (
+    <svg className="src-group-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  )
+}
+
+const FOLD_KEY_PREFIX = 'alar.chapters.folded.'
+const OTHER_CHAPTER_KEY = '__other__'
+
+function readFoldedChapters(subjectId: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(FOLD_KEY_PREFIX + subjectId)
+    if (!raw) return new Set()
+    const parsed: unknown = JSON.parse(raw)
+    if (Array.isArray(parsed)) {
+      return new Set(parsed.filter((item): item is string => typeof item === 'string'))
+    }
+  } catch {
+    /* ignore storage issues */
+  }
+  return new Set()
+}
+
+function writeFoldedChapters(subjectId: string, folded: Set<string>) {
+  try {
+    localStorage.setItem(FOLD_KEY_PREFIX + subjectId, JSON.stringify([...folded]))
+  } catch {
+    /* ignore storage issues */
+  }
+}
+
 function taskKindInfo(t: Task, blobName: string): { label: string; tone: 'test' | 'study' | 'work' } {
   const kind = normalizeTaskKind(t.kind)
   if (t.fromTask) return { label: `${blobName}'s study session`, tone: 'study' }
@@ -49,25 +92,59 @@ type SourcesProps = {
   open?: string
   learning: boolean
   reading?: boolean
+  panelOpen?: boolean
   onAddFile?: (file?: File) => void
   onLearn: () => void
   onOpen: (noteId: string, row: HTMLElement) => void
   onBack: () => void
+  onHide?: () => void
 }
 
 /** The left panel inside a subject: back to My subjects, the Learn path, the sources (notes and files), and what is due. */
-export function Sources({ subjectId, open, learning, reading = false, onAddFile, onLearn, onOpen, onBack }: SourcesProps) {
+export function Sources({ subjectId, open, learning, reading = false, panelOpen = true, onAddFile, onLearn, onOpen, onBack, onHide }: SourcesProps) {
   const s = useAlar((x) => x)
   const sub = s.subjects.find((x) => x.id === subjectId)
   const fileRef = useRef<HTMLInputElement>(null)
   const [q, setQ] = useState('')
   const [work, setWork] = useState('')
   const [newChapter, setNewChapter] = useState<string | null>(null)
+  const [foldedState, setFoldedState] = useState<{ subjectId: string; set: Set<string> }>(() => ({
+    subjectId,
+    set: readFoldedChapters(subjectId),
+  }))
+
+  const folded = foldedState.subjectId === subjectId ? foldedState.set : readFoldedChapters(subjectId)
+  const allNotes = s.sources.filter((x) => x.subjectId === subjectId)
+  const openNote = open ? allNotes.find((x) => x.id === open) : undefined
+  const openGroupKey = openNote ? (openNote.chapter ?? OTHER_CHAPTER_KEY) : null
+
   if (!sub) return null
+
+  const updateFolded = (mutate: (next: Set<string>) => boolean) => {
+    setFoldedState((prev) => {
+      const base = prev.subjectId === subjectId ? prev.set : readFoldedChapters(subjectId)
+      const next = new Set(base)
+      if (!mutate(next)) return prev.subjectId === subjectId ? prev : { subjectId, set: base }
+      writeFoldedChapters(subjectId, next)
+      return { subjectId, set: next }
+    })
+  }
+
+  const toggleChapter = (key: string, locked: boolean) => {
+    if (locked) return
+    updateFolded((next) => {
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return true
+    })
+  }
+
+  const unfoldChapter = (key: string) => {
+    updateFolded((next) => next.delete(key))
+  }
 
   const blobName = s.settings.blobName || 'Blob'
   const query = q.trim().toLowerCase()
-  const allNotes = s.sources.filter((x) => x.subjectId === subjectId)
   const notes = query
     ? allNotes.filter((x) => x.title.toLowerCase().includes(query) || (x.chapter?.toLowerCase().includes(query) ?? false))
     : allNotes
@@ -76,13 +153,30 @@ export function Sources({ subjectId, open, learning, reading = false, onAddFile,
     .map((c) => ({ name: c, items: notes.filter((n) => n.chapter === c) }))
     .filter((g) => !query || g.items.length > 0)
   const otherNotes = notes.filter((n) => !n.chapter)
+  const otherLocked = openGroupKey === OTHER_CHAPTER_KEY
+  const otherFolded = !otherLocked && !query && folded.has(OTHER_CHAPTER_KEY)
   const tasks = s.tasks
     .filter((t) => t.subjectId === subjectId)
     .sort((a, b) => Number(a.done) - Number(b.done) || a.due - b.due)
 
   return (
-    <nav className="ws-side" aria-label={`${sub.name} sources`}>
-      <button type="button" className="ws-back" onClick={onBack}>‹ My subjects</button>
+    <nav className={`ws-side ${panelOpen ? '' : 'is-closed'}`} aria-label={`${sub.name} sources`} inert={!panelOpen}>
+      <div className="ws-side-top">
+        <button type="button" className="ws-back" onClick={onBack}>‹ My subjects</button>
+        {onHide && (
+          <button
+            type="button"
+            className="side-hide-btn"
+            onClick={onHide}
+            aria-label="Hide panel"
+            aria-expanded={panelOpen}
+            title="Hide panel"
+            data-tip="Hide panel"
+          >
+            <PanelHideIcon />
+          </button>
+        )}
+      </div>
       <div className="ws-subj" style={{ color: accent(sub.color) }}><FileGlyph kind="folder" /><b>{sub.name}</b></div>
 
       <button type="button" className={`sb-row ws-learn ${learning ? 'on' : ''}`} onClick={onLearn}>
@@ -141,46 +235,91 @@ export function Sources({ subjectId, open, learning, reading = false, onAddFile,
       </div>
 
       <div className="sb-list">
-        {chapterGroups.map((group) => (
-          <section key={group.name} className="src-group" aria-label={group.name}>
-            <div className="src-group-head">
-              <h3 className="src-group-title">{group.name}</h3>
-              <button
-                type="button"
-                className="src-group-add"
-                onClick={(e) => onOpen(addNote(subjectId, group.name), e.currentTarget)}
-                aria-label={`New note in ${group.name}`}
-                title={`New note in ${group.name}`}
-              >
-                <PlusIcon size={13} />
-              </button>
-            </div>
-            <div className="src-group-items">
-              {group.items.map((n) => (
-                <button key={n.id} type="button" {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
-                  <FileGlyph kind="file" height={18} />
-                  <span className="grow">{n.title}</span>
-                  {n.kind === 'pdf' && <span className="src-kind-pill">PDF</span>}
+        {chapterGroups.map((group) => {
+          const locked = openGroupKey === group.name
+          const isFolded = !locked && !query && folded.has(group.name)
+          return (
+            <section key={group.name} className={`src-group ${isFolded ? 'is-folded' : ''} ${locked ? 'has-open' : ''}`} aria-label={group.name}>
+              <div className="src-group-head">
+                <h3 className="src-group-title">
+                  <button
+                    type="button"
+                    className="src-group-toggle"
+                    aria-expanded={!isFolded}
+                    aria-disabled={locked || undefined}
+                    title={locked ? 'Open note is in this chapter' : isFolded ? `Unfold ${group.name}` : `Fold ${group.name}`}
+                    onClick={() => toggleChapter(group.name, locked)}
+                  >
+                    <ChevronIcon />
+                    <span className="src-group-name">{group.name}</span>
+                    {isFolded && group.items.length > 0 && (
+                      <span className="src-group-count" aria-label={`${group.items.length} note${group.items.length === 1 ? '' : 's'}`}>
+                        {group.items.length}
+                      </span>
+                    )}
+                  </button>
+                </h3>
+                <button
+                  type="button"
+                  className="src-group-add"
+                  onClick={(e) => {
+                    unfoldChapter(group.name)
+                    onOpen(addNote(subjectId, group.name), e.currentTarget)
+                  }}
+                  aria-label={`New note in ${group.name}`}
+                  title={`New note in ${group.name}`}
+                >
+                  <PlusIcon size={13} />
                 </button>
-              ))}
-              {group.items.length === 0 && <div className="src-group-empty">No notes yet</div>}
-            </div>
-          </section>
-        ))}
+              </div>
+              <div className="src-group-body" inert={isFolded}>
+                <div className="src-group-items">
+                  {group.items.map((n) => (
+                    <button key={n.id} type="button" {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
+                      <FileGlyph kind="file" height={18} />
+                      <span className="grow">{n.title}</span>
+                      {n.kind === 'pdf' && <span className="src-kind-pill">PDF</span>}
+                    </button>
+                  ))}
+                  {group.items.length === 0 && <div className="src-group-empty">No notes yet</div>}
+                </div>
+              </div>
+            </section>
+          )
+        })}
 
         {otherNotes.length > 0 && (
-          <section className="src-group src-group-other" aria-label="Other notes">
+          <section className={`src-group src-group-other ${otherFolded ? 'is-folded' : ''} ${otherLocked ? 'has-open' : ''}`} aria-label="Other notes">
             <div className="src-group-head">
-              <h3 className="src-group-title">Other notes</h3>
-            </div>
-            <div className="src-group-items">
-              {otherNotes.map((n) => (
-                <button key={n.id} type="button" {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
-                  <FileGlyph kind="file" height={18} />
-                  <span className="grow">{n.title}</span>
-                  {n.kind === 'pdf' && <span className="src-kind-pill">PDF</span>}
+              <h3 className="src-group-title">
+                <button
+                  type="button"
+                  className="src-group-toggle"
+                  aria-expanded={!otherFolded}
+                  aria-disabled={otherLocked || undefined}
+                  title={otherLocked ? 'Open note is in this chapter' : otherFolded ? 'Unfold Other notes' : 'Fold Other notes'}
+                  onClick={() => toggleChapter(OTHER_CHAPTER_KEY, otherLocked)}
+                >
+                  <ChevronIcon />
+                  <span className="src-group-name">Other notes</span>
+                  {otherFolded && (
+                    <span className="src-group-count" aria-label={`${otherNotes.length} note${otherNotes.length === 1 ? '' : 's'}`}>
+                      {otherNotes.length}
+                    </span>
+                  )}
                 </button>
-              ))}
+              </h3>
+            </div>
+            <div className="src-group-body" inert={otherFolded}>
+              <div className="src-group-items">
+                {otherNotes.map((n) => (
+                  <button key={n.id} type="button" {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
+                    <FileGlyph kind="file" height={18} />
+                    <span className="grow">{n.title}</span>
+                    {n.kind === 'pdf' && <span className="src-kind-pill">PDF</span>}
+                  </button>
+                ))}
+              </div>
             </div>
           </section>
         )}

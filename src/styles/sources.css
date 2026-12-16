@@ -1,33 +1,187 @@
 /* =====================================================================
-   G9: Subject left panel (Sources + Coming up) & Blob-coloured Learn
-   NotebookLM-clear structure in Alar's flat, rounded, Space Grotesk look.
+   G9 + G10: Subject left panel (Sources + Coming up), foldable chapters,
+   clear Hide/Show panel controls, and calm Blob-tinted surface.
    ===================================================================== */
 
-/* Panel container */
+/* Smooth workspace transition when hiding/showing the left panel */
+.ws {
+  transition: background-color 260ms ease, gap 260ms ease, padding-right 260ms ease;
+}
+
+.ws-main {
+  transition:
+    margin 260ms cubic-bezier(0.22, 0.72, 0.3, 1),
+    border-radius 260ms cubic-bezier(0.22, 0.72, 0.3, 1),
+    box-shadow 260ms ease;
+}
+
+.ws-scrim {
+  display: none;
+}
+
+/* Panel container — lightly tinted with Blob's --accent (oklab avoids neutral pink cast) */
 .ws-side {
   width: 318px;
-  padding: 60px 14px 14px;
+  padding: 14px 14px 16px;
   gap: 8px;
-  background: #f2f2ef;
+  background: color-mix(in oklab, var(--accent) 7.5%, #f4f4f2);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 16%, rgb(0 0 0 / 0.06));
+  transition:
+    margin-left 280ms cubic-bezier(0.22, 0.72, 0.3, 1),
+    opacity 220ms ease,
+    visibility 280ms ease;
+  transition-behavior: allow-discrete;
 }
 
-.ws.side-open .side-btn {
-  left: 270px;
+.ws-side.is-closed {
+  margin-left: -318px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
-.ws-back {
-  top: 20px;
-  left: 14px;
-  padding: 10px 8px;
+/* Top bar inside the panel: Back to My subjects + obvious Hide panel control */
+.ws-side-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.ws-side .ws-back {
+  position: static;
+  top: auto;
+  left: auto;
+  padding: 8px 10px;
+  margin-left: -6px;
+  font-size: 14px;
   font-weight: 500;
+  color: color-mix(in oklab, var(--ink) 72%, var(--accent));
   border-radius: 10px;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
-.ws-back:hover {
-  background: rgb(0 0 0 / 0.045);
+.ws-side .ws-back:hover {
+  background: rgb(255 255 255 / 0.65);
+  color: var(--ink);
+}
+
+/* Clear NotebookLM-style Hide / Show panel buttons with instant tooltips */
+.side-hide-btn,
+.ws .side-btn.side-show-btn {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--accent) 16%, rgb(0 0 0 / 0.09));
+  background: rgb(255 255 255 / 0.8);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  gap: 0;
+  padding: 0;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 180ms ease,
+    transform 200ms cubic-bezier(0.22, 0.72, 0.3, 1);
+}
+
+.side-hide-btn:hover,
+.ws .side-btn.side-show-btn:hover {
+  background: #ffffff;
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+.side-hide-btn:active,
+.ws .side-btn.side-show-btn:active {
+  transform: scale(0.95);
+}
+
+.ws .side-btn.side-show-btn {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  z-index: 5;
+  width: 40px;
+  height: 40px;
+  background: #ffffff;
+  border-color: rgb(0 0 0 / 0.12);
+  box-shadow: 0 2px 10px -4px rgb(0 0 0 / 0.14);
+}
+
+.ws .side-btn.side-show-btn.is-hidden {
+  opacity: 0;
+  transform: translateX(-10px) scale(0.92);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+/* Hover / focus tooltip pills */
+.side-hide-btn::after,
+.ws .side-btn.side-show-btn::after {
+  content: attr(data-tip);
+  position: absolute;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 20;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.side-hide-btn::after {
+  top: calc(100% + 6px);
+  right: 0;
+  transform: translateY(-3px);
+}
+
+.side-hide-btn:hover::after,
+.side-hide-btn:focus-visible::after {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ws .side-btn.side-show-btn::after {
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px);
+}
+
+.ws .side-btn.side-show-btn:hover::after,
+.ws .side-btn.side-show-btn:focus-visible::after {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+@media (hover: none) {
+  .side-hide-btn::after,
+  .ws .side-btn.side-show-btn::after {
+    display: none;
+  }
+}
+
+/* Keep SubjectHome's alar brand mark clear of the Show panel button when panel is hidden */
+@media (min-width: 901px) {
+  .ws.side-closed .subject-brand {
+    left: 72px;
+  }
 }
 
 .ws-subj {
@@ -48,8 +202,8 @@
   gap: 10px;
   padding: 11px 14px;
   border-radius: 16px;
-  border: 1.5px solid color-mix(in oklch, var(--accent) 22%, transparent);
-  background: var(--accent-soft);
+  border: 1.5px solid color-mix(in oklab, var(--accent) 26%, transparent);
+  background: color-mix(in oklab, var(--accent) 12%, #ffffff);
   color: var(--accent-strong);
   font-size: 15px;
   font-weight: 600;
@@ -58,8 +212,8 @@
 }
 
 .ws-side .ws-learn:hover {
-  background: color-mix(in oklch, var(--accent) 14%, #fff);
-  border-color: color-mix(in oklch, var(--accent) 42%, transparent);
+  background: color-mix(in oklab, var(--accent) 18%, #ffffff);
+  border-color: color-mix(in oklab, var(--accent) 44%, transparent);
 }
 
 .ws-side .ws-learn:active {
@@ -96,13 +250,13 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--ink-2);
+  color: color-mix(in oklab, var(--ink) 68%, var(--accent));
 }
 
 .src-head-count {
   font-size: 12px;
-  font-weight: 500;
-  color: var(--ink-3);
+  font-weight: 600;
+  color: color-mix(in oklab, var(--ink) 56%, var(--accent));
   font-variant-numeric: tabular-nums;
 }
 
@@ -121,7 +275,7 @@
   min-height: 40px;
   padding: 8px 10px;
   border-radius: 999px;
-  border: 1px solid rgb(0 0 0 / 0.11);
+  border: 1px solid color-mix(in oklab, var(--accent) 16%, rgb(0 0 0 / 0.1));
   background: #fff;
   color: var(--ink);
   font-size: 13px;
@@ -164,7 +318,7 @@
 .src-search-icon {
   position: absolute;
   left: 12px;
-  color: var(--ink-3);
+  color: color-mix(in oklab, var(--ink) 52%, var(--accent));
   pointer-events: none;
   flex: none;
 }
@@ -174,8 +328,8 @@
   margin: 0;
   padding: 9px 32px 9px 34px;
   border-radius: 14px;
-  border: 1px solid transparent;
-  background: rgb(0 0 0 / 0.045);
+  border: 1px solid color-mix(in oklab, var(--accent) 14%, rgb(0 0 0 / 0.06));
+  background: rgb(255 255 255 / 0.68);
   font-size: 14px;
   transition: background-color 150ms ease, border-color 150ms ease;
 }
@@ -194,7 +348,7 @@
   border-radius: 50%;
   border: 0;
   background: none;
-  color: var(--ink-3);
+  color: var(--ink-2);
   display: grid;
   place-items: center;
   padding: 0;
@@ -205,7 +359,7 @@
   color: var(--ink);
 }
 
-/* Chapters as distinct soft cards with clear spacing */
+/* Chapters as distinct soft foldable cards */
 .ws-side .sb-list {
   display: flex;
   flex-direction: column;
@@ -215,19 +369,27 @@
 
 .src-group {
   background: #fff;
-  border: 1px solid rgb(0 0 0 / 0.06);
+  border: 1px solid color-mix(in oklab, var(--accent) 13%, rgb(0 0 0 / 0.06));
   border-radius: 18px;
-  padding: 8px 8px 6px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  transition: border-color 160ms ease, padding 180ms ease;
+}
+
+.src-group.is-folded {
+  padding: 5px 6px;
+}
+
+.src-group.has-open {
+  border-color: color-mix(in oklab, var(--accent) 30%, rgb(0 0 0 / 0.06));
 }
 
 .src-group-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 2px 6px 4px;
+  gap: 4px;
+  padding: 0;
 }
 
 .src-group-title {
@@ -241,6 +403,63 @@
   color: var(--ink);
 }
 
+.src-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.src-group-toggle:where(:not([aria-disabled="true"])):hover {
+  background: color-mix(in oklab, var(--accent) 7%, #f4f4f2);
+}
+
+.src-group-toggle[aria-disabled="true"] {
+  cursor: default;
+}
+
+.src-group-chevron {
+  flex: none;
+  color: var(--ink-2);
+  transform: rotate(0deg);
+  transition: transform 180ms cubic-bezier(0.22, 0.6, 0.35, 1), color 140ms ease;
+}
+
+.src-group.is-folded .src-group-chevron {
+  transform: rotate(-90deg);
+}
+
+.src-group.has-open .src-group-chevron {
+  color: var(--accent-strong);
+}
+
+.src-group-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.src-group-count {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 9%, #f2f2ef);
+  color: var(--ink-2);
+}
+
 .src-group-other .src-group-title {
   color: var(--ink-2);
 }
@@ -251,11 +470,12 @@
   height: 26px;
   border-radius: 50%;
   border: 0;
-  background: #f2f2ef;
+  background: color-mix(in oklab, var(--accent) 8%, #f2f2ef);
   color: var(--ink-2);
   display: grid;
   place-items: center;
   padding: 0;
+  margin-right: 2px;
   transition: background-color 150ms ease, color 150ms ease;
 }
 
@@ -264,10 +484,29 @@
   color: var(--accent-strong);
 }
 
+.src-group-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 210ms cubic-bezier(0.22, 0.6, 0.35, 1), opacity 160ms ease;
+}
+
+.src-group.is-folded .src-group-body {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
 .src-group-items {
+  overflow: hidden;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding-top: 2px;
+}
+
+.src-group.is-folded .src-group-items {
+  padding-top: 0;
 }
 
 .src-group .sb-row {
@@ -281,14 +520,14 @@
 }
 
 .src-group .sb-row:hover {
-  background: #f4f4f1;
+  background: color-mix(in oklab, var(--accent) 6%, #f4f4f2);
 }
 
 .src-group .sb-row.on {
   background: var(--accent-soft);
   color: var(--accent-strong);
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--accent) 28%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 28%, transparent);
 }
 
 .src-group .sb-row .grow {
@@ -309,7 +548,7 @@
 }
 
 .src-group .sb-row.on .src-kind-pill {
-  background: color-mix(in oklch, var(--accent) 16%, #fff);
+  background: color-mix(in oklab, var(--accent) 16%, #fff);
   color: var(--accent-strong);
 }
 
@@ -322,8 +561,8 @@
 .ws-side .sb-empty {
   padding: 14px 12px;
   border-radius: 16px;
-  background: rgb(255 255 255 / 0.7);
-  border: 1px dashed rgb(0 0 0 / 0.12);
+  background: rgb(255 255 255 / 0.78);
+  border: 1px dashed color-mix(in oklab, var(--accent) 22%, rgb(0 0 0 / 0.14));
   color: var(--ink-2);
   font-size: 13.5px;
   text-align: center;
@@ -338,17 +577,17 @@
   width: 100%;
   padding: 9px 12px;
   border-radius: 14px;
-  border: 1px dashed rgb(0 0 0 / 0.16);
-  background: transparent;
-  color: var(--ink-2);
+  border: 1px dashed color-mix(in oklab, var(--accent) 26%, rgb(0 0 0 / 0.18));
+  background: rgb(255 255 255 / 0.35);
+  color: color-mix(in oklab, var(--ink) 74%, var(--accent));
   font-size: 13px;
   font-weight: 500;
   transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
 }
 
 .src-new-chapter:hover {
-  border-color: var(--ink-3);
-  background: rgb(255 255 255 / 0.72);
+  border-color: var(--accent);
+  background: rgb(255 255 255 / 0.85);
   color: var(--ink);
 }
 
@@ -392,7 +631,7 @@
 .src-due-block {
   margin-top: 4px;
   background: #fff;
-  border: 1px solid rgb(0 0 0 / 0.06);
+  border: 1px solid color-mix(in oklab, var(--accent) 13%, rgb(0 0 0 / 0.06));
   border-radius: 20px;
   padding: 12px 10px 10px;
   display: flex;
@@ -426,7 +665,7 @@
 }
 
 .ws-side .src-due-item:hover {
-  background: #f4f4f1;
+  background: color-mix(in oklab, var(--accent) 6%, #f4f4f2);
 }
 
 .ws-side .src-due-item input {
@@ -530,7 +769,7 @@
   border-radius: 12px;
   padding: 9px 12px;
   border: 1px solid transparent;
-  background: #f4f4f1;
+  background: color-mix(in oklab, var(--accent) 5%, #f4f4f1);
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
@@ -545,10 +784,25 @@
   --unit: var(--accent);
 }
 
-/* High contrast mode */
+/* High contrast mode: crisp borders and calm, extra-light tint for max readability */
+html[data-contrast] .ws-side {
+  background: color-mix(in oklab, var(--accent) 4%, #f7f7f5);
+  box-shadow: 0 0 0 1.5px #5c5c5c;
+}
+
+html[data-contrast] .ws-side .ws-back,
+html[data-contrast] .src-head-label,
+html[data-contrast] .src-head-count,
+html[data-contrast] .src-group-count {
+  color: var(--ink);
+}
+
 html[data-contrast] .src-group,
 html[data-contrast] .src-due-block,
-html[data-contrast] .src-btn {
+html[data-contrast] .src-btn,
+html[data-contrast] .side-hide-btn,
+html[data-contrast] .ws .side-btn.side-show-btn,
+html[data-contrast] .ws-side .src-search-wrap .sb-search {
   border-color: #5c5c5c;
 }
 
@@ -557,20 +811,67 @@ html[data-contrast] .src-new-chapter {
   color: var(--ink);
 }
 
-/* Mobile (phone 390x844): panel covers screen cleanly */
+@keyframes ws-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* Mobile (phone 390x844): panel slides smoothly as an overlay drawer */
 @media (max-width: 700px) {
-  .ws-side {
-    position: absolute;
-    inset: 0 12px 0 0;
-    width: auto;
-    z-index: 6;
-    padding: 68px 14px 24px;
+  .ws.side-open {
+    gap: 0;
+    padding-right: 0;
   }
 
-  .ws.side-open .side-btn {
-    left: auto;
-    right: 34px;
-    z-index: 7;
+  .ws.side-open .ws-main {
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .ws-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: rgb(0 0 0 / 0.24);
+  }
+
+  .ws-side {
+    position: absolute;
+    inset: 0 24px 0 0;
+    width: auto;
+    max-width: 340px;
+    margin: 0;
+    border-radius: 0 24px 24px 0;
+    z-index: 6;
+    padding: 14px 14px 24px;
+    animation: ws-drawer-in 240ms cubic-bezier(0.22, 0.72, 0.3, 1);
+    transform: translateX(0);
+    transition:
+      transform 260ms cubic-bezier(0.22, 0.72, 0.3, 1),
+      opacity 200ms ease,
+      visibility 260ms ease;
+    transition-behavior: allow-discrete;
+  }
+
+  .ws-side.is-closed {
+    margin-left: 0;
+    transform: translateX(-105%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .ws .side-btn.side-show-btn {
+    top: 18px;
+    left: 16px;
+    width: 40px;
+    height: 40px;
   }
 
   .src-btn {
@@ -580,8 +881,23 @@ html[data-contrast] .src-new-chapter {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ws,
+  .ws-main,
+  .ws-side,
+  .side-hide-btn,
+  .ws .side-btn.side-show-btn,
+  .side-hide-btn::after,
+  .ws .side-btn.side-show-btn::after,
+  .src-group,
+  .src-group-body,
+  .src-group-chevron {
+    transition: none;
+  }
+
   .ws-side .ws-learn:active,
-  .src-btn:active {
+  .src-btn:active,
+  .side-hide-btn:active,
+  .ws .side-btn.side-show-btn:active {
     transform: none;
   }
 }
