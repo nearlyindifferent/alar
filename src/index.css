@@ -929,3 +929,6 @@ button.work-subj:hover { background: #f3f3f1; color: var(--ink); }
 .board-voice.on { color: var(--accent); background: var(--accent-soft); }
 .subject-home .warn { margin-top: -10px; }
 @media (max-width: 700px) { .toolbox { bottom: 170px; right: 12px; } .board-chips .chip { font-size: 12px; padding: 5px 10px; } }
+.subject-home-more { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+label.chip { cursor: pointer; }
+label.chip:has(input:disabled) { cursor: progress; color: var(--muted); }

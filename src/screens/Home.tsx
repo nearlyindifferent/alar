@@ -4,7 +4,8 @@ import { AnimatedLogo } from '../anim/AnimatedLogo'
 import { FileGlyph } from '../anim/FileGlyph'
 import { changeSubject, fitBoard, openSource } from '../anim/workspaceMotion'
 import { useAlar } from '../lib/store'
-import { addNote, updateNote } from '../lib/subjects'
+import { addNote, addSource, updateNote } from '../lib/subjects'
+import { readFile } from '../lib/readFile'
 import { Rich } from '../components/Rich'
 import { ArrowUp, Close } from '../components/icons'
 import { BlobSettings } from './BlobSettings'
@@ -29,6 +30,7 @@ export function Home() {
   const [page, setPage] = useState<'subjects' | 'work'>('subjects')
   const [tips, setTips] = useState(() => !localStorage.getItem('alar.tips.seen'))
   const [learn, setLearn] = useState(false) // false: Blob waits in the middle; true: the Learn path
+  const [reading, setReading] = useState(false) // a dropped file is being read
   const [firstAsk, setFirstAsk] = useState<{ id: string; q: string } | null>(null) // a question asked before its board existed
   useLayoutEffect(() => {
     if (open) document.querySelector('.ws .tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -88,6 +90,13 @@ export function Home() {
     openNote(id)
   }
 
+  // A file dropped anywhere in the subject (or picked) becomes a source. Scans and photos are read by Blob.
+  const takeFile = async (f?: File) => {
+    if (!f || reading) return
+    setReading(true)
+    try { openNote(addSource(sub.id, await readFile(f))) } catch { /* unreadable file: nothing added */ } finally { setReading(false) }
+  }
+
   const workspace = (
     <div className={`home ws ${side ? 'side-open' : ''}`}>
       <button className="side-btn" onClick={() => setSide(!side)} aria-label={side ? 'Hide sources' : 'Show sources'} aria-expanded={side}><span /><span /></button>
@@ -95,7 +104,9 @@ export function Home() {
         onLearn={() => { setOpen(null); setPlaying(null); setLearn(true); if (innerWidth <= 700) setSide(false) }}
         onOpen={(id, row) => openSource(row, () => openNote(id))} onBack={back} />}
 
-      <main className="ws-main">
+      <main className="ws-main" aria-busy={reading}
+        onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
+        onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void takeFile(e.dataTransfer.files[0]) } }}>
         <div className="tabs" role="tablist" aria-label="Open boards"
           onDragOver={(e) => { if (e.dataTransfer.types.includes('text/alar-tab')) e.preventDefault() }}
           onDrop={(e) => { const id = e.dataTransfer.getData('text/alar-tab'); if (id) openNote(id) }}>
@@ -133,7 +144,7 @@ export function Home() {
         ) : learn ? (
           <Learn subjectId={sub.id} onPlay={(c) => setPlaying({ chapter: c })} />
         ) : (
-          <SubjectHome name={sub.name} onAsk={newBoard} onLearn={() => setLearn(true)} onCustomise={() => setCustom(true)} />
+          <SubjectHome name={sub.name} reading={reading} onFile={takeFile} onAsk={newBoard} onLearn={() => setLearn(true)} onCustomise={() => setCustom(true)} />
         )}
       </main>
       {custom && <BlobSettings onClose={() => setCustom(false)} />}
@@ -143,7 +154,7 @@ export function Home() {
 }
 
 /** Opening a subject: Blob waits in the middle. Asking starts a new board with Blob's answer written on it. */
-function SubjectHome({ name, onAsk, onLearn, onCustomise }: { name: string; onAsk: (t: string) => void; onLearn: () => void; onCustomise: () => void }) {
+function SubjectHome({ name, reading, onFile, onAsk, onLearn, onCustomise }: { name: string; reading: boolean; onFile: (f?: File) => void; onAsk: (t: string) => void; onLearn: () => void; onCustomise: () => void }) {
   const blobName = useAlar((s) => s.settings.blobName)
   const [text, setText] = useState('')
   return (
@@ -155,7 +166,12 @@ function SubjectHome({ name, onAsk, onLearn, onCustomise }: { name: string; onAs
         <button className="round-send" disabled={!text.trim()} aria-label="Send"><ArrowUp /></button>
       </form>
       <div className="warn">Your question opens a new board. {blobName} writes the answer on it, and you can draw on it too.</div>
-      <button className="chip" onClick={onLearn}>Or play the Learn path</button>
+      <div className="subject-home-more">
+        <label className="chip">{reading ? `${blobName} is reading it…` : 'Add notes: PDF, photo or text'}
+          <input type="file" accept=".pdf,.txt,.md,image/*" hidden disabled={reading} onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = '' }} />
+        </label>
+        <button className="chip" onClick={onLearn}>Play the Learn path</button>
+      </div>
     </div>
   )
 }

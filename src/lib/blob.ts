@@ -81,6 +81,14 @@ async function callBrain(system: string, messages: { role: string; content: stri
   return (await r.json()) as { text: string; brain: 'openrouter' | 'codex' }
 }
 
+/** Write out everything in a scanned page or photo of notes as plain text. Throws BrainDown when offline. */
+export async function readImage(image: string): Promise<string> {
+  const r = await callBrain(
+    'You read scanned pages and photos of school notes. Write out all the text exactly as it appears, in reading order, as plain text. Write maths in plain form like x^2 and sqrt(x). Describe any diagram in one short line in square brackets. Output only the text.',
+    [{ role: 'user', content: 'Read this page.' }], false, true, image)
+  return r.text.trim()
+}
+
 /** image: a PNG data URL of the student's drawing, so Blob can read it. */
 export async function askBlob(text: string, subjectId?: string, chapter?: string, image?: string) {
   const s = getState()
