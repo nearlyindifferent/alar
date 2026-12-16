@@ -44,7 +44,7 @@ export function sourcesFor(s: AppState, subjectId?: string, chapter?: string) {
 }
 
 export function systemPrompt(s: AppState, subjectId?: string, chapter?: string) {
-  const srcs = sourcesFor(s, subjectId, chapter).slice(0, 8)
+  const srcs = sourcesFor(s, subjectId, chapter).filter((x) => x.text.trim().length > 20).slice(0, 8) // empty boards are not sources
   const plan = makePlan(s, Date.now())
   const subj = s.subjects.find((x) => x.id === subjectId)
   return [
@@ -244,8 +244,8 @@ What is already on the board:
 """${board.slice(-3000)}"""
 ${image ? 'The image shows their drawing (or the part they selected). Read handwriting, sums and diagrams in it.' : ''}
 Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}}.
-text: under 90 words, plain words, no markdown, no LaTeX (write x^2, sqrt(x), a/b).
-diagram: only when a picture helps (steps of a method, a cycle, cause and effect, parts of something). At most 6 nodes, labels under 5 words.`
+text: under 90 words, plain words, no markdown, no LaTeX (write x^2, sqrt(x), a/b). No [n] citation numbers on the board: say "your notes say" instead. Do not talk about sources being empty or missing; just teach.
+diagram: you are a visual tutor, so draw one whenever the answer has steps, a process, a cycle, cause and effect, a comparison, a classification or parts of something (most explanations do). Use null only for a single fact, a yes/no, a greeting or one short sum. Nodes are short labels (under 5 words) in reading order; edges show the order or the link, with a 1 to 3 word label when it helps ("leads to", "needs", "then"). Even when you teach with a guiding question instead of the full answer, still draw the diagram: it is the hint. At most 6 nodes. The text then explains the diagram in words; do not repeat every label.`
   try {
     const r = await callBrain(system, [{ role: 'user', content: question }], true, false, image)
     try {

@@ -28,10 +28,12 @@ const OR_MODEL = ENV.ALAR_MODEL || 'deepseek/deepseek-v4.1-flash-1214'
 // Fallback chain across models (not across accounts): if one is down or rate-limited, try the next.
 const TEXT_MODELS = [OR_MODEL, 'google/gemma-4-31b-it:free']
 // Drawings and scanned pages: cheap vision models, free Gemma first.
-const VISION_MODELS = (ENV.ALAR_VISION_MODELS || 'google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,google/gemma-3-12b-it').split(',')
-// Blob's voice. ALAR_ELEVEN=0 while building: the app falls back to the browser's own voice.
+const VISION_MODELS = (ENV.ALAR_VISION_MODELS || `${OR_MODEL},google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,google/gemma-3-12b-it`).split(',')
+// Blob's voice. ElevenLabs is paid per character, so it only voices the short lines of the Learn game (kind 'game').
+// Board answers use OpenRouter's speech models, free one first. Both off: the app uses the browser's own voice.
+const TTS_MODELS = [['fish-audio/s3-pro:free', undefined], ['hexgrad/kokoro-82m', 'af_heart']]
 const EL_KEY = ENV.ALAR_ELEVEN === '0' ? '' : ENV.ELEVENLABS_API_KEY || ''
-const EL_VOICE = ENV.ALAR_VOICE_ID || '21m00Tcm4TlvDq8ikWAM' // ponytail: a stock ElevenLabs voice; pick Blob's own later
+const EL_VOICE = ENV.ALAR_VOICE_ID || 'cgSgspJ2msm6clMCkdW9' // Jessica (premade: free-plan API keys cannot use library voices)
 const MAX_SPEAK = 1200 // characters per request, keeps each explanation cheap
 const MAX_TOKENS = 900 // ponytail: per-answer cap; set an OpenRouter key credit limit too
 const USE_CODEX = ENV.ALAR_CODEX !== '0'
@@ -118,14 +120,30 @@ const send = (res, code, obj) => {
 }
 
 http.createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/api/brain') return send(res, 200, { openrouter: !!OR_KEY, codex: USE_CODEX, model: OR_MODEL, voice: !!EL_KEY })
+  if (req.method === 'GET' && req.url === '/api/brain') return send(res, 200, { openrouter: !!OR_KEY, codex: USE_CODEX, model: OR_MODEL, voice: !!(EL_KEY || OR_KEY), gameVoice: !!EL_KEY })
   if (req.method === 'POST' && req.url === '/api/speak') {
-    if (!EL_KEY) return send(res, 503, { error: 'voice off' })
     let raw = ''
     for await (const c of req) { raw += c; if (raw.length > 8000) return send(res, 413, { error: 'too large' }) }
-    let text
-    try { text = String(JSON.parse(raw).text || '').slice(0, MAX_SPEAK).trim() } catch { return send(res, 400, { error: 'bad json' }) }
+    let text, kind
+    try { const b = JSON.parse(raw); text = String(b.text || '').slice(0, MAX_SPEAK).trim(); kind = b.kind } catch { return send(res, 400, { error: 'bad json' }) }
     if (!text) return send(res, 400, { error: 'no text' })
+    if (kind !== 'game' || !EL_KEY) {
+      for (const [model, voice] of OR_KEY ? TTS_MODELS : []) {
+        try {
+          const r = await fetch('https://openrouter.ai/api/v1/audio/speech', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${OR_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Alar' },
+            body: JSON.stringify({ model, input: text, response_format: 'mp3', ...(voice ? { voice } : {}) }),
+            signal: AbortSignal.timeout(30_000),
+          })
+          if (!r.ok) { console.error('speech', model, r.status, (await r.text()).slice(0, 200)); continue }
+          res.writeHead(200, { 'Content-Type': 'audio/mpeg' })
+          return res.end(Buffer.from(await r.arrayBuffer()))
+        } catch (e) { console.error('speech', model, e.message) }
+      }
+      return send(res, 503, { error: 'voice off' })
+    }
+    text = text.slice(0, 200) // ponytail: game lines only; caps what one ElevenLabs call can cost
     try {
       const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${EL_VOICE}?output_format=mp3_44100_128`, {
         method: 'POST',

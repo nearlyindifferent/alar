@@ -794,3 +794,7 @@ label.chip:has(input:disabled) { cursor: progress; color: var(--muted); }
 .top-nav button { white-space: nowrap; }
 @media (max-width: 440px) { .home-subjects .brand > span { display: none; } .top-nav button { padding: 8px 9px; font-size: 13px; } }
 .grade-row li.next em { font-family: inherit; }
+.board-mic.on { color: #fff; background: var(--accent); animation: listening 1.4s ease-in-out infinite; }
+@keyframes listening { 50% { box-shadow: 0 0 0 7px var(--accent-soft); } }
+@media (prefers-reduced-motion: reduce) { .board-mic.on { animation: none; } }
+.mic-error { font-weight: 500; color: var(--danger); }

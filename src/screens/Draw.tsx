@@ -8,7 +8,7 @@ import '../anim/board.css'
 import { askBoard, type Diagram } from '../lib/blob'
 import { uid, useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
-import { say } from '../lib/voice'
+import { canListen, listen, say } from '../lib/voice'
 import { ArrowUp } from '../components/icons'
 import type { Source } from '../lib/types'
 
@@ -71,12 +71,23 @@ export function answerElements(text: string, diagram: Diagram | undefined, x: nu
     const top = y + lines.length * 26 + 40
     const tag = uid()
     const id = (n: string) => `${tag}-${n}`
-    const W = 180, H = 74, GAP = 70, PER_ROW = 3
-    const at = (i: number) => ({ x: x + (i % PER_ROW) * (W + GAP), y: top + Math.floor(i / PER_ROW) * (H + GAP) })
+    // Rows of 3 that snake (the second row runs right to left), so a chain of steps wraps straight down.
+    // Gaps are wide enough for a short arrow label.
+    const W = 190, H = 74, GAP = 140, ROW_GAP = 100, PER_ROW = 3
+    const at = (i: number) => {
+      const row = Math.floor(i / PER_ROW), col = row % 2 ? PER_ROW - 1 - (i % PER_ROW) : i % PER_ROW
+      return { x: x + col * (W + GAP), y: top + row * (H + ROW_GAP) }
+    }
     diagram.nodes.forEach((n, i) => sk.push({ type: 'rectangle', id: id(n.id), ...at(i), width: W, height: H, strokeColor: BLOB_INK, backgroundColor: '#eef1ff', fillStyle: 'solid', roundness: { type: 3 }, label: { text: n.label, fontSize: 18, strokeColor: BLOB_INK } }))
     diagram.edges.forEach((e) => {
-      const a = at(diagram.nodes.findIndex((n) => n.id === e.from))
-      sk.push({ type: 'arrow', x: a.x + W, y: a.y + H / 2, strokeColor: BLOB_INK, start: { id: id(e.from) }, end: { id: id(e.to) }, ...(e.label ? { label: { text: e.label, fontSize: 14 } } : {}) })
+      // Draw each arrow from edge to edge toward its target: sideways within a row, up or down between rows.
+      const a = at(diagram.nodes.findIndex((n) => n.id === e.from)), b = at(diagram.nodes.findIndex((n) => n.id === e.to))
+      const side = a.y === b.y
+      const from = side ? { x: b.x > a.x ? a.x + W : a.x, y: a.y + H / 2 } : { x: a.x + W / 2, y: b.y > a.y ? a.y + H : a.y }
+      const to = side ? { x: b.x > a.x ? b.x : b.x + W, y: b.y + H / 2 } : { x: b.x + W / 2, y: b.y > a.y ? b.y : b.y + H }
+      const pad = 6 // a little air between the arrow and the boxes
+      const ux = Math.sign(to.x - from.x) * (side ? pad : 0), uy = Math.sign(to.y - from.y) * (side ? 0 : pad)
+      sk.push({ type: 'arrow', x: from.x + ux, y: from.y + uy, width: to.x - from.x - 2 * ux, height: to.y - from.y - 2 * uy, strokeColor: BLOB_INK, start: { id: id(e.from) }, end: { id: id(e.to) }, ...(e.label ? { label: { text: e.label, fontSize: 14 } } : {}) })
     })
   }
   return fit(convertToExcalidrawElements(sk as never))
@@ -123,7 +134,21 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
   const [voice, setVoice] = useState(() => localStorage.getItem('alar.voice') === '1')
   const [offline, setOffline] = useState(false)
 
-  const ask = async (question: string) => {
+  // Talking to Blob: speak, the words appear in the box, then Blob answers on the board and out loud.
+  const [hearing, setHearing] = useState<(() => void) | null>(null)
+  const [micError, setMicError] = useState('')
+  const talk = () => {
+    if (hearing) return hearing()
+    setMicError('')
+    setHearing(() => listen(setQ, (t, err) => {
+      setHearing(null)
+      if (t) void ask(t, true)
+      else if (err === 'not-allowed' || err === 'service-not-allowed') setMicError('Allow the microphone to talk to ' + blobName + '.')
+      else if (err && err !== 'aborted' && err !== 'no-speech') setMicError('Could not hear that. Try again, or type.')
+    }))
+  }
+
+  const ask = async (question: string, spoken = false) => {
     const a = api.current
     if (!a || !question.trim() || busy) return
     setQ(''); setBusy(true)
@@ -146,7 +171,7 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
     a.updateScene({ elements: [...a.getSceneElements(), ...ans], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
     motion.focus(a, ans)
     setOffline(reply.brain === 'rules')
-    if (voice) say(reply.text, () => {}, () => {})
+    if (voice || spoken) say(reply.text, () => {}, () => {})
     await motion.write(ans)
     setBusy(false)
   }
@@ -203,13 +228,18 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
         )}
         <form className="composer" onSubmit={(e) => { e.preventDefault(); void ask(q) }}>
           <span className="board-blob" ref={motion.home}><LiquidBlob mood={busy ? 'thinking' : 'idle'} size={44} compact /></span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={hearing ? 'Listening...' : busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy} />
+          {canListen && (
+            <button type="button" className={`board-voice board-mic ${hearing ? 'on' : ''}`} onClick={talk} disabled={busy} aria-pressed={!!hearing} aria-label={hearing ? 'Stop listening' : `Talk to ${blobName}`} title={hearing ? 'Listening... tap to stop' : `Talk to ${blobName}`}>
+              {I('M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3')}
+            </button>
+          )}
           <button type="button" className={`board-voice ${voice ? 'on' : ''}`} onClick={() => setVoice(!voice)} aria-pressed={voice} aria-label="Read answers aloud" title="Read answers aloud">
             {I(voice ? 'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11' : 'M4 10v4h3l5 4V6L7 10zM17 10l4 4M21 10l-4 4')}
           </button>
           <button className="round-send" disabled={!q.trim() || busy} aria-label="Send"><ArrowUp /></button>
         </form>
-        <div className="warn">{blobName} can make mistakes. Check important answers.{offline && ' Last answer: offline mode.'}</div>
+        <div className="warn">{micError && <b className="mic-error">{micError} </b>}{blobName} can make mistakes. Check important answers.{offline && ' Last answer: offline mode.'}</div>
       </div>
     </div>
   )

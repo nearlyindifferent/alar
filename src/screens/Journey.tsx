@@ -25,6 +25,11 @@ import {
 } from '../lib/journey'
 import { useAlar } from '../lib/store'
 import { accent } from '../lib/theme'
+import { say } from '../lib/voice'
+
+// Blob cheers in its ElevenLabs voice. A few fixed lines, so each is paid for once and then replayed from memory.
+const CHEERS = { 3: 'Perfect! Three stars.', 2: 'Level done. Two stars, nice!', 1: 'Level done. Keep going!', 0: 'Level done.' } as const
+const cheer = (line: string) => say(line, () => {}, () => {}, 'game')
 
 type Props = {
   subjectId: string
@@ -254,6 +259,10 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
     if (res.journey.unlocked > journey.unlocked) setUnlocked(true)
     if (res.passed) {
       playJourneySound('done', soundEnabled)
+    }
+    if (soundEnabled) {
+      cheer(res.passed && level.isDestination ? 'You reached the destination. Brilliant work!'
+        : res.passed ? CHEERS[res.stars] : hearts <= 0 ? 'Out of hearts. Have another go, you have got this.' : 'So close. Try that level again.')
     }
     if (res.passed && level.isDestination) {
       setUnlocked(false)
