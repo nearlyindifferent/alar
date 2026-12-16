@@ -878,9 +878,8 @@ html[data-focus] .ws-main { margin: 0; border-radius: 0; box-shadow: none; }
 .focus-line { position: fixed; top: 0; left: 0; right: 0; height: 4px; z-index: 50; }
 .focus-line::before { content: ''; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--left)); background: var(--accent); transition: transform 1s linear, background .6s; }
 .focus-line.late::before { background: #f08c00; }
-.focus-line button { position: absolute; top: 8px; left: 50%; transform: translate(-50%, -4px); display: flex; gap: 10px; align-items: center; padding: 6px 8px 6px 14px; border: 0; border-radius: 999px; background: #fff; box-shadow: 0 6px 20px -8px rgb(0 0 0 / .3); font: inherit; font-size: 13px; color: var(--ink-2); cursor: pointer; opacity: 0; transition: opacity .2s, transform .2s; }
-.focus-line:hover button, .focus-line button:focus-visible { opacity: 1; transform: translate(-50%, 0); }
-.focus-line::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 40px; } /* a taller hover zone than the line */
+.focus-line button { position: absolute; top: 8px; left: 50%; transform: translate(-50%, 0); display: flex; gap: 10px; align-items: center; padding: 6px 8px 6px 14px; border: 0; border-radius: 999px; background: #fff; box-shadow: 0 6px 20px -8px rgb(0 0 0 / .3); font: inherit; font-size: 13px; color: var(--ink-2); cursor: pointer; transition: box-shadow .2s; } /* always visible: the way out must never be hidden */
+.focus-line button:hover { box-shadow: 0 8px 24px -8px rgb(0 0 0 / .4); }
 .focus-line button b { padding: 3px 10px; border-radius: 999px; background: var(--paper-2); color: var(--ink); }
 .focus-end, .focus-note { position: fixed; top: 22px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; gap: 8px; align-items: center; padding: 10px 12px 10px 18px; border-radius: 999px; background: #fff; box-shadow: 0 10px 30px -10px rgb(0 0 0 / .3); font-size: 14px; }
 .focus-end p { margin: 0 6px 0 0; }
