@@ -1,10 +1,13 @@
-import { useState, type CSSProperties } from 'react'
-import { LiquidBlob } from '../anim/LiquidBlob'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { BlobPreview, LiquidBlob } from '../anim/LiquidBlob'
 import { useBlobMotion } from '../anim/blobMotion'
-import { setState, useAlar } from '../lib/store'
-import { THEMES, accent } from '../lib/theme'
+import { COSMETICS, DEFAULT_LOOK, itemFor, type BlobLook } from '../lib/blobLook'
+import { getState, setState, useAlar } from '../lib/store'
+import { THEMES, accent, applyTheme } from '../lib/theme'
 import type { Settings, ThemeName } from '../lib/types'
 import { Check, Close } from '../components/icons'
+import '../anim/blob.css'
 
 const STYLES: [Settings['answerStyle'], string][] = [
   ['socratic', 'Hints first, answer when you ask'],
@@ -12,51 +15,140 @@ const STYLES: [Settings['answerStyle'], string][] = [
   ['friendly', 'Warm, with encouragement'],
   ['critique', 'Checks your work and points out mistakes'],
 ]
-const tint = (t: ThemeName) => ({ '--accent': accent(t) }) as CSSProperties
+type Tab = keyof BlobLook | 'about'
+const tabs: [Tab, string][] = [
+  ['eyes', 'Eyes'], ['glasses', 'Glasses'], ['hair', 'Hair'],
+  ['hat', 'Hats'], ['extra', 'Extras'], ['about', 'About'],
+]
+const themes = Object.keys(THEMES) as ThemeName[]
 
-/** Tap Blob: it grows, and you change its name, colour, how it answers and its voice. Nothing saves until the tick. */
 export function BlobSettings({ onClose }: { onClose: () => void }) {
-  const saved = useAlar((s) => s.settings)
-  const [d, setD] = useState(saved)
+  const saved = useAlar(s => s.settings)
+  const [draft, setDraft] = useState(() => ({ ...saved, look: { ...DEFAULT_LOOK, ...saved.look } }))
+  const [tab, setTab] = useState<Tab>('eyes')
   const { ref, dismiss, fillColour } = useBlobMotion()
-  const save = () => { setState((s) => ({ ...s, settings: { ...s.settings, ...d, blobName: d.blobName.trim() || 'Blob' } })); onClose() }
+  const name = useRef<HTMLInputElement>(null)
+  const displayName = draft.blobName.trim() || 'Blob'
 
-  return (
-    <div ref={ref} className="bs" role="dialog" aria-label="Customise Blob" style={tint(d.theme)}>
-      <button className="bs-btn" onClick={() => dismiss(onClose)} aria-label="Cancel"><Close /></button>
-      <button className="bs-btn bs-ok" onClick={() => dismiss(save, saved.theme !== d.theme)} aria-label="Save"><Check /></button>
+  // Preview the app palette immediately. The store changes only on Save.
+  useLayoutEffect(() => {
+    applyTheme(draft.theme)
+    return () => applyTheme(getState().settings.theme)
+  }, [draft.theme])
+  useLayoutEffect(() => {
+    const previous = document.activeElement
+    ref.current!.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true })
+    return () => {
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
+    }
+  }, [ref])
+
+  function save() {
+    setState(s => ({ ...s, settings: { ...s.settings, ...draft, blobName: displayName } }))
+    onClose()
+  }
+
+  function keyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') dismiss(onClose)
+    if (event.key !== 'Tab') return
+    const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not([tabindex="-1"]), input')
+    const first = controls[0], last = controls[controls.length - 1]
+    if (event.target === (event.shiftKey ? first : last)) {
+      event.preventDefault()
+      const destination = event.shiftKey ? last : first
+      destination.focus()
+    }
+  }
+
+  function switchTab(event: KeyboardEvent<HTMLButtonElement>, i: number) {
+    const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }
+    if (!Object.hasOwn(next, event.key)) return
+    event.preventDefault()
+    const index = (next[event.key as keyof typeof next] + tabs.length) % tabs.length
+    setTab(tabs[index][0])
+    ref.current!.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index].focus()
+  }
+
+  // The subject workspace and the navigation rail have separate stacking contexts.
+  return createPortal(
+    <div ref={ref} className="bs wardrobe" role="dialog" aria-modal="true" aria-label="Customise Blob"
+      onKeyDown={keyDown} style={{ '--accent': accent(draft.theme) } as CSSProperties}>
+      <button className="bs-btn" onClick={() => dismiss(onClose)} aria-label="Cancel"><Close size={20} /></button>
+      <button className="bs-btn bs-ok" onClick={() => dismiss(save, saved.theme !== draft.theme)} aria-label="Save"><Check size={22} /></button>
 
       <div className="bs-hero">
-        <LiquidBlob mood="happy" size={300} />
-        <input className="bs-name" value={d.blobName} maxLength={20} onChange={(e) => setD({ ...d, blobName: e.target.value })} aria-label="Name" />
+        <LiquidBlob mood="idle" look={draft.look} size={400} followPointer />
+        <button className="bs-caption" aria-label="Edit name" onClick={() => {
+          setTab('about')
+          requestAnimationFrame(() => name.current?.select())
+        }}>
+          <span>{displayName}</span>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+            <path d="M4 16L16 4Q18 2 20 4T20 8L8 20 3 21ZM14 6L18 10" />
+          </svg>
+        </button>
       </div>
 
       <div className="bs-opts">
-        <h2>Colour</h2>
-        <div className="bs-grid">
-          {(Object.keys(THEMES) as ThemeName[]).map((t) => (
-            <button key={t} className={`bs-tile ${d.theme === t ? 'on' : ''}`} style={tint(t)}
-              onClick={e => { if (d.theme !== t) fillColour(e, () => setD({ ...d, theme: t })) }}
-              aria-label={THEMES[t].label} aria-pressed={d.theme === t}>
-              <LiquidBlob mood="idle" size={92} followPointer={false} />
+        <div className="bs-palette" role="group" aria-label="Colour">
+          {themes.map(t => (
+            <button key={t} className="bs-swatch" style={{ backgroundColor: accent(t) }}
+              onClick={e => { if (draft.theme !== t) fillColour(e, () => setDraft({ ...draft, theme: t })) }}
+              aria-label={THEMES[t].label} title={THEMES[t].label} aria-pressed={draft.theme === t}>
+              {draft.theme === t && <Check size={19} />}
             </button>
           ))}
         </div>
 
-        <h2>How {d.blobName.trim() || 'Blob'} answers</h2>
-        <div className="bs-list">
-          {STYLES.map(([k, why]) => (
-            <button key={k} className={`bs-row ${d.answerStyle === k ? 'on' : ''}`} onClick={() => setD({ ...d, answerStyle: k })} aria-pressed={d.answerStyle === k}>
-              <b>{k[0].toUpperCase() + k.slice(1)}</b><span>{why}</span>
+        <div className="bs-tabs" role="tablist" aria-label="Customise Blob">
+          {tabs.map(([id, label], i) => (
+            <button key={id} id={`bs-${id}`} role="tab" aria-selected={tab === id} aria-controls="bs-panel"
+              tabIndex={tab === id ? 0 : -1} onKeyDown={e => switchTab(e, i)} onClick={() => setTab(id)}>
+              {label}
             </button>
           ))}
         </div>
 
-        <h2>Voice</h2>
-        <button className={`bs-row ${d.voice ? 'on' : ''}`} onClick={() => setD({ ...d, voice: !d.voice })} aria-pressed={d.voice}>
-          <b>{d.voice ? 'On' : 'Off'}</b><span>Reads answers out loud</span>
-        </button>
+        <div role="tabpanel" id="bs-panel" aria-labelledby={`bs-${tab}`}>
+          {tab === 'about' ? (
+            <div className="bs-about">
+              <label>Name
+                <input ref={name} className="bs-name" value={draft.blobName} maxLength={20} placeholder="Blob"
+                  onChange={e => setDraft({ ...draft, blobName: e.target.value })} />
+              </label>
+              <h2>How {displayName} answers</h2>
+              <div className="bs-list">
+                {STYLES.map(([key, why]) => (
+                  <button key={key} className={`bs-row ${draft.answerStyle === key ? 'on' : ''}`}
+                    onClick={() => setDraft({ ...draft, answerStyle: key })} aria-pressed={draft.answerStyle === key}>
+                    <b>{key[0].toUpperCase() + key.slice(1)}</b><span>{why}</span>
+                  </button>
+                ))}
+              </div>
+              <h2>Voice</h2>
+              <button className={`bs-row ${draft.voice ? 'on' : ''}`} onClick={() => setDraft({ ...draft, voice: !draft.voice })} aria-pressed={draft.voice}>
+                <b>{draft.voice ? 'On' : 'Off'}</b><span>Reads answers out loud</span>
+              </button>
+            </div>
+          ) : (
+            <div className="bs-grid" key={tab}>
+              {COSMETICS[tab].map(item => {
+                const selected = item === itemFor(tab, draft.look[tab])
+                const preview = { ...DEFAULT_LOOK, [tab]: item.id }
+                if (tab === 'eyes') preview.glasses = 'none'
+                return (
+                  <button key={item.id} className={`bs-tile ${selected ? 'on' : ''}`} aria-pressed={selected}
+                    onClick={() => setDraft({ ...draft, look: { ...draft.look, [tab]: item.id } })}>
+                    <BlobPreview look={preview} />
+                    <span>{item.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

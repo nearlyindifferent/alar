@@ -26,7 +26,7 @@ export function useBlobMotion() {
   useLayoutEffect(() => {
     const dialog = ref.current!
     const home = document.querySelector('.blob-btn svg')
-    if (reduced() || !home) return
+    if (reduced() || !home) return () => finishWave.current?.()
     const blob = dialog.querySelector('.bs-hero svg')!
     const zoom = travel(blob, home)
     stagger(dialog.querySelector('.bs-opts')!.children, 150)
@@ -70,10 +70,6 @@ export function useBlobMotion() {
     const dialog = ref.current!
     const rect = tile.getBoundingClientRect()
     const { x, y } = event.detail ? { x: event.clientX, y: event.clientY } : centre(rect)
-    tile.style.setProperty('--tap-x', `${x - rect.x}px`)
-    tile.style.setProperty('--tap-y', `${y - rect.y}px`)
-    const radius = Math.hypot(Math.max(x - rect.left, rect.right - x), Math.max(y - rect.top, rect.bottom - y))
-    tile.style.setProperty('--fill-radius', `${radius}px`)
 
     // Reuse the live SVG geometry in the new colour. Both halves of the
     // wave follow the same pose, even while Blob is looking at the pointer.
@@ -85,7 +81,6 @@ export function useBlobMotion() {
     dialog.style.setProperty('--prior', dialog.style.getPropertyValue('--accent'))
     dialog.classList.add('bs-wave')
     flushSync(update)
-    tile.classList.add('filling')
 
     const box = svg.getBoundingClientRect()
     const wave = use.animate(circleFrames({ x, y }, box, svg.viewBox.baseVal.width / box.width), spread)
@@ -98,7 +93,6 @@ export function useBlobMotion() {
       use.remove()
       dialog.classList.remove('bs-wave')
       dialog.style.removeProperty('--prior')
-      tile.classList.remove('filling')
       finishWave.current = undefined
     }
     wave.onfinish = finishWave.current

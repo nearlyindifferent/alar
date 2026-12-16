@@ -1,5 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { liquidArm, smooth, spring, useMotionFrame } from './Gooey'
+import { DEFAULT_LOOK, halfBridge, halfLens, sides, type BlobLook } from '../lib/blobLook'
+import { useAlar } from '../lib/store'
+import { BlobOutfit } from './BlobOutfit'
+import { mergeDuration, orbits, paintThought, pinchAt, releaseAt } from './thought'
 
 type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy'
 type BlobProps = {
@@ -7,15 +11,13 @@ type BlobProps = {
   size?: number
   compact?: boolean
   followPointer?: boolean
+  look?: BlobLook
   /** Normalized direction. Positive points right and down. Overrides the pointer. */
   lookAt?: { x: number; y: number }
 }
 const { sin, cos, PI, exp } = Math
-const sides = [-1, 1]
 const radius = 34.3
 const restReach = 52.4
-const halfBridge = 3.6
-const halfLens = 9.75
 const lensOffset = Math.asin((halfBridge + halfLens) / radius)
 // Project the bridge on a smaller sphere to leave room for the frame at full turn.
 const faceRadius = 23
@@ -39,7 +41,7 @@ function arm(reach: number) {
 
 function rest() {
   return {
-    left: restReach, right: restReach, leftY: 0, rightY: 0, angle: 0,
+    left: restReach, right: restReach, leftY: 0, rightY: 0,
     x: 0, y: 0, tilt: 0, size: 1, strain: 0, gazeX: 0, gazeY: 0, hop: 0,
   }
 }
@@ -55,6 +57,7 @@ function idleGesture(t: number, tuck: boolean) {
 function initialMotion(mood: Mood) {
   return {
     mood, time: 0, pose: rest(), from: rest(), changing: false,
+    returningFrom: -1,
     jump: .12, curious: 0, tilt: -7,
     next: 1.65, side: 1, tuck: false, count: 0,
   }
@@ -110,17 +113,21 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean) {
       p.right += 1.5 * sin(5.5 * t - .7)
       p.rightY -= 9
       break
-    case 'thinking':
+    case 'thinking': {
       p.gazeX = -.47 + .14 * sin(1.95 * t)
       p.gazeY = -.6
-      // Release on the wide axis and gather at the poles so the orbit
-      // stays inside the same short frame, including in the app's mini pill.
-      p.angle = reduced ? -.55 : 1.95 * t + .1 * sin(3.9 * t)
-      p.leftY = p.rightY = 0
-      p.left = reduced ? 62 : 51 + 15 * cos(3.9 * t - .65)
-      p.right = reduced ? 48 : 51 + 15 * cos(3.9 * t + .65)
-      p.size = .84 * p.size + .026 * (102 - p.left - p.right) / 30
+      const pull = smooth((t - pinchAt) / (releaseAt - pinchAt))
+      const burst = pull * (1 - smooth((t - releaseAt) / .64))
+      p.leftY = (1 - pull) * (-10 + 4 * sin(4 * t))
+      p.rightY = (1 - pull) * (6 - 3 * sin(4 * t))
+      p.left = 50 + 10 * pull + (1 - pull) * 4 * sin(5 * t)
+      p.right = 50 + 10 * pull - (1 - pull) * 4 * sin(5 * t)
+      p.size *= .94 - .13 * pull
+      p.x = 3 * burst * sin(49 * t)
+      p.tilt = -6 * (1 - pull) + 5 * burst * sin(36 * t)
+      p.strain = burst * (.16 * sin(24 * t) - .04)
       break
+    }
     case 'talking': {
       const beat = 14 * t + .7 * sin(5.6 * t)
       const voice = .65 + .35 * sin(3.8 * t)
@@ -146,11 +153,18 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean) {
   }
   if (state.changing && !reduced) {
     // Keep the current pose when interrupted, including halfway through an orbit.
-    const weight = smooth(t / .36)
+    const returning = state.returningFrom >= 0
+    const weight = smooth(t / (returning ? .52 : .36))
     for (const key of Object.keys(p) as (keyof typeof p)[]) {
       p[key] = state.from[key] + (p[key] - state.from[key]) * weight
     }
-    if (weight === 1) state.changing = false
+    if (returning) {
+      const regrow = smooth((t - .32) / .28)
+      p.left = radius + (p.left - radius) * regrow
+      p.right = radius + (p.right - radius) * regrow
+      p.size += .075 * Math.sin(PI * smooth((t - .3) / .39))
+      if (t >= .69) state.changing = false
+    } else if (weight === 1) state.changing = false
   }
   return p
 }
@@ -189,13 +203,29 @@ function blink(mass: ReturnType<typeof dynamics>, dt: number, reduced: boolean) 
   return .04 + .96 * smooth((Math.abs(mass.blinkIn) - .021) / (mass.blinkIn > 0 ? .067 : .1))
 }
 
+// Static thumbnails share the live art without running a clock per tile.
+export function BlobPreview({ look }: { look: BlobLook }) {
+  return (
+    <svg aria-hidden="true" viewBox="-68 -67 136 121" fill="#9296a1">
+      <circle r={radius} />
+      <path d={arm(restReach)} />
+      <path d={arm(restReach)} transform="scale(-1 1)" />
+      <BlobOutfit look={look} />
+    </svg>
+  )
+}
+
 export function LiquidBlob({
   mood, compact = false, size = compact ? 52 : 120,
-  followPointer = false, lookAt,
+  followPointer = false, lookAt, look,
 }: BlobProps) {
+  const saved = useAlar(s => s.settings.look)
+  const outfit = look ?? saved ?? DEFAULT_LOOK
   const svg = useRef<SVGSVGElement>(null)
   const body = useRef<SVGGElement>(null)
   const face = useRef<SVGGElement>(null)
+  const head = useRef<SVGGElement>(null)
+  const network = useRef<SVGGElement>(null)
   const drops = useRef<SVGGElement>(null)
   const motion = useRef(initialMotion(mood))
   const mass = useRef(dynamics())
@@ -227,22 +257,15 @@ export function LiquidBlob({
     const previous = motion.current.pose
     if (motion.current.mood !== mood) {
       const from = { ...previous }
-      from.angle = Math.atan2(sin(from.angle), cos(from.angle))
-      if (Math.abs(from.angle) > PI / 2) {
-        // The two arms are interchangeable. Return along the shorter arc.
-        from.angle -= Math.sign(from.angle) * PI
-        const left = from.left
-        from.left = from.right
-        from.right = left
-        const leftY = from.leftY
-        from.leftY = -from.rightY
-        from.rightY = -leftY
-      }
-      motion.current = { ...initialMotion(mood), from, pose: from, changing: true }
+      const returningFrom = motion.current.mood === 'thinking' ? motion.current.time - releaseAt : -1
+      motion.current = { ...initialMotion(mood), from, pose: from, changing: true, returningFrom }
     }
     const state = motion.current
-    if (reduced) state.changing = false
-    state.time += dt
+    if (reduced) {
+      state.changing = false
+      state.returningFrom = -1
+      state.time = 0
+    } else state.time += dt
     const p = state.pose = poseAt(state, reduced)
     const { sx, sy } = deform(mass.current, p, previous, dt, reduced)
     const target = lookAt ?? (track && !reduced ? pointer.current : null)
@@ -256,24 +279,33 @@ export function LiquidBlob({
     body.current!.setAttribute('transform',
       `translate(${p.x} ${y}) rotate(${p.tilt}) scale(${p.size * sx} ${p.size * sy})`)
 
+    const orbiting = mood === 'thinking' && state.time >= releaseAt
+    const returning = state.returningFrom >= 0 && state.time < mergeDuration
+    if (orbiting || returning) {
+      network.current!.removeAttribute('display')
+      paintThought(network.current!, orbiting ? state.time - releaseAt : state.returningFrom,
+        returning ? state.time : 0)
+    } else if (!network.current!.hasAttribute('display')) network.current!.setAttribute('display', 'none')
+    if (orbiting && !drops.current!.hasAttribute('display')) drops.current!.setAttribute('display', 'none')
+    else if (!orbiting) drops.current!.removeAttribute('display')
+
     const open = blink(mass.current, dt, reduced)
     const faceX = faceRadius * cos(pitch) * sin(yaw)
     const faceY = 2 + faceRadius * sin(pitch)
     face.current!.setAttribute('transform', `translate(${faceX} ${faceY})`)
-    // Flatten the curve without thinning its white stroke or squashing the glasses.
-    const end = 1.1 * open, bend = -1.65 * open, peak = -3.25 * open
-    const eye = `M-4.85 ${end} C-2.65 ${bend} -1.65 ${peak} 0 ${peak} S2.65 ${bend} 4.85 ${end}`
+    head.current!.setAttribute('transform', `translate(${faceX * .32} ${faceY * .28})`)
     sides.forEach((side, i) => {
       // Scale the far lens about its bridge joint, keeping the near lens full width.
       const width = side * yaw > 0 ? cos(yaw + side * lensOffset) / cos(lensOffset) : 1
       const lens = face.current!.children[i]
       const x = side * (halfBridge + halfLens * width)
       lens.setAttribute('transform', `translate(${x} 0) scale(${width} 1)`)
-      lens.children[1].setAttribute('d', eye)
+      lens.children[1].setAttribute('transform', `scale(1 ${open})`)
 
+      if (orbiting) return
       const reach = side < 0 ? p.left : p.right
       const lift = side < 0 ? p.leftY : p.rightY
-      const angle = p.angle + Math.atan2(lift, side * reach)
+      const angle = Math.atan2(lift, side * reach)
       const path = drops.current!.children[i]
       if (reach !== (side < 0 ? previous.left : previous.right)) path.setAttribute('d', arm(reach))
       path.setAttribute('transform', `rotate(${angle * 180 / PI})`)
@@ -284,17 +316,13 @@ export function LiquidBlob({
     <svg ref={svg} role="img" aria-label={`Blob, ${mood}`} width={size} height={compact ? size * 34 / 52 : size * .64}
       viewBox={compact ? '-69 -45 138 90' : '-80 -51.2 160 102.4'} style={{ overflow: 'visible' }}>
       <g ref={body} fill="var(--accent, #1737E0)">
+        <g ref={network} display="none">
+          <path fill="none" stroke="var(--accent, #1737E0)" strokeWidth={compact ? 2.8 : 1.6} />
+          <g>{orbits.map((_, i) => <circle key={i} r="1" />)}</g>
+        </g>
         <circle r={radius} />
         <g ref={drops}><path d={arm(restReach)} /><path d={arm(restReach)} /></g>
-        <g ref={face} fill="none" stroke="#000" strokeWidth={compact ? 3.2 : 2.65}>
-          {sides.map(side => (
-            <g key={side}>
-              <rect x={-halfLens} y="-13.8" width={2 * halfLens} height="27.6" rx="6.5" />
-              <path stroke="#fff" strokeLinecap="round" strokeWidth={compact ? 4.2 : 3.85} />
-            </g>
-          ))}
-          <path d={`M${-halfBridge} 0H${halfBridge}`} />
-        </g>
+        <BlobOutfit look={outfit} compact={compact} headRef={head} faceRef={face} />
       </g>
     </svg>
   )
