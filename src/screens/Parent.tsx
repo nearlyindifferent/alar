@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatedLogo } from '../anim/AnimatedLogo'
 import { LiquidBlob } from '../anim/LiquidBlob'
-import { gradeAdvice } from '../lib/actions'
+import { grade, gradeAdvice, predict } from '../lib/actions'
 import { askAboutStudent } from '../lib/blob'
 import type { BlobLook } from '../lib/blobLook'
 import {
@@ -13,6 +13,7 @@ import {
   parentWeekSummary,
   partitionDayTasks,
   startOfLocalDay,
+  type FocusDay,
 } from '../lib/calendar'
 import {
   fetchParentSnapshot,
@@ -31,13 +32,152 @@ import {
 } from '../lib/parentLink'
 import { useAlar } from '../lib/store'
 import { accent, accentSoft } from '../lib/theme'
-import type { AppState, Task } from '../lib/types'
+import type { AppState, Mark, Subject, Task } from '../lib/types'
 import '../styles/parent.css'
 
 type Turn = { role: 'user' | 'assistant'; content: string }
 type BlobMood = 'idle' | 'thinking' | 'talking' | 'happy'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
+
+function TrendArrow({ direction }: { direction: 'up' | 'down' | 'flat' }) {
+  const label = direction === 'up' ? 'Trending up' : direction === 'down' ? 'Trending down' : 'Steady'
+  return (
+    <span className={`parent-trend trend-${direction}`} aria-label={label} title={label}>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {direction === 'up' && <path d="M7 17L17 7M9 7h8v8" />}
+        {direction === 'down' && <path d="M7 7l10 10M17 9v8H9" />}
+        {direction === 'flat' && <path d="M5 12h14M13 6l6 6-6 6" />}
+      </svg>
+    </span>
+  )
+}
+
+function FocusWeekChart({ days }: { days: FocusDay[] }) {
+  const maxMinutes = Math.max(60, ...days.map((d) => d.minutes))
+  return (
+    <div className="parent-chart-wrap" role="list" aria-label="Focus minutes per day, Monday to Sunday">
+      {days.map((day, index) => {
+        const hasFocus = day.minutes > 0
+        const pct = hasFocus ? Math.max(8, Math.round((day.minutes / maxMinutes) * 84)) : 0
+        const sessionText = day.sessions === 0 ? 'No sessions' : day.sessions === 1 ? '1 session' : `${day.sessions} sessions`
+        const alignClass = index === 0 ? 'align-left' : index === days.length - 1 ? 'align-right' : ''
+        return (
+          <div
+            key={day.key}
+            role="listitem"
+            tabIndex={0}
+            className={`parent-bar-col ${day.isToday ? 'is-today' : ''} ${hasFocus ? 'has-focus' : 'is-empty'} ${alignClass}`}
+            aria-label={`${day.fullLabel}${day.isToday ? ' (today)' : ''}: ${day.minutes} minutes, ${sessionText}`}
+          >
+            <div className="parent-bar-tooltip" role="tooltip">
+              <strong>{day.label}</strong>
+              <span>{`${day.minutes} min · ${sessionText}`}</span>
+            </div>
+            <div className="parent-bar-stage">
+              <div className="parent-bar-track">
+                {hasFocus ? (
+                  <>
+                    <span className="parent-bar-val" aria-hidden>{day.minutes}m</span>
+                    <div className="parent-bar-fill" style={{ height: `${pct}%` }} />
+                  </>
+                ) : (
+                  <div className="parent-bar-baseline" />
+                )}
+              </div>
+            </div>
+            <div className="parent-bar-axis">
+              <span className="parent-bar-day">{day.label}</span>
+              {day.isToday && <span className="parent-today-dot" aria-label="Today" title="Today" />}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function CompactGradeChart({ marks, next }: { marks: Mark[]; next: number }) {
+  const W = 280
+  const H = 96
+  const L = 30
+  const R = 52
+  const T = 14
+  const B = 18
+  const all = [...marks.map((m) => m.percent), next]
+  const lo = Math.max(0, Math.floor((Math.min(...all) - 10) / 10) * 10)
+  const x = (i: number) => L + (i * (W - L - R)) / Math.max(1, all.length - 1)
+  const y = (p: number) => T + ((100 - p) * (H - T - B)) / Math.max(10, 100 - lo)
+  const bands = [90, 80, 70, 60, 50, 40].filter((b) => b > lo)
+  const last = marks.length - 1
+  return (
+    <svg
+      className="parent-grade-chart"
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label={`Marks: ${marks.map((m) => `${m.label} ${m.percent}%`).join(', ')}. Predicted next: about ${next}%, grade ${grade(next)}.`}
+    >
+      {bands.map((b) => (
+        <g key={b} className="parent-grade-band">
+          <line x1={L} x2={W - R + 16} y1={y(b)} y2={y(b)} />
+          <text x={L - 8} y={y(b) + 3}>{grade(b)}</text>
+        </g>
+      ))}
+      <path d={marks.map((m, i) => `${i ? 'L' : 'M'}${x(i)},${y(m.percent)}`).join(' ')} className="parent-grade-line" />
+      <path d={`M${x(last)},${y(marks[last].percent)} L${x(last + 1)},${y(next)}`} className="parent-grade-line guess" />
+      {marks.map((m, i) => (
+        <g key={m.id}>
+          <circle cx={x(i)} cy={y(m.percent)} r={3.8} className="parent-grade-dot" />
+          <circle cx={x(i)} cy={y(m.percent)} r={11} className="parent-grade-hit">
+            <title>{`${m.label}: ${m.percent}% (${grade(m.percent)})`}</title>
+          </circle>
+          <text x={x(i)} y={H - 4} className="parent-grade-x">{m.label.slice(0, 9)}</text>
+        </g>
+      ))}
+      <circle cx={x(last + 1)} cy={y(next)} r={3.8} className="parent-grade-dot guess" />
+      <circle cx={x(last + 1)} cy={y(next)} r={11} className="parent-grade-hit">
+        <title>{`Predicted next: about ${next}% (${grade(next)})`}</title>
+      </circle>
+      <text x={x(last + 1) + 8} y={y(next) + 3.5} className="parent-grade-val">{`~${next}%`}</text>
+      <text x={x(last + 1)} y={H - 4} className="parent-grade-x">Next</text>
+    </svg>
+  )
+}
+
+function SubjectGradeCard({ subject, marks }: { subject: Subject; marks: Mark[] }) {
+  const sorted = useMemo(() => [...marks].sort((a, b) => a.at - b.at), [marks])
+  const color = accent(subject.color)
+  const latest = sorted[sorted.length - 1]
+  const next = predict(sorted.map((m) => m.percent))
+  let trend: 'up' | 'down' | 'flat' = 'flat'
+  if (latest && next !== null) trend = next > latest.percent ? 'up' : next < latest.percent ? 'down' : 'flat'
+  return (
+    <article className={`parent-grade-card ${latest ? '' : 'is-empty'}`} style={{ ['--sub' as string]: color }}>
+      <div className="parent-grade-head">
+        <h3>
+          <i className="parent-sub-dot" style={{ background: color }} aria-hidden />
+          <span>{subject.name}</span>
+        </h3>
+        {latest && next !== null ? (
+          <div className="parent-grade-summary">
+            <div className="parent-grade-stat">
+              <span className="parent-grade-kicker">Latest</span>
+              <span className="parent-grade-num"><strong>{latest.percent}%</strong><em>{grade(latest.percent)}</em></span>
+            </div>
+            <TrendArrow direction={trend} />
+            <div className="parent-grade-stat is-next">
+              <span className="parent-grade-kicker">Next</span>
+              <span className="parent-grade-num"><strong>~{next}%</strong><em>{grade(next)}</em></span>
+            </div>
+          </div>
+        ) : (
+          <span className="parent-grade-none">No marks recorded yet</span>
+        )}
+      </div>
+      {latest && next !== null && <CompactGradeChart marks={sorted} next={next} />}
+    </article>
+  )
+}
 
 function ParentTopBar({
   rightLabel,
@@ -445,7 +585,20 @@ function ParentOverview({
               </p>
             </div>
           </dl>
+          <FocusWeekChart days={summary.days} />
         </section>
+
+        {state.subjects.length > 0 && (
+          <section className="parent-section" aria-labelledby="parent-grades-h">
+            <h2 id="parent-grades-h">Grades</h2>
+            <div className="parent-grades-grid">
+              {state.subjects.map((sub) => (
+                <SubjectGradeCard key={sub.id} subject={sub} marks={state.marks.filter((m) => m.subjectId === sub.id)} />
+              ))}
+            </div>
+            <p className="parent-fine">Next marks follow the trend of the last three results. An estimate, not a promise.</p>
+          </section>
+        )}
 
         <section className="parent-section" aria-labelledby="parent-imp-h">
           <h2 id="parent-imp-h">Improvements</h2>
