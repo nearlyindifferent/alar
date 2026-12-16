@@ -25,6 +25,8 @@ const TIER_ORDER: Record<CardTier, number> = {
  * - Uses diminishing returns above 800 so reaching 90+ takes real, sustained work (~2200+ rating).
  */
 export function overallFromRating(rating: number): number {
+  const shown = previewOverall()
+  if (shown) return shown
   const safe = Number.isFinite(rating) ? rating : DEFAULT_RATING
   if (safe <= DEFAULT_RATING) {
     const raw = 50 - (DEFAULT_RATING - safe) * 0.05
@@ -32,6 +34,16 @@ export function overallFromRating(rating: number): number {
   }
   const gain = 49 * (1 - Math.exp(-(safe - DEFAULT_RATING) / 800))
   return Math.max(50, Math.min(99, Math.round(50 + gain)))
+}
+
+/** Preview a tier for the demo: open the app with ?card=silver, ?card=gold or ?card=special (?card=off to stop).
+ * It sticks for this browser tab, so moving around the app keeps it. Real ratings are untouched. */
+const PREVIEW: Record<string, number> = { bronze: 58, silver: 70, gold: 80, special: 92 }
+function previewOverall(): number | undefined {
+  if (typeof location === 'undefined') return undefined
+  const asked = new URLSearchParams(location.search).get('card')
+  if (asked) sessionStorage.setItem('alar.card.preview', asked)
+  return PREVIEW[sessionStorage.getItem('alar.card.preview') ?? '']
 }
 
 /** Card tier from overall rating: bronze <65, silver 65-74, gold 75-84, special 85+. */
