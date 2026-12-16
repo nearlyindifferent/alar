@@ -671,7 +671,6 @@ button.tab, .tab > button:first-child { font: inherit; border: 0; background: no
 
 .bp-x { width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgb(0 0 0 / 0.05); display: grid; place-items: center; cursor: pointer; }
 
-.chat-fill { position: absolute; inset: 0; background: var(--accent); pointer-events: none; }
 .note-flight { position: fixed; z-index: 18; overflow: hidden; pointer-events: none; border: 1px solid var(--line); }
 .ws .tab { max-width: 100%; flex: none; }
 .ws .tab > button:first-child { min-width: 0; overflow: hidden; }
