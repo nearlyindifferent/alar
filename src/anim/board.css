@@ -4,7 +4,9 @@
   z-index: 3;
   pointer-events: none;
 }
-.board-ink > svg { position: absolute; inset: 0 auto auto 0; transform-origin: 0 0; }
+.board-ink > svg { position: absolute; inset: 0 auto auto 0; transform-origin: 0 0; overflow: visible; }
+.board-pen { color: var(--accent); }
+.board-pen > g { transform: scale(var(--pen-scale)); }
 .board-blob { display: flex; flex: none; pointer-events: none; }
 
 /* Keep the centre of the round trigger fixed as the same glass surface grows. */

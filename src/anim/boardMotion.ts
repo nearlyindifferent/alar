@@ -4,13 +4,12 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import { centre, play, reduced } from './motion'
 import { smooth, useMotionFrame } from './Gooey'
+import { drawWithPen } from './boardPen'
 
 type Flight = { api: ExcalidrawImperativeAPI; x: number; y: number; start: number }
 const padding = 8
 
-// Excalidraw exports one group per shape, immediately followed by its bound label.
-// Keep the hand-drawn paths (including both strokes of each arrow) together.
-function reveal(svg: SVGSVGElement, answer: readonly ExcalidrawElement[], delay: number) {
+function reveal(svg: SVGSVGElement, delay: number) {
   const groups = Array.from(svg.querySelectorAll<SVGGElement>(':scope > g'))
   const lines = Array.from(groups[0].querySelectorAll('text'))
   const widths = lines.map(line => Math.max(24, line.getComputedTextLength()))
@@ -25,40 +24,7 @@ function reveal(svg: SVGSVGElement, answer: readonly ExcalidrawElement[], delay:
     delay += time
   })
 
-  const [left, top] = getCommonBounds(answer)
-  let index = 1
-  for (const [i, shape] of answer.entries()) {
-    // The first element is the answer's words; bound labels travel with their box or arrow.
-    if (i === 0 || (shape.type === 'text' && shape.containerId)) continue
-    if (shape.type !== 'rectangle' && shape.type !== 'arrow') {
-      // A hand drawing's lines, circles and labels appear one stroke after another.
-      const group = groups[index++]
-      if (group) play(group, [{ opacity: 0 }, { opacity: 1 }], 380, delay)
-      delay += 110
-      continue
-    }
-    const group = groups[index++]
-    const label = shape.boundElements?.some(b => b.type === 'text') ? groups[index++] : null
-    if (shape.type === 'rectangle') {
-      const box = document.createElementNS('http://www.w3.org/2000/svg', 'g')
-      group.before(box)
-      box.append(group)
-      if (label) box.append(label)
-      box.style.transformBox = 'fill-box'
-      box.style.transformOrigin = 'center'
-      play(box, [{ opacity: 0, transform: 'scale(.76)' }, { opacity: 1, transform: 'scale(1)' }], 520, delay)
-      delay += 240
-    } else {
-      // The arrow's origin is its first point, even for leftward and diagonal edges.
-      const circle = (r: number) => ({
-        clipPath: `circle(${r}px at ${shape.x - left + padding}px ${shape.y - top + padding}px) view-box`,
-      })
-      group.animate([circle(0), circle(Math.hypot(shape.width, shape.height) + 16)],
-        { delay, duration: 560, easing: 'ease-in-out', fill: 'backwards' })
-      if (label) play(label, [{ opacity: 0 }, { opacity: 1 }], 320, delay + 240)
-      delay += 220
-    }
-  }
+  return drawWithPen(svg, groups.slice(1), delay)
 }
 
 export function useBoardMotion() {
@@ -120,9 +86,11 @@ export function useBoardMotion() {
 
   useLayoutEffect(() => {
     const ink = layer.current
+    const blob = home.current?.firstElementChild
     return () => {
       flight.current = null
       ink?.getAnimations({ subtree: true }).forEach(a => a.cancel())
+      blob?.getAnimations().forEach(a => a.cancel())
     }
   }, [])
 
@@ -138,18 +106,25 @@ export function useBoardMotion() {
         elements: answer, files: null, exportPadding: padding, skipInliningFonts: true,
         appState: { exportBackground: true, viewBackgroundColor: '#fff' },
       })
-      if (!layer.current || reduced()) return
+      if (!layer.current || !home.current || reduced() || trip !== flight.current) return
       const [left, top] = getCommonBounds(answer)
       const position = () => {
         const { scrollX, scrollY, zoom } = trip.api.getAppState()
+        svg.style.setProperty('--pen-scale', String(1 / zoom.value))
         svg.style.transform = `scale(${zoom.value}) translate(${left - padding + scrollX}px, ${top - padding + scrollY}px)`
       }
       position()
       unsubscribe = trip.api.onScrollChange(position)
       layer.current.append(svg)
       // Even an instant offline reply gives Blob time to arrive and settle.
-      reveal(svg, answer, Math.max(380, trip.start + 1120 - performance.now()))
+      const penUp = reveal(svg, Math.max(380, trip.start + 1120 - performance.now()))
       const animations: Animation[] = svg.getAnimations({ subtree: true })
+      if (penUp) {
+        animations.push(home.current.firstElementChild!.animate([
+          { translate: '0 0', easing: 'ease-out' }, { translate: '3px -8px', easing: 'ease-in' },
+          { translate: '0 1px', easing: 'ease-out' }, { translate: '0 0' },
+        ], { duration: 360, delay: penUp }))
+      }
       const skip = () => animations.forEach(a => a.finish())
       const { signal } = events
       matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', skip, { signal })
