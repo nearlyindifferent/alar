@@ -50,7 +50,7 @@ export interface QuizQuestion {
   answer: number // index into options
   why: string
   hard?: boolean
-  origin: 'checked' | 'ai' // brief: AI-made content must be labelled / checked
+  origin: 'checked' | 'ai' | 'notes' // brief: AI-made content must be labelled / checked; 'notes' = made by rules from the notes
 }
 
 export interface QuizAttempt {

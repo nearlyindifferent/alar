@@ -6,6 +6,7 @@ import { changeSubject, fitBoard, openSource } from '../anim/workspaceMotion'
 import { useAlar } from '../lib/store'
 import { addNote, addSource, updateNote } from '../lib/subjects'
 import { readFile } from '../lib/readFile'
+import { makeQuiz } from '../lib/blob'
 import { Rich } from '../components/Rich'
 import { ArrowUp, Close } from '../components/icons'
 import { BlobSettings } from './BlobSettings'
@@ -165,7 +166,11 @@ export function Home() {
   const takeFile = async (f?: File) => {
     if (!f || reading) return
     setReading(true)
-    try { openNote(addSource(sub.id, await readFile(f))) } catch { /* unreadable file: nothing added */ } finally { setReading(false) }
+    try {
+      const id = addSource(sub.id, await readFile(f))
+      openNote(id)
+      void makeQuiz(id) // the Codex CLI writes a quiz for the Learn path in the background
+    } catch { /* unreadable file: nothing added */ } finally { setReading(false) }
   }
 
   const workspace = (

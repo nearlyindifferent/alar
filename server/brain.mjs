@@ -48,6 +48,8 @@ const PICTURES_PER_DAY = +(ENV.ALAR_PICTURES_PER_DAY || 20) // ponytail: in-memo
 const pictures = { day: '', made: 0 }
 // Codex is a local login on the laptop, never on a server.
 const USE_CODEX = ENV.ALAR_CODEX ? ENV.ALAR_CODEX !== '0' : !HOSTED
+// Quizzes are hard to write well, so they go to the Codex CLI first (Areeb's plan, no per-call cost), then OpenRouter.
+const CODEX_QUIZ = ENV.ALAR_CODEX_QUIZ ? ENV.ALAR_CODEX_QUIZ !== '0' : !HOSTED
 // The keys pay for every call, so on a public URL each visitor gets a fair share and the whole app a daily ceiling.
 // ponytail: in-memory counts, reset on restart; the OpenRouter key's own credit limit is the real backstop.
 const PER_IP_HOUR = +(ENV.ALAR_CALLS_PER_HOUR || 150)
@@ -92,7 +94,7 @@ async function viaOpenRouter({ system, messages, json, image }, model) {
   return text
 }
 
-function viaCodex({ system, messages, json, image }) {
+function viaCodex({ system, messages, json, image }, effort = 'low', limitMs = 90_000) {
   const prompt = [
     'You are answering inside a study app. Do NOT run commands or read files. Reply with the answer text only.',
     json ? 'Reply with ONLY a valid JSON object, no code fences.' : '',
@@ -105,13 +107,13 @@ function viaCodex({ system, messages, json, image }) {
   const img = image && path.join(os.tmpdir(), `alar-img-${process.pid}-${Date.now()}.png`)
   if (img) fs.writeFileSync(img, Buffer.from(image.split(',')[1], 'base64'))
   return new Promise((resolve, reject) => {
-    const p = spawn('codex', ['exec', ...(img ? ['-i', img] : []), '--skip-git-repo-check', '--ephemeral', '-s', 'read-only', '-c', 'model_reasoning_effort=low', '-o', out, '-'], {
+    const p = spawn('codex', ['exec', ...(img ? ['-i', img] : []), '--skip-git-repo-check', '--ephemeral', '-s', 'read-only', '-c', `model_reasoning_effort=${effort}`, '-o', out, '-'], {
       cwd: os.tmpdir(), shell: process.platform === 'win32', stdio: ['pipe', 'ignore', 'pipe'],
     })
     let err = ''
     p.on('error', (e) => reject(e)) // codex not installed: fall through, do not crash the server
     p.stderr.on('data', (d) => (err += d))
-    const kill = setTimeout(() => p.kill(), 90_000)
+    const kill = setTimeout(() => p.kill(), limitMs)
     p.on('close', (code) => {
       clearTimeout(kill)
       if (img) fs.rmSync(img, { force: true })
@@ -151,6 +153,9 @@ function viaGeminiCli(prompt) {
 async function think(body) {
   const tried = []
   const models = body.image ? VISION_MODELS : TEXT_MODELS
+  if (body.quiz && CODEX_QUIZ) {
+    try { return { text: await viaCodex(body, 'medium', 180_000), brain: 'codex' } } catch (e) { tried.push(e) }
+  }
   const openRouter = async () => {
     for (const model of models) {
       try { return { text: await viaOpenRouter(body, model), brain: 'openrouter', model } } catch (e) { tried.push(e) }

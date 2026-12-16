@@ -26,3 +26,13 @@ test('the board wraps long lines; offline answers read them as whole sentences a
   expect(out).toContain('add the indices: a^m × a^n = a^m+n.')
   expect(out).not.toContain('wraps onto')
 })
+
+test('quiz JSON from the CLI keeps only sound questions', async () => {
+  const { parseQuiz } = await import('./blob')
+  const good = { q: 'What is 2 + 2?', options: ['3', '4', '5', '6'], answer: 1, why: '2 + 2 = 4.', hard: true }
+  const text = '```json\n' + JSON.stringify({ questions: [good, { ...good }, { q: 'Two options', options: ['a', 'b'], answer: 0 }, { q: 'Same options', options: ['a', 'a', 'b', 'c'], answer: 0 }, { q: 'Bad answer', options: ['a', 'b', 'c', 'd'], answer: 4 }] }) + '\n```'
+  const qs = parseQuiz(text, 'math', 'Chapter 1')
+  expect(qs).toHaveLength(1)
+  expect(qs[0]).toMatchObject({ q: 'What is 2 + 2?', answer: 1, hard: true, origin: 'ai', topic: 'Chapter 1', subjectId: 'math' })
+  expect(parseQuiz('not json', 'math', 'x')).toEqual([])
+})

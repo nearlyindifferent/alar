@@ -1,4 +1,4 @@
-import { getState, uid } from './store'
+import { getState, setState, uid } from './store'
 import { makePlan, topicScores } from './planner'
 import { grade, predict } from './actions'
 import { normalizeTaskKind, parentWeekSummary, upcomingDeadlines } from './calendar'
@@ -39,11 +39,11 @@ export class BrainDown extends Error {
   limit = false
 }
 
-async function callBrain(system: string, messages: { role: string; content: string }[], json = false, slow = false, image?: string) {
+async function callBrain(system: string, messages: { role: string; content: string }[], json = false, slow = false, image?: string, quiz = false) {
   const r = await fetch('/api/blob', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ system, messages, json, slow, image }),
+    body: JSON.stringify({ system, messages, json, slow, image, quiz }),
   }).catch(() => null)
   if (!r || !r.ok) {
     const e = new BrainDown('brain unavailable')
@@ -107,6 +107,42 @@ export function rulesReply(input: string, s: AppState, subjectId?: string, earli
   return `I couldn't find that in your notes. Add a source for this topic and I'll answer from it, or ask "what should I study next?"`
 }
 
+// ---------- Quizzes from a source, written by the Codex CLI ----------
+const QUIZ_PROMPT = [
+  'You write multiple-choice questions for an O Level student, ONLY from the given notes. Never test anything the notes do not say.',
+  'Write 8 questions: 4 standard ones that check understanding, then 4 hard ones (multi-step working, applying an idea to a new case, or comparing two ideas). Mark those with "hard": true.',
+  'Every question has exactly 4 options and one correct answer. Wrong options are believable: common mistakes and misconceptions, never silly. Vary where the right answer sits.',
+  '"why" explains the answer in one or two sentences, with the working for calculations. Plain text, maths like x^2 and sqrt(x), no emoji.',
+  'Reply with ONLY JSON: {"questions": [{"q": string, "options": [4 strings], "answer": 0-3, "why": string, "hard": boolean}]}',
+].join(' ')
+
+export function parseQuiz(text: string, subjectId: string, topic: string): QuizQuestion[] {
+  let j: { questions?: unknown }
+  try { j = JSON.parse(text.replace(/^```(json)?|```$/g, '').trim()) } catch { return [] }
+  const seen = new Set<string>()
+  return (Array.isArray(j.questions) ? j.questions : []).flatMap((x: any) => {
+    const q = typeof x?.q === 'string' ? x.q.trim() : ''
+    const options = Array.isArray(x?.options) ? x.options.map((o: unknown) => String(o).trim()) : []
+    if (!q || options.length !== 4 || new Set(options).size !== 4 || !Number.isInteger(x.answer) || x.answer < 0 || x.answer > 3 || seen.has(q.toLowerCase())) return []
+    seen.add(q.toLowerCase())
+    return [{ id: uid(), subjectId, topic, q, options, answer: x.answer, why: String(x.why ?? '').trim(), ...(x.hard === true ? { hard: true } : {}), origin: 'ai' as const }]
+  })
+}
+
+/** Adds a quiz for a new source to the Learn path, in the background. Slow (the CLI reads the notes), so nothing waits for it. */
+export async function makeQuiz(sourceId: string): Promise<number> {
+  const src = getState().sources.find((x) => x.id === sourceId)
+  if (!src || src.text.trim().length < 200) return 0 // too little to quiz on
+  const subject = getState().subjects.find((x) => x.id === src.subjectId)?.name ?? ''
+  const topic = src.chapter ?? src.title
+  try {
+    const r = await callBrain(QUIZ_PROMPT, [{ role: 'user', content: `Subject: ${subject}\nTopic: ${topic}\nNotes:\n${src.text.slice(0, 12000)}` }], true, false, undefined, true)
+    const qs = parseQuiz(r.text, src.subjectId, topic)
+    if (qs.length) setState((st) => ({ ...st, questions: [...st.questions, ...qs] }))
+    return qs.length
+  } catch { return 0 }
+}
+
 export function clozeQuiz(text: string, subjectId: string, title: string): QuizQuestion[] {
   const sentences = text.split(/(?<=[.!?])\s+|\n/).map((x) => x.trim()).filter((x) => x.split(' ').length >= 6)
   const vocab = [...new Set(words(text).filter((w) => w.length > 5))]
@@ -118,7 +154,7 @@ export function clozeQuiz(text: string, subjectId: string, title: string): QuizQ
     const wrong = vocab.filter((w) => w !== key).sort(() => Math.random() - 0.5).slice(0, 3)
     if (wrong.length < 3) continue
     const options = [key, ...wrong].sort(() => Math.random() - 0.5)
-    out.push({ id: uid(), subjectId, topic, q: 'Fill the gap: ' + sent.replace(new RegExp(key, 'i'), '_____'), options, answer: options.indexOf(key), why: sent, origin: 'ai' })
+    out.push({ id: uid(), subjectId, topic, q: 'Fill the gap: ' + sent.replace(new RegExp(key, 'i'), '_____'), options, answer: options.indexOf(key), why: sent, origin: 'notes' }) // made by rules from the notes, not by AI
     if (out.length === 5) break
   }
   return out
