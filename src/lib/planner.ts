@@ -1,3 +1,4 @@
+import { isAssessmentKind, normalizeTaskKind, taskChapters } from './calendar'
 import type { AppState, Task } from './types'
 
 export interface PlanBlock {
@@ -35,7 +36,8 @@ export function dueLabel(due: number, now = Date.now()): string {
 }
 
 export function nextDueTask(tasks: Task[], subjectId: string): Task | undefined {
-  return tasks.filter((t) => t.subjectId === subjectId && !t.done).sort((a, b) => a.due - b.due)[0]
+  const open = tasks.filter((t) => t.subjectId === subjectId && !t.done).sort((a, b) => a.due - b.due)
+  return open.find((t) => !t.fromTask) ?? open[0]
 }
 
 export interface UrgentChapterTest {
@@ -53,7 +55,13 @@ export function chapterUrgentTest(
 ): UrgentChapterTest | null {
   if (!chapter) return null
   const tests = tasks
-    .filter((t) => !t.done && t.kind === 'test' && t.subjectId === subjectId && t.chapter === chapter)
+    .filter(
+      (t) =>
+        !t.done &&
+        isAssessmentKind(normalizeTaskKind(t.kind)) &&
+        t.subjectId === subjectId &&
+        taskChapters(t).includes(chapter),
+    )
     .map((task) => ({ task, days: calendarDaysLeft(task.due, now) }))
     .filter((x) => x.days <= 7)
     .sort((a, b) => a.task.due - b.task.due)
@@ -110,7 +118,7 @@ export function topicScores(s: AppState) {
 function taskScore(t: Task, now: number) {
   const d = daysLeft(t.due, now)
   const urgency = d <= 0 ? 200 : 100 / (1 + d)
-  return urgency * (t.kind === 'test' ? 1.5 : 1)
+  return urgency * (isAssessmentKind(normalizeTaskKind(t.kind)) ? 1.5 : 1)
 }
 
 /**
@@ -123,28 +131,33 @@ export function makePlan(s: AppState, now: number, minutes = s.settings.minutesT
   const blocks: PlanBlock[] = []
 
   for (const t of s.tasks) {
-    if (t.done) continue
+    if (t.done || t.fromTask) continue
     const d = daysLeft(t.due, now)
     if (d > 14) continue
+    const kind = normalizeTaskKind(t.kind)
     const when = d <= 0 ? 'overdue' : d < 1 ? 'due today' : `due in ${Math.ceil(d)} day${Math.ceil(d) === 1 ? '' : 's'}`
-    if (t.kind === 'test') {
+    if (isAssessmentKind(kind)) {
+      const kindWord = kind === 'halfyearly' ? 'half-yearly' : kind
       blocks.push({
         id: 'rev-' + t.id, kind: 'revise', subjectId: t.subjectId, taskId: t.id,
         title: `Revise for: ${t.title}`, minutes: 20, score: taskScore(t, now),
-        reason: `${name(t.subjectId)} test ${when}.`,
+        reason: `${name(t.subjectId)} ${kindWord} ${when}.`,
       })
     } else {
+      const kindWord = kind === 'study' ? 'study session' : kind === 'custom' ? (t.customKind || 'task') : 'homework'
       blocks.push({
         id: 'task-' + t.id, kind: 'task', subjectId: t.subjectId, taskId: t.id,
-        title: t.title, minutes: 30, score: taskScore(t, now),
-        reason: `${name(t.subjectId)} homework ${when}.`,
+        title: t.title, minutes: kind === 'study' ? 20 : 30, score: taskScore(t, now),
+        reason: `${name(t.subjectId)} ${kindWord} ${when}.`,
       })
     }
   }
 
   for (const w of topicScores(s)) {
     if (w.pct >= 0.7) continue
-    const testSoon = s.tasks.some((t) => !t.done && t.kind === 'test' && t.subjectId === w.subjectId && daysLeft(t.due, now) <= 7)
+    const testSoon = s.tasks.some(
+      (t) => !t.done && isAssessmentKind(normalizeTaskKind(t.kind)) && t.subjectId === w.subjectId && daysLeft(t.due, now) <= 7,
+    )
     blocks.push({
       id: `quiz-${w.subjectId}-${w.topic}`, kind: 'quiz', subjectId: w.subjectId, topic: w.topic,
       title: `Quick quiz: ${w.topic}`, minutes: 10, score: (1 - w.pct) * 40 * (testSoon ? 2 : 1),

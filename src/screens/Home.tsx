@@ -13,7 +13,9 @@ import { Learn, Sources } from './SubjectPage'
 import { Subjects } from './Subjects'
 import { Journey } from './Journey'
 import { Work } from './Work'
-import { Progress } from './Progress'
+import { Profile } from './Profile'
+import { cardTier, overallFromRating } from '../lib/profile'
+import '../styles/game.css'
 
 const Draw = lazy(() => import('./Draw'))
 
@@ -28,7 +30,7 @@ export function Home() {
   const [playing, setPlaying] = useState<{ chapter?: string } | null>(null)
   const [side, setSide] = useState(() => innerWidth > 700)
   const [custom, setCustom] = useState(false)
-  const [page, setPage] = useState<'subjects' | 'work' | 'progress'>('subjects')
+  const [page, setPage] = useState<'subjects' | 'work' | 'profile'>('subjects')
   const [tips, setTips] = useState(() => !localStorage.getItem('alar.tips.seen'))
   const [learn, setLearn] = useState(false) // false: Blob waits in the middle; true: the Learn path
   const [reading, setReading] = useState(false) // a dropped file is being read
@@ -49,25 +51,74 @@ export function Home() {
   const enter = (id: string, card: HTMLElement | null) => changeSubject(card, () => {
     setSubId(id); setTabs([]); setOpen(null); setPlaying(null); setLearn(false); setSide(innerWidth > 700)
   })
+  const enterLearn = (id: string, chapter?: string) => changeSubject(null, () => {
+    setSubId(id); setTabs([]); setOpen(null); setLearn(true); setPlaying(chapter ? { chapter } : null); setSide(innerWidth > 700)
+  })
+  const overall = overallFromRating(s.rating)
+  const tier = cardTier(overall)
   // Keep the grid and its scroll position underneath the workspace for the return trip.
   const grid = (
-    <div className="home-subjects" inert={!!sub}>
-      <header className="brand"><AnimatedLogo size={34} play="intro" /><span>alar</span>
-        <nav className="top-nav" aria-label="Main">
-          <button className={page === 'subjects' ? 'on' : ''} aria-current={page === 'subjects'} onClick={() => setPage('subjects')}>My subjects</button>
-          <button className={page === 'work' ? 'on' : ''} aria-current={page === 'work'} onClick={() => setPage('work')}>My work</button>
-          <button className={page === 'progress' ? 'on' : ''} aria-current={page === 'progress'} onClick={() => setPage('progress')}>Progress</button>
+    <div className="home-subjects home-shell" inert={!!sub}>
+      <aside className="rail" aria-label="Main">
+        <button className="rail-brand" onClick={() => setPage('subjects')} aria-label="Alar home">
+          <AnimatedLogo size={30} play="intro" />
+          <span>alar</span>
+        </button>
+        <nav className="rail-nav" aria-label="Spaces">
+          <button
+            className={`rail-btn ${page === 'subjects' ? 'on' : ''}`}
+            aria-current={page === 'subjects' ? 'page' : undefined}
+            onClick={() => setPage('subjects')}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z" />
+            </svg>
+            <span>My subjects</span>
+          </button>
+          <button
+            className={`rail-btn ${page === 'work' ? 'on' : ''}`}
+            aria-current={page === 'work' ? 'page' : undefined}
+            onClick={() => setPage('work')}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="3" y="5" width="18" height="16" rx="3" />
+              <path d="M8 3v4M16 3v4M3 10h18" />
+            </svg>
+            <span>My work</span>
+          </button>
         </nav>
-      </header>
-      {tips && page === 'subjects' && (
-        <ol className="tips" aria-label="How Alar works">
-          <li><b>1</b><span>Make a subject and add your notes to it.</span></li>
-          <li><b>2</b><span>Put homework and tests in <em>My work</em>. {s.settings.blobName} plans what to do first.</span></li>
-          <li><b>3</b><span>Open a subject to ask {s.settings.blobName} on a board, or play the <em>Learn</em> levels.</span></li>
-          <button className="bp-x" onClick={() => { localStorage.setItem('alar.tips.seen', '1'); setTips(false) }} aria-label="Hide tips"><Close /></button>
-        </ol>
-      )}
-      {page === 'work' ? <Work onOpenSubject={(id) => enter(id, null)} /> : page === 'progress' ? <Progress /> : <Subjects onOpen={enter} />}
+        <button
+          id="rail-profile-btn"
+          className={`rail-profile ${page === 'profile' ? 'on' : ''} tier-${tier}`}
+          aria-current={page === 'profile' ? 'page' : undefined}
+          onClick={() => setPage('profile')}
+        >
+          <span className="rail-blob">
+            <LiquidBlob mood="idle" size={32} compact followPointer={false} />
+          </span>
+          <span className="rail-profile-meta">
+            <b>Profile</b>
+            <em className={`rail-ovr tier-${tier}`} aria-label={`Overall rating ${overall}`}>{overall}</em>
+          </span>
+        </button>
+      </aside>
+      <div className="home-stage">
+        {tips && page === 'subjects' && (
+          <ol className="tips" aria-label="How Alar works">
+            <li><b>1</b><span>Make a subject and add your notes to it.</span></li>
+            <li><b>2</b><span>Put homework and tests in <em>My work</em>. {s.settings.blobName} plans what to do first.</span></li>
+            <li><b>3</b><span>Open a subject to ask {s.settings.blobName} on a board, or play the <em>Learn</em> levels.</span></li>
+            <button className="bp-x" onClick={() => { localStorage.setItem('alar.tips.seen', '1'); setTips(false) }} aria-label="Hide tips"><Close /></button>
+          </ol>
+        )}
+        {page === 'work' ? (
+          <Work onOpenSubject={(id) => enter(id, null)} onStartLearn={(id, chapter) => enterLearn(id, chapter)} />
+        ) : page === 'profile' ? (
+          <Profile />
+        ) : (
+          <Subjects onOpen={enter} />
+        )}
+      </div>
     </div>
   )
   if (!sub) return grid

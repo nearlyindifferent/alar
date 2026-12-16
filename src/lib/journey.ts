@@ -377,6 +377,7 @@ export function recordLevelFinish(input: LevelFinishInput): LevelFinishResult {
   setState((st) => ({
     ...st,
     rating: ratingRes.rating,
+    lastRatingDelta: ratingRes.delta,
     xp: (typeof st.xp === 'number' ? st.xp : 0) + finalXp,
     journeys: { ...(st.journeys ?? {}), [key]: updatedJourney },
     attempts: [

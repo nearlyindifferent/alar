@@ -1,12 +1,20 @@
 import * as chrono from 'chrono-node'
+import { isAssessmentKind, normalizeTaskKind, planBlobSessions, syncBlobSessions } from './calendar'
 import { getState, setState, uid } from './store'
 import { chaptersOf } from './subjects'
-import type { AppState, Task } from './types'
+import type { AppState, Task, TaskKind } from './types'
 
-export const TASK_XP: Record<Task['kind'], number> = { homework: 20, test: 40 }
+export const TASK_XP: Record<TaskKind, number> = {
+  homework: 20,
+  test: 40,
+  exam: 60,
+  halfyearly: 80,
+  study: 15,
+  custom: 20,
+}
 
 export function taskXp(kind: Task['kind']): number {
-  return TASK_XP[kind]
+  return TASK_XP[normalizeTaskKind(kind)] ?? 20
 }
 
 /** Add XP when ticking a task done, or take it back when unticking (never below 0). */
@@ -81,8 +89,16 @@ export function parseTask(text: string, s: AppState, now = new Date(), subjectId
   if (!parsed?.start.isCertain('hour')) due.setHours(9, 0, 0, 0)
   let title = parsed ? (text.slice(0, parsed.index) + text.slice(parsed.index + parsed.text.length)) : text
   title = title.replace(/\b(due|by|on|for|at)\s*$/i, '').replace(/\s+/g, ' ').trim() || text
-  const kind: Task['kind'] = /\b(test|exam|quiz|mock|paper)\b/i.test(text) ? 'test' : 'homework'
-  const chMatch = kind === 'test' ? matchChapter(text, s, subjectId ?? subj?.id) : null
+  const kind: TaskKind = /\b(half[- ]?yearly|mid[- ]?term)\b/i.test(text)
+    ? 'halfyearly'
+    : /\b(exams?|finals?)\b/i.test(text)
+      ? 'exam'
+      : /\b(test|quiz|mock|paper)\b/i.test(text)
+        ? 'test'
+        : /\b(study|revision|revise)\b/i.test(text)
+          ? 'study'
+          : 'homework'
+  const chMatch = isAssessmentKind(kind) || kind === 'study' ? matchChapter(text, s, subjectId ?? subj?.id) : null
   const resolvedSubjectId = subjectId ?? subj?.id ?? chMatch?.subjectId ?? s.subjects[0]?.id ?? ''
   return {
     title,
@@ -100,6 +116,7 @@ export function addTask(text: string, subjectId?: string) {
   const p = parseTask(text, s, new Date(), subjectId)
   const sid = subjectId ?? p.subjectId
   if (!sid) return null
+  const blobOn = isAssessmentKind(p.kind)
   const t: Task = {
     id: uid(),
     subjectId: sid,
@@ -107,10 +124,65 @@ export function addTask(text: string, subjectId?: string) {
     kind: p.kind,
     due: p.due,
     done: false,
-    ...(p.chapter ? { chapter: p.chapter } : {}),
+    ...(p.chapter ? { chapter: p.chapter, chapters: [p.chapter] } : {}),
+    ...(blobOn ? { blob: true } : {}),
   }
-  setState((st) => ({ ...st, tasks: [...st.tasks, t] }))
+  const sessions = blobOn ? planBlobSessions(t) : []
+  setState((st) => ({ ...st, tasks: [...st.tasks, t, ...sessions] }))
   return t
+}
+
+export interface CalendarTaskInput {
+  subjectId: string
+  title: string
+  kind: TaskKind
+  customKind?: string
+  due: number
+  endDue?: number
+  chapters?: string[]
+  sourceIds?: string[]
+  blob?: boolean
+}
+
+export function addCalendarTask(input: CalendarTaskInput, now = Date.now()): Task | null {
+  if (!input.subjectId) return null
+  const chapters = (input.chapters ?? []).filter((c) => c.trim().length > 0)
+  const sourceIds = (input.sourceIds ?? []).filter((id) => id.trim().length > 0)
+  const blob = input.blob ?? isAssessmentKind(input.kind)
+  const t: Task = {
+    id: uid(),
+    subjectId: input.subjectId,
+    title: input.title.trim() || 'Untitled task',
+    kind: input.kind,
+    ...(input.kind === 'custom' && input.customKind?.trim() ? { customKind: input.customKind.trim() } : {}),
+    due: input.due,
+    ...(input.endDue && input.endDue > input.due ? { endDue: input.endDue } : {}),
+    done: false,
+    ...(chapters.length ? { chapter: chapters[0], chapters } : {}),
+    ...(sourceIds.length ? { sourceIds } : {}),
+    blob,
+  }
+  const sessions = blob ? planBlobSessions(t, now) : []
+  setState((st) => ({ ...st, tasks: [...st.tasks, t, ...sessions] }))
+  return t
+}
+
+/** Turn Blob on or off for a task; turning off removes its planned study sessions. */
+export function setTaskBlob(taskId: string, enabled: boolean, now = Date.now()) {
+  setState((st) => {
+    const target = st.tasks.find((t) => t.id === taskId)
+    if (!target) return st
+    const updated: Task = { ...target, blob: enabled }
+    const replaced = st.tasks.map((t) => (t.id === taskId ? updated : t))
+    return { ...st, tasks: syncBlobSessions(replaced, updated, now) }
+  })
+}
+
+export function removeTask(taskId: string) {
+  setState((st) => ({
+    ...st,
+    tasks: st.tasks.filter((t) => t.id !== taskId && t.fromTask !== taskId),
+  }))
 }
 
 export function toggleTask(id: string): { done: boolean; xpDelta: number } | null {

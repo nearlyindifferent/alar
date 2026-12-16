@@ -1,4 +1,5 @@
-import type { AppState, QuizQuestion } from './types'
+import { planBlobSessions } from './calendar'
+import type { AppState, QuizQuestion, Task } from './types'
 
 const DAY = 86_400_000
 const at = (now: number, days: number, hour = 9) => {
@@ -88,6 +89,37 @@ Anything to the power 0 is 1, and a negative power means one over: a⁻ⁿ = 1/a
 ]
 
 export function sampleState(now: number): AppState {
+  const baseTasks: Task[] = [
+    { id: 't1', subjectId: 'phy', title: 'Forces worksheet (Q1–8)', kind: 'homework', due: at(now, 2), done: false },
+    {
+      id: 't2',
+      subjectId: 'math',
+      title: 'Quadratics test',
+      kind: 'test',
+      due: at(now, 3),
+      done: false,
+      chapter: 'Chapter 1: Quadratics',
+      chapters: ['Chapter 1: Quadratics'],
+      blob: true,
+    },
+    { id: 't3', subjectId: 'chem', title: 'Moles practice sheet', kind: 'homework', due: at(now, 5), done: false },
+    { id: 't4', subjectId: 'bio', title: 'Cell diagram labelling', kind: 'homework', due: at(now, 8), done: false },
+    { id: 't5', subjectId: 'bio', title: 'Read chapter 2', kind: 'homework', due: at(now, -1), done: true, doneAt: now - DAY },
+    {
+      id: 't6',
+      subjectId: 'phy',
+      title: 'Half-yearly exam week',
+      kind: 'halfyearly',
+      due: at(now, 11),
+      endDue: at(now, 14),
+      done: false,
+      chapter: 'Chapter 1: Forces',
+      chapters: ['Chapter 1: Forces'],
+      blob: true,
+    },
+  ]
+  const blobSessions = baseTasks.flatMap((t) => (t.blob ? planBlobSessions(t, now) : []))
+
   return {
     version: 1,
     settings: { studentName: 'Sample Student', blobName: 'Blob', theme: 'blue', answerStyle: 'socratic', voice: false, minutesToday: 60, onboarded: false },
@@ -99,13 +131,7 @@ export function sampleState(now: number): AppState {
     ],
     sources: [...Object.entries(NOTES).map(([subjectId, n]) => ({ id: 'src-' + subjectId, subjectId, title: n.title, kind: 'text' as const, text: n.text, chapter: n.chapter, addedAt: now - 3 * DAY })),
       ...MORE_NOTES.map((n, i) => ({ ...n, kind: 'text' as const, addedAt: now - (2 - i) * DAY }))],
-    tasks: [
-      { id: 't1', subjectId: 'phy', title: 'Forces worksheet (Q1–8)', kind: 'homework', due: at(now, 2), done: false },
-      { id: 't2', subjectId: 'math', title: 'Quadratics test', kind: 'test', due: at(now, 3), done: false, chapter: 'Chapter 1: Quadratics' },
-      { id: 't3', subjectId: 'chem', title: 'Moles practice sheet', kind: 'homework', due: at(now, 5), done: false },
-      { id: 't4', subjectId: 'bio', title: 'Cell diagram labelling', kind: 'homework', due: at(now, 8), done: false },
-      { id: 't5', subjectId: 'bio', title: 'Read chapter 2', kind: 'homework', due: at(now, -1), done: true, doneAt: now - DAY },
-    ],
+    tasks: [...baseTasks, ...blobSessions],
     questions: [...BANK, ...MORE_QUESTIONS].map((q, i) => ({ ...q, id: 'q' + i })),
     attempts: [
       { id: 'a1', subjectId: 'phy', topic: 'Forces', score: 2, total: 5, hard: false, at: now - 2 * DAY },

@@ -21,15 +21,23 @@ export interface Source {
   scene?: string // Excalidraw drawing (JSON of its elements)
 }
 
+export type TaskKind = 'homework' | 'test' | 'exam' | 'halfyearly' | 'study' | 'custom'
+
 export interface Task {
   id: string
   subjectId: string
   title: string
-  kind: 'homework' | 'test'
+  kind: TaskKind
+  customKind?: string
   due: number // epoch ms
+  endDue?: number // epoch ms (inclusive end day for multi-day ranges)
   done: boolean
   doneAt?: number
   chapter?: string
+  chapters?: string[]
+  sourceIds?: string[]
+  blob?: boolean
+  fromTask?: string
 }
 
 export interface QuizQuestion {
@@ -110,4 +118,5 @@ export interface AppState {
   journeys: Record<string, ChapterJourney>
   xp: number
   rating: number
+  lastRatingDelta?: number
 }
