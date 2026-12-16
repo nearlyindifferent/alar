@@ -17,8 +17,50 @@ export function sourcesFor(s: AppState, subjectId?: string, chapter?: string) {
   return s.sources.filter((x) => (!subjectId || x.subjectId === subjectId) && (!chapter || x.chapter === chapter))
 }
 
-export function systemPrompt(s: AppState, subjectId?: string, chapter?: string) {
-  const srcs = sourcesFor(s, subjectId, chapter).filter((x) => x.text.trim().length > 20).slice(0, 8) // empty boards are not sources
+// ---------- finding the right part of long notes (no AI: word matching in the browser) ----------
+const stem = (w: string) => (w.length > 4 ? w.replace(/s$/, '') : w)
+const keyWords = (t: string) => new Set(words(t).filter((w) => w.length > 3).map(stem))
+
+/** Notes cut into pieces of about a paragraph (600 to 1200 characters), split at sentence ends. */
+export function pieces(text: string, size = 600): string[] {
+  const out: string[] = []
+  let cur = ''
+  for (const sent of text.split(/(?<=[.!?])\s+|\n{2,}/).flatMap((x) => x.match(/[\s\S]{1,600}/g) ?? [])) {
+    if (cur && cur.length + sent.length > size) { out.push(cur); cur = '' }
+    cur += (cur ? ' ' : '') + sent
+  }
+  if (cur.trim()) out.push(cur)
+  return out
+}
+
+const overlap = (q: Set<string>, text: string) => { let n = 0; for (const w of keyWords(text)) if (q.has(w)) n++; return n }
+
+/** At most max characters of the notes: the pieces that share the most words with the question, in reading order.
+ * With no match it falls back to the start, so short notes and vague questions behave as before. */
+export function excerpt(text: string, query: string, max = 3000): string {
+  if (text.length <= max) return text
+  const q = keyWords(query)
+  const ps = pieces(text)
+  const ranked = ps.map((p, i) => ({ p, i, n: overlap(q, p) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || a.i - b.i)
+  if (!ranked.length) return text.slice(0, max)
+  const keep: typeof ranked = []
+  let used = 0
+  for (const x of ranked) if (used + x.p.length <= max) { keep.push(x); used += x.p.length }
+  return (keep.length ? keep : [{ ...ranked[0], p: ranked[0].p.slice(0, max) }]).sort((a, b) => a.i - b.i).map((x) => x.p).join('\n...\n')
+}
+
+/** For quizzes: pieces taken evenly from the whole text, so later chapters of a long PDF get questions too. */
+export function spread(text: string, max = 12000): string {
+  if (text.length <= max) return text
+  const ps = pieces(text)
+  const take = Math.min(ps.length, Math.floor(max / 900))
+  return Array.from({ length: take }, (_, k) => ps[Math.floor((k * ps.length) / take)]).join('\n').slice(0, max)
+}
+
+export function systemPrompt(s: AppState, subjectId?: string, chapter?: string, query = '') {
+  const q = keyWords(query)
+  const srcs = sourcesFor(s, subjectId, chapter).filter((x) => x.text.trim().length > 20) // empty boards are not sources
+    .map((x, i) => ({ x, i, n: q.size ? overlap(q, x.text) : 0 })).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 8).map((y) => y.x)
   const plan = makePlan(s, Date.now())
   const subj = s.subjects.find((x) => x.id === subjectId)
   return [
@@ -30,7 +72,7 @@ export function systemPrompt(s: AppState, subjectId?: string, chapter?: string) 
     subj ? `The student is in the subject: ${subj.name}${chapter ? `, ${chapter}. Only talk about ${chapter}; if asked about something else, say it is outside this chapter` : ''}.` : `Subjects: ${s.subjects.map((x) => x.name).join(', ')}.`,
     `Today's plan (made by rules, explain it if asked): ${plan.map((b) => `${b.title} (${b.reason})`).join('; ') || 'nothing urgent'}.`,
     'SOURCES:',
-    ...srcs.map((x, i) => `[${i + 1}] ${x.title}\n${x.text.slice(0, 3000)}`),
+    ...srcs.map((x, i) => `[${i + 1}] ${x.title}\n${excerpt(x.text, query)}`),
   ].join('\n')
 }
 
@@ -136,7 +178,7 @@ export async function makeQuiz(sourceId: string): Promise<number> {
   const subject = getState().subjects.find((x) => x.id === src.subjectId)?.name ?? ''
   const topic = src.chapter ?? src.title
   try {
-    const r = await callBrain(QUIZ_PROMPT, [{ role: 'user', content: `Subject: ${subject}\nTopic: ${topic}\nNotes:\n${src.text.slice(0, 12000)}` }], true, false, undefined, true)
+    const r = await callBrain(QUIZ_PROMPT, [{ role: 'user', content: `Subject: ${subject}\nTopic: ${topic}\nNotes:\n${spread(src.text)}` }], true, false, undefined, true)
     const qs = parseQuiz(r.text, src.subjectId, topic)
     if (qs.length) setState((st) => ({ ...st, questions: [...st.questions, ...qs] }))
     return qs.length
@@ -179,7 +221,8 @@ export function cleanDiagram(d: unknown): Diagram | undefined {
  * board itself is the chat history. image: the drawing, or just the part the student selected. */
 export async function askBoard(question: string, board: string, subjectId?: string, chapter?: string, image?: string): Promise<BoardReply> {
   const s = getState()
-  const system = systemPrompt(s, subjectId, chapter) + `
+  // The question plus the end of the board, so "explain more" still finds the part of the notes being talked about.
+  const system = systemPrompt(s, subjectId, chapter, `${question} ${board.slice(-600)}`) + `
 You are answering on the student's freeform board (like a whiteboard), not in a chat window.
 What is already on the board:
 """${board.slice(-3000)}"""

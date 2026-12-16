@@ -27,7 +27,6 @@ import {
   isValidParentCode,
   normalizeParentCode,
   snapshotToAppState,
-  subjectImprovements,
   type ParentSnapshot,
 } from '../lib/parentLink'
 import { useAlar } from '../lib/store'
@@ -517,7 +516,6 @@ function ParentOverview({
   const summary = useMemo(() => parentWeekSummary(state, nowMs), [state, nowMs])
   const advice = useMemo(() => gradeAdvice(state), [state])
   const note = useMemo(() => parentNote(state, advice, nowMs), [state, advice, nowMs])
-  const improvements = useMemo(() => subjectImprovements(state.subjects, state.marks), [state.subjects, state.marks])
   const focusCompare = useMemo(() => focusWeekComparison(state.focusLog, nowMs), [state.focusLog, nowMs])
 
   const studentName = state.settings.studentName.trim() || 'Student'
@@ -586,6 +584,7 @@ function ParentOverview({
             </div>
           </dl>
           <FocusWeekChart days={summary.days} />
+          <p className="parent-sub">{focusCompare.line.replace(/^Focus:\s*/, '')}</p>
         </section>
 
         {state.subjects.length > 0 && (
@@ -599,30 +598,6 @@ function ParentOverview({
             <p className="parent-fine">Next marks follow the trend of the last three results. An estimate, not a promise.</p>
           </section>
         )}
-
-        <section className="parent-section" aria-labelledby="parent-imp-h">
-          <h2 id="parent-imp-h">Improvements</h2>
-          <ul className="parent-list">
-            {improvements.map((row) => (
-              <li key={row.subject.id}>
-                <span className="parent-list-name">{row.subject.name}</span>
-                <span className={row.delta !== null && row.delta < 0 ? 'parent-list-val is-down' : 'parent-list-val'}>
-                  {row.count === 0
-                    ? 'No marks yet'
-                    : row.count === 1
-                      ? `${row.latest!.percent}% (1 mark)`
-                      : `${row.first!.percent}% to ${row.latest!.percent}% (${
-                          row.delta! > 0 ? `up ${row.delta}` : row.delta! < 0 ? `down ${Math.abs(row.delta!)}` : 'no change'
-                        })`}
-                </span>
-              </li>
-            ))}
-            <li>
-              <span className="parent-list-name">Focus</span>
-              <span className="parent-list-val">{focusCompare.line.replace(/^Focus:\s*/, '')}</span>
-            </li>
-          </ul>
-        </section>
 
         <ParentCalendar tasks={state.tasks} subjects={state.subjects} nowMs={nowMs} />
       </main>

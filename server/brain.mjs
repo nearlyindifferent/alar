@@ -33,7 +33,7 @@ const TEXT_MODELS = [OR_MODEL, 'google/gemma-4-31b-it:free']
 // Light jobs (the parent chat only reads a short list of facts): free models first, paid only if both are busy.
 const FREE_MODELS = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', OR_MODEL]
 // Drawings and scanned pages: cheap vision models, free Gemma first.
-const VISION_MODELS = (ENV.ALAR_VISION_MODELS || `${OR_MODEL},google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,google/gemma-3-12b-it`).split(',')
+const VISION_MODELS = (ENV.ALAR_VISION_MODELS || `google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,${OR_MODEL},google/gemma-3-12b-it`).split(',')
 // Blob's voice. ElevenLabs is paid per character, so it only voices the short lines of the Learn game (kind 'game').
 // Board answers use OpenRouter's speech models, free one first. Both off: the app uses the browser's own voice.
 const TTS_MODELS = [['fish-audio/s3-pro:free', undefined], ['hexgrad/kokoro-82m', 'af_heart']]
