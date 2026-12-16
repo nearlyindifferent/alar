@@ -1,0 +1,15 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/brain?__path=:path*"
+    }
+  ],
+  "functions": {
+    "api/brain.mjs": {
+      "maxDuration": 120
+    }
+  }
+}

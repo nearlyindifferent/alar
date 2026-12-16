@@ -1,5 +1,6 @@
 // Alar brain bridge. On the laptop: `npm run brain` (port 8791, Vite proxies /api to it).
 // Hosted: `npm run build && npm start` with PORT set; it then also serves the built app from dist/.
+// On Vercel: api/brain.mjs exports `handler` as a function and Vercel serves dist/ itself (vercel.json).
 // Order: OpenRouter (fast, needs OPENROUTER_API_KEY in .env) -> Codex CLI (slow, local login) -> 503 (client uses rules mode).
 // The key never reaches the browser.
 import http from 'node:http'
@@ -48,7 +49,8 @@ const EL_KEY = ENV.ALAR_ELEVEN === '0' ? '' : ENV.ELEVENLABS_API_KEY || ''
 const EL_VOICE = ENV.ALAR_VOICE_ID || 'cgSgspJ2msm6clMCkdW9' // Jessica (premade: free-plan API keys cannot use library voices)
 const MAX_SPEAK = 1200 // characters per request, keeps each explanation cheap
 const MAX_TOKENS = 900 // ponytail: per-answer cap; set an OpenRouter key credit limit too
-const HOSTED = !!ENV.PORT // a public host sets PORT; the laptop does not
+const VERCEL = !!ENV.VERCEL
+const HOSTED = !!ENV.PORT || VERCEL // a public host sets PORT (or is Vercel); the laptop does not
 // Pictures never go through OpenRouter: Nano Banana there was about 91% of all spend (Areeb, 16 Dec).
 // They come from the gemini-api CLI on the laptop, signed in with its own Gemini key. Not signed in, or hosted: pictures are off.
 const IMAGE_MODEL = ENV.ALAR_IMAGE_MODEL || 'gemini-3.1-flash-lite-image'
@@ -207,7 +209,8 @@ const PARENT_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // no 0/O, 1/I/L
 const PARENT_MAX_BYTES = 200 * 1024
 const PARENT_MAX_LINKS = 500
 const PARENT_TTL_MS = 30 * 86_400_000
-const PARENT_STORE = ENV.ALAR_PARENT_STORE || path.join(ROOT, 'server', 'data', 'parent-links.json')
+// ponytail: on Vercel only /tmp is writable and it belongs to one running copy, so a parent link can be lost when Vercel starts a new copy; move to Vercel Blob if that bites.
+const PARENT_STORE = ENV.ALAR_PARENT_STORE || (VERCEL ? path.join(os.tmpdir(), 'parent-links.json') : path.join(ROOT, 'server', 'data', 'parent-links.json'))
 const PARENT_GET_LIMIT = +(ENV.ALAR_PARENT_GET_LIMIT || 30) // per IP per 15 min
 const PARENT_GET_WINDOW = 15 * 60_000
 const PARENT_WRITE_LIMIT = +(ENV.ALAR_PARENT_WRITE_LIMIT || 120) // per IP per hour
@@ -620,6 +623,12 @@ function serveApp(req, res) {
 }
 
 async function handle(req, res) {
+  // vercel.json sends every /api/* to the one function with ?__path=*; put the real path back.
+  if (VERCEL && req.url.includes('__path=')) {
+    const u = new URL(req.url, 'http://x')
+    const p = u.searchParams.get('__path')
+    if (p !== null) req.url = `/api/${p}` // no API route takes a query; Vercel also adds its own ?path=
+  }
   const pathname = (req.url || '/').split('?')[0]
   if (pathname === '/api/parent' || pathname.startsWith('/api/parent/')) return handleParentApi(req, res, pathname)
   if (req.method === 'GET' && !req.url.startsWith('/api/') && fs.existsSync(DIST)) return serveApp(req, res)
@@ -701,8 +710,10 @@ async function handle(req, res) {
   }
 }
 
-http.createServer((req, res) => handle(req, res).catch((e) => {
+export const handler = (req, res) => handle(req, res).catch((e) => {
   console.error('request failed:', req.method, req.url, e?.message)
   if (!res.headersSent) send(res, 500, { error: 'server error' })
   else res.destroy()
-})).listen(+(ENV.PORT || 8791), HOSTED ? '0.0.0.0' : '127.0.0.1', () => console.log(`Alar brain on :${ENV.PORT || 8791} (openrouter=${!!OR_KEY}, nvidia=${!!NV_KEY}, codex=${USE_CODEX}, hosted=${HOSTED})`))
+})
+
+if (!VERCEL) http.createServer(handler).listen(+(ENV.PORT || 8791), HOSTED ? '0.0.0.0' : '127.0.0.1', () => console.log(`Alar brain on :${ENV.PORT || 8791} (openrouter=${!!OR_KEY}, nvidia=${!!NV_KEY}, codex=${USE_CODEX}, hosted=${HOSTED})`))

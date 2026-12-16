@@ -1,0 +1,8 @@
+.env
+.env.*
+attic
+briefs
+brand
+dist
+server/data
+*.log

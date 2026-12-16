@@ -111,13 +111,6 @@ export function Onboarding() {
       if (root.current) addFile(source)
     } catch { setError(true) } finally { setBusy(false) }
   }
-  const useSample = () => {
-    cue('tap')
-    filing.remember()
-    setFilingNow(true)
-    setState(() => ({ ...sampleState(Date.now()), settings: saved }))
-    filing.fileInto(SUBJECTS.map(x => x.id))
-  }
   const skip = () => {
     cue('tap')
     setState(() => ({ ...emptyState(Date.now()), settings: saved, subjects: [mine] }))
@@ -196,7 +189,7 @@ export function Onboarding() {
                 onChange={e => { void take(e.target.files?.[0]); e.target.value = '' }} />
               <FileGlyph kind="file" height={38} />
               <b>{busy ? `${blobName} is reading...` : 'Drop a file here'}</b>
-              <span>{error ? 'Couldn?t read that file. Try another.' : 'or click to choose'}</span>
+              <span>{error ? 'Couldn’t read that file. Try another.' : 'or click to choose'}</span>
             </label>
             <div className="onb-opts">
               <span><b>PDF</b>textbook, worksheet</span>
@@ -204,7 +197,6 @@ export function Onboarding() {
               <button type="button" disabled={disabled} onClick={() => { cue('tap'); go('paste') }}><b>Paste</b>copy from anywhere</button>
             </div>
             <button type="button" disabled={disabled} className="onb-link" onClick={skip}>Skip for now</button>
-            <button type="button" disabled={disabled} className="onb-link" onClick={useSample}>Use the sample student instead</button>
           </>}
 
           {step === 'paste' && <>
