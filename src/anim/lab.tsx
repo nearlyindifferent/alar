@@ -52,6 +52,7 @@ function Lab() {
   const [mood, setMood] = useState<typeof moods[number]>('idle')
   const [mode, setMode] = useState<typeof modes[number]>('intro')
   const [replay, setReplay] = useState(0)
+  const [turn, setTurn] = useState(0)
   const [theme, setTheme] = useState<'white' | 'black'>('white')
   const [expanded, setExpanded] = useState('')
   const [paused, setPaused] = useState(false)
@@ -93,7 +94,7 @@ function Lab() {
           onClick={() => setExpanded(full ? '' : title)}>
           <Icon name={full ? 'shrink' : 'expand'} />
         </button>
-        <div className="stage" ref={toolbar ? stageRef : undefined}>{stage}</div>
+        <div className="stage" ref={title === 'Blob' ? stageRef : undefined}>{stage}</div>
         <footer>{controls}</footer>
       </section>
     )
@@ -137,12 +138,14 @@ function Lab() {
                 </label>
               </div>
             </>)}
-          {panel('02', 'Logo', <AnimatedLogo key={replay} play={mode} size={180} color="currentColor" />,
+          {panel('02', 'Logo', <AnimatedLogo key={replay} play={mode} turn={turn} size={180} color="currentColor" />,
             <Switch options={modes} label="Logo playback" selected={mode} select={value => {
               setMode(value)
               if (value === 'intro') setReplay(n => n + 1)
               setPaused(false)
-            }} />)}
+            }} />,
+            <button className="switch" style={{ padding: '5px 13px', fontSize: 14 }}
+              onClick={() => { setTurn(n => n + 1); setPaused(false) }}>3D turn</button>)}
           {panel('03', 'Gooey pill', <GooeyPill />,
             <div className="hint"><Icon name="pointer" />Hover or tap to split</div>)}
         </MotionPaused>
