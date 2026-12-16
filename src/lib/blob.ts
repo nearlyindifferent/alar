@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { getState, setState, uid } from './store'
 import { makePlan, topicScores } from './planner'
-import type { AppState, QuizQuestion, Source } from './types'
+import { checkMaths } from './check'
+import type { AppState, QuizQuestion } from './types'
 
 // ---------- Blob's UI state (one character: chat + status + mood) ----------
 export type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy'
@@ -210,19 +211,67 @@ export function clozeQuiz(text: string, subjectId: string, title: string): QuizQ
   return out
 }
 
-// ---------- Explain: Blob talks a student through a note out loud ----------
-/** A short spoken explanation of a note. AI when it is on; otherwise the note's own sentences, read in order. */
-export async function explainNote(n: Source, image?: string): Promise<string> {
+
+// ---------- The board is the chat: Blob answers on the student's freeform board ----------
+export interface Diagram { nodes: { id: string; label: string }[]; edges: { from: string; to: string; label?: string }[] }
+export interface BoardReply { text: string; diagram?: Diagram; brain: 'openrouter' | 'codex' | 'rules' }
+
+/** Keep only a well-formed, small diagram from whatever the model returned. */
+export function cleanDiagram(d: unknown): Diagram | undefined {
+  const x = d as Partial<Diagram> | null
+  if (!x || !Array.isArray(x.nodes) || !x.nodes.length) return undefined
+  const nodes = x.nodes.filter((n) => n && typeof n.id === 'string' && typeof n.label === 'string').slice(0, 8)
+  const ids = new Set(nodes.map((n) => n.id))
+  const edges = (Array.isArray(x.edges) ? x.edges : []).filter((e) => e && ids.has(e.from) && ids.has(e.to)).slice(0, 12)
+  return nodes.length ? { nodes, edges } : undefined
+}
+
+/** Ask Blob on a board. board: the text already on the board (earlier questions and answers included), so the
+ * board itself is the chat history. image: the drawing, or just the part the student selected. */
+export async function askBoard(question: string, board: string, subjectId?: string, chapter?: string, image?: string): Promise<BoardReply> {
   const s = getState()
-  const system = `You are ${s.settings.blobName}, a friendly study tutor explaining a student's note out loud.
-Explain it in 4 to 6 short spoken sentences for a 13 to 15 year old. Start with the big idea, then the steps, then one tip.
-Plain words only: no markdown, no LaTeX, no symbols that sound odd when read aloud (say "x squared", not x^2).
-Only use what is in the note${image ? ' and their drawing' : ''}. If something in the note looks wrong, say so kindly.`
+  const system = systemPrompt(s, subjectId, chapter) + `
+You are answering on the student's freeform board (like a whiteboard), not in a chat window.
+What is already on the board:
+"""${board.slice(-3000)}"""
+${image ? 'The image shows their drawing (or the part they selected). Read handwriting, sums and diagrams in it.' : ''}
+Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}}.
+text: under 90 words, plain words, no markdown, no LaTeX (write x^2, sqrt(x), a/b).
+diagram: only when a picture helps (steps of a method, a cycle, cause and effect, parts of something). At most 6 nodes, labels under 5 words.`
   try {
-    const r = await callBrain(system, [{ role: 'user', content: `Note title: ${n.title}\n\n${n.text.slice(0, 4000)}` }], false, false, image)
-    return r.text
+    const r = await callBrain(system, [{ role: 'user', content: question }], true, false, image)
+    try {
+      const j = JSON.parse(r.text.replace(/^```(?:json)?|```$/g, '').trim())
+      if (typeof j.text === 'string') return { text: j.text, diagram: cleanDiagram(j.diagram), brain: r.brain }
+    } catch { /* not JSON: use the words as they are */ }
+    return { text: r.text, brain: r.brain }
   } catch {
-    const sentences = n.text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean).slice(0, 6)
-    return sentences.length ? `Let's go through ${n.title}. ${sentences.join(' ')}` : `${n.title} is empty so far. Write or draw something and I will explain it.`
+    return { text: boardRules(question, board, s, subjectId, chapter), brain: 'rules' }
   }
+}
+
+/** Offline answers on a board. They work from what is on the board, so they respond to the student's own work. */
+export function boardRules(question: string, board: string, s: AppState, subjectId?: string, chapter?: string): string {
+  const notes = board.split('\n').filter((l) => l.trim() && !/^(You|Blob):/.test(l)).join('\n')
+  const sentences = notes.split(/(?<=[.!?])\s+|\n/).map((x) => x.trim()).filter((x) => x.split(' ').length >= 4)
+  const q = question.toLowerCase()
+  if (/explain (this|the) board|summar/.test(q)) {
+    if (!sentences.length) return 'Your board is empty so far. Write or draw something, then ask me again.'
+    return 'Here is your board in short:\n' + sentences.slice(0, 5).map((x, i) => `${i + 1}. ${x}`).join('\n') + '\nWhich part do you want me to go deeper on?'
+  }
+  const quiz = clozeQuiz(notes, subjectId ?? '', 'Board')[0]
+  if (/quiz me|test me/.test(q)) {
+    if (!quiz) return 'Write a few full sentences on the board first, and I will quiz you on them.'
+    return `Quick question: ${quiz.q}\n` + quiz.options.map((o, i) => `${'ABCD'[i]}) ${o}`).join('   ') + '\nWrite your answer, then type "answer" to see if you were right.'
+  }
+  if (/^\s*(answer|show answer|reveal)\s*$/.test(q) && quiz && board.includes('Quick question:')) {
+    return `The answer is ${'ABCD'[quiz.answer]}) ${quiz.options[quiz.answer]}. ${quiz.why}`
+  }
+  if (/check (my|the) working|check my (maths|math|sums)/.test(q)) {
+    const found = checkMaths('', notes)
+    if (!found.length) return 'I could not find sums with numbers to check. Write them like 3 × 4 = 12, one per line.'
+    return 'I checked each sum with a calculator:\n' + found.join('\n')
+  }
+  const earlier = board.split('\n').filter((l) => l.startsWith('You: ')).map((l) => l.slice(5))
+  return rulesReply(question, { ...s, sources: [...s.sources, { id: 'board', subjectId: subjectId ?? '', title: 'This board', kind: 'text', text: notes, addedAt: 0, chapter }] }, subjectId, earlier, chapter)
 }

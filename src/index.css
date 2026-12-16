@@ -905,3 +905,27 @@ button.work-subj:hover { background: #f3f3f1; color: var(--ink); }
 .bp-howtext { margin: 0 14px 12px; padding: 12px 14px; border-radius: 14px; background: #f3f3f1; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
 .work-group > .chip { justify-self: start; }
 .home-subjects:has(.tips) .subjects { padding-top: 180px; }
+
+/* ===== The board is the chat: our toolbox replaces Excalidraw's toolbar ===== */
+.draw { position: relative; }
+.draw .App-toolbar-container, .draw .App-toolbar--mobile, .draw .layer-ui__wrapper__top-right, .draw .main-menu-trigger,
+.draw .help-icon, .draw .zoom-actions, .draw .default-sidebar-trigger, .draw .layer-ui__wrapper__footer-right { display: none !important; }
+.draw .layer-ui__wrapper__footer-left { bottom: 150px; }
+.toolbox { position: absolute; right: 20px; bottom: 150px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; border-radius: 999px; transition: background 0.2s; }
+.toolbox.open { background: rgb(255 255 255 / 0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 0 0 1px var(--line), 0 18px 40px -18px rgb(0 0 0 / 0.3); }
+.toolbox button { width: 42px; height: 42px; border-radius: 50%; border: 0; background: none; display: grid; place-items: center; color: var(--ink-2); cursor: pointer; }
+.toolbox button:hover { background: rgb(0 0 0 / 0.05); color: var(--ink); }
+.toolbox button.on { background: var(--accent); color: #fff; }
+.toolbox .toolbox-btn { width: 52px; height: 52px; color: var(--ink); background: rgb(255 255 255 / 0.7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 1px 0 #fff inset, 0 0 0 1px rgb(0 0 0 / 0.06), 0 12px 30px -12px rgb(0 0 0 / 0.25); }
+.toolbox.open .toolbox-btn { box-shadow: none; background: #f3f3f1; }
+.board-ask { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; width: min(680px, calc(100% - 32px)); text-align: center; }
+.board-ask .composer { padding-left: 8px; }
+.board-ask .composer input:disabled { background: none; }
+.board-chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.board-chips .chip { background: rgb(255 255 255 / 0.85); backdrop-filter: blur(12px); }
+.board-hint { font-size: 13px; color: var(--accent); background: var(--accent-soft); padding: 6px 14px; border-radius: 999px; }
+.board-voice { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 0; background: none; color: var(--ink-3); display: grid; place-items: center; cursor: pointer; }
+.board-voice.on { color: var(--accent); background: var(--accent-soft); }
+.subject-home .warn { margin-top: -10px; }
+@media (max-width: 700px) { .toolbox { bottom: 170px; right: 12px; } .board-chips .chip { font-size: 12px; padding: 5px 10px; } }

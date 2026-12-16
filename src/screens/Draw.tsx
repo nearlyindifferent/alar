@@ -1,10 +1,23 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { convertToExcalidrawElements, Excalidraw, exportToBlob } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
+import { LiquidBlob } from '../anim/LiquidBlob'
+import { askBoard, type Diagram } from '../lib/blob'
+import { uid, useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
+import { say } from '../lib/voice'
+import { ArrowUp } from '../components/icons'
 import type { Source } from '../lib/types'
 
-type El = { type: string; text?: string; x: number; y: number; isDeleted?: boolean }
+type El = { id: string; type: string; text?: string; x: number; y: number; width: number; height: number; isDeleted?: boolean }
+// ponytail: the Excalidraw API type is deep; we only use these calls
+type Api = {
+  getSceneElements: () => readonly El[]
+  getAppState: () => { selectedElementIds: Record<string, boolean>; activeTool: { type: string } }
+  updateScene: (s: { elements: readonly unknown[] }) => void
+  setActiveTool: (t: { type: string }) => void
+  scrollToContent: (target: readonly unknown[], opts?: { animate?: boolean; fitToContent?: boolean }) => void
+}
 
 /** Wrap long lines so text placed on the board stays readable. */
 const wrap = (t: string, w = 64) => t.split('\n').flatMap((line) => {
@@ -36,18 +49,109 @@ function seed(text: string) {
   }))
 }
 
-/** The note itself: a full freeform board with the hand-drawn look. Saves itself, and keeps the note's text
- * in step with the text on the board, so Blob and the levels can still read it. */
-export default function Draw({ note }: { note: Source }) {
+/** The hand-drawn font (Excalifont) is loaded on demand; wait for it before measuring text. */
+const handFont = () => Promise.all([16, 20].map((px) => document.fonts.load(`${px}px Excalifont`))).catch(() => undefined)
+
+const BLOB_INK = '#1d3fe0'
+const YOU_INK = '#6b6b6b'
+
+/** Blob's answer as board elements: the words, then (if any) a diagram of boxes and arrows under them. */
+export function answerElements(text: string, diagram: Diagram | undefined, x: number, y: number) {
+  const lines = wrap('Blob: ' + plainMaths(text), 56)
+  const sk: Record<string, unknown>[] = [{ type: 'text', x, y, text: lines.join('\n'), fontSize: 20, strokeColor: BLOB_INK }]
+  if (diagram) {
+    const top = y + lines.length * 26 + 40
+    const tag = uid()
+    const id = (n: string) => `${tag}-${n}`
+    const W = 180, H = 74, GAP = 70, PER_ROW = 3
+    const at = (i: number) => ({ x: x + (i % PER_ROW) * (W + GAP), y: top + Math.floor(i / PER_ROW) * (H + GAP) })
+    diagram.nodes.forEach((n, i) => sk.push({ type: 'rectangle', id: id(n.id), ...at(i), width: W, height: H, strokeColor: BLOB_INK, backgroundColor: '#eef1ff', fillStyle: 'solid', roundness: { type: 3 }, label: { text: n.label, fontSize: 18, strokeColor: BLOB_INK } }))
+    diagram.edges.forEach((e) => {
+      const a = at(diagram.nodes.findIndex((n) => n.id === e.from))
+      sk.push({ type: 'arrow', x: a.x + W, y: a.y + H / 2, strokeColor: BLOB_INK, start: { id: id(e.from) }, end: { id: id(e.to) }, ...(e.label ? { label: { text: e.label, fontSize: 14 } } : {}) })
+    })
+  }
+  return convertToExcalidrawElements(sk as never)
+}
+
+/** Elements as a PNG data URL, so Blob can read drawings and handwriting. Undefined when there is nothing but text. */
+async function pngOf(elements: readonly El[]): Promise<string | undefined> {
+  if (!elements.some((e) => e.type !== 'text')) return undefined // text alone is already sent as text
+  const blob = await exportToBlob({ elements: elements as never, appState: { exportBackground: true, viewBackgroundColor: '#ffffff' }, files: null, mimeType: 'image/png', maxWidthOrHeight: 1200 })
+  return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(blob) })
+}
+export const drawingPng = (scene?: string) => pngOf(JSON.parse(scene || '[]'))
+
+const I = (d: string) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
+const TOOLS: [type: string, label: string, icon: React.ReactNode][] = [
+  ['selection', 'Select', I('M6 3l12 8-5.5 1.5L10 18z')],
+  ['freedraw', 'Pen', I('M4 20l3.5-.8L19 7.7 16.3 5 4.8 16.5zM14.5 6.8l2.7 2.7')],
+  ['text', 'Text', I('M5 6h14M12 6v13')],
+  ['rectangle', 'Box', I('M5 6h14a1 1 0 011 1v10a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1z')],
+  ['ellipse', 'Circle', I('M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z')],
+  ['arrow', 'Arrow', I('M5 19L19 5M10 5h9v9')],
+  ['eraser', 'Eraser', I('M8 20h11M4.5 15.5l9-9 6 6-7.5 7.5H8.5z')],
+  ['hand', 'Move the board', I('M8 12V5.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V11m0-4.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-.5a6 6 0 01-5.1-2.8l-2.2-3.6a1.5 1.5 0 012.5-1.6L8 14')],
+]
+
+type Props = { note: Source; subjectName: string; firstAsk?: string }
+
+/** A note is a board, and the board is the chat: write or draw anything, ask Blob at the bottom, and Blob writes its
+ * answer (and diagrams) onto the board. Select something first to ask about just that part. Saves itself. */
+export default function Draw({ note, subjectName, firstAsk }: Props) {
+  const blobName = useAlar((s) => s.settings.blobName)
   const initial = useRef(note.scene ? JSON.parse(note.scene) : seed(note.text))
   const last = useRef(note.scene ?? '')
   const timer = useRef(0)
+  const api = useRef<Api | null>(null)
+  const asked = useRef(false)
+  const [tools, setTools] = useState(false)
+  const [tool, setTool] = useState('selection')
+  const [q, setQ] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [picked, setPicked] = useState(0)
+  const [voice, setVoice] = useState(() => localStorage.getItem('alar.voice') === '1')
+  const [offline, setOffline] = useState(false)
+
+  const ask = async (question: string) => {
+    const a = api.current
+    if (!a || !question.trim() || busy) return
+    setQ(''); setBusy(true)
+    const all = a.getSceneElements().filter((e) => !e.isDeleted)
+    const sel = all.filter((e) => a.getAppState().selectedElementIds[e.id])
+    const focus = sel.length ? sel : all
+    const board = all.filter((e) => e.type === 'text').sort((p, r) => p.y - r.y || p.x - r.x).map((e) => e.text).join('\n')
+    // Questions go under everything on the board, or beside the part the student selected.
+    const left = all.length ? Math.min(...all.map((e) => e.x)) : 0
+    const x = sel.length ? Math.max(...sel.map((e) => e.x + e.width)) + 80 : left
+    let y = sel.length ? Math.min(...sel.map((e) => e.y)) : all.length ? Math.max(...all.map((e) => e.y + e.height)) + 60 : 0
+    await handFont() // text is measured when it is made: measure with the real hand-drawn font, or lines get cut off
+    const you = convertToExcalidrawElements([{ type: 'text', x, y, text: wrap('You: ' + question.trim(), 56).join('\n'), fontSize: 16, strokeColor: YOU_INK }] as never)
+    a.updateScene({ elements: [...a.getSceneElements(), ...you] })
+    a.scrollToContent(you, { animate: true })
+    y += (you[0] as unknown as El).height + 18
+    const reply = await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus))
+    const ans = answerElements(reply.text, reply.diagram, x, y)
+    a.updateScene({ elements: [...a.getSceneElements(), ...ans] })
+    a.scrollToContent(ans, { animate: true })
+    setOffline(reply.brain === 'rules'); setBusy(false)
+    if (voice) say(reply.text, () => {}, () => {})
+  }
+
+  useEffect(() => { localStorage.setItem('alar.voice', voice ? '1' : '0') }, [voice])
+
   return (
     <div className="draw">
       <Excalidraw
+        excalidrawAPI={(x) => {
+          api.current = x as unknown as Api
+          if (firstAsk && !asked.current) { asked.current = true; setTimeout(() => void ask(firstAsk), 300) }
+        }}
         initialData={{ elements: initial.current, appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true }}
-        UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false } }}
-        onChange={(elements) => {
+        UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false }, tools: { image: false } }}
+        onChange={(elements, appState) => {
+          setTool(appState.activeTool.type)
+          setPicked(Object.keys(appState.selectedElementIds).length)
           clearTimeout(timer.current)
           timer.current = window.setTimeout(() => {
             const live = (elements as readonly El[]).filter((e) => !e.isDeleted)
@@ -59,14 +163,34 @@ export default function Draw({ note }: { note: Source }) {
           }, 400)
         }}
       />
+
+      <div className={`toolbox ${tools ? 'open' : ''}`}>
+        {tools && TOOLS.map(([type, label, icon]) => (
+          <button key={type} className={tool === type ? 'on' : ''} onClick={() => { api.current?.setActiveTool({ type }); setTool(type) }} aria-label={label} title={label}>{icon}</button>
+        ))}
+        <button className="toolbox-btn" onClick={() => { setTools(!tools); if (tools) api.current?.setActiveTool({ type: 'selection' }) }} aria-label={tools ? 'Close tools' : 'Draw and write'} aria-expanded={tools} title={tools ? 'Close tools' : 'Draw and write'}>
+          {tools ? I('M6 6l12 12M18 6L6 18') : I('M11 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5M17.5 3.5l3 3L12 15H9v-3z')}
+        </button>
+      </div>
+
+      <div className="board-ask">
+        {!busy && (
+          <div className="board-chips">
+            {picked > 0
+              ? <span className="board-hint">Asking about the {picked} thing{picked === 1 ? '' : 's'} you selected</span>
+              : ['Explain this board', 'Quiz me on this', 'Check my working'].map((c) => <button key={c} className="chip" onClick={() => void ask(c)}>{c}</button>)}
+          </div>
+        )}
+        <form className="composer" onSubmit={(e) => { e.preventDefault(); void ask(q) }}>
+          <LiquidBlob mood={busy ? 'thinking' : 'idle'} size={44} compact />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy} />
+          <button type="button" className={`board-voice ${voice ? 'on' : ''}`} onClick={() => setVoice(!voice)} aria-pressed={voice} aria-label="Read answers aloud" title="Read answers aloud">
+            {I(voice ? 'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11' : 'M4 10v4h3l5 4V6L7 10zM17 10l4 4M21 10l-4 4')}
+          </button>
+          <button className="round-send" disabled={!q.trim() || busy} aria-label="Send"><ArrowUp /></button>
+        </form>
+        <div className="warn">{blobName} can make mistakes. Check important answers.{offline && ' Last answer: offline mode.'}</div>
+      </div>
     </div>
   )
-}
-
-/** The board as a PNG data URL, so Blob can read drawings and handwriting. Undefined when nothing is drawn. */
-export async function drawingPng(scene?: string): Promise<string | undefined> {
-  const elements = JSON.parse(scene || '[]') as El[]
-  if (!elements.some((e) => e.type !== 'text')) return undefined // text alone is already sent as text
-  const blob = await exportToBlob({ elements: elements as never, appState: { exportBackground: true, viewBackgroundColor: '#ffffff' }, files: null, mimeType: 'image/png', maxWidthOrHeight: 1200 })
-  return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(blob) })
 }
