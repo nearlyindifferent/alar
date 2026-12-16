@@ -237,6 +237,13 @@ export function addMark(subjectId: string, text: string) {
   return true
 }
 
+/** Record a focus session: the minutes actually studied (time on the board), out of the minutes planned. */
+export function logFocus(subjectId: string, minutes: number, planned: number) {
+  if (minutes < 1) return
+  const completed = minutes >= planned
+  setState((s) => ({ ...s, focusLog: [...(s.focusLog ?? []), { subjectId, minutes, planned, completed, at: Date.now() }], xp: (s.xp ?? 0) + (completed ? planned : Math.floor(minutes / 2)) }))
+}
+
 export function removeMark(id: string) {
   setState((s) => ({ ...s, marks: s.marks.filter((m) => m.id !== id) }))
 }

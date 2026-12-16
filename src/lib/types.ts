@@ -114,7 +114,7 @@ export interface AppState {
   questions: QuizQuestion[]
   attempts: QuizAttempt[]
   marks: Mark[]
-  focusLog: { subjectId: string | null; minutes: number; at: number }[]
+  focusLog: { subjectId: string | null; minutes: number; at: number; planned?: number; completed?: boolean }[] // focus sessions: real minutes studied
   archive: ArchivedItem[]
   journeys: Record<string, ChapterJourney>
   xp: number
