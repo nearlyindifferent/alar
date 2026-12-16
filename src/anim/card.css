@@ -1,0 +1,234 @@
+.profile .profile-hero {
+  --field: #ff995f;
+  --print: #0b0b0c;
+  --strip: var(--print);
+  --digits: white;
+  grid-template-columns: clamp(340px, 46%, 420px) minmax(0, 1fr);
+  gap: clamp(24px, 5%, 48px);
+}
+
+.profile-hero[data-theme="blue"] { --accent: #1d3fe0; }
+.profile-hero[data-tier="silver"] { --field: #c4d5f5; }
+.profile-hero[data-tier="gold"] { --field: #ffda18; }
+.profile-hero[data-tier="special"] {
+  --field: #0b0b0c;
+  --print: #e0ff56;
+  --digits: var(--field);
+}
+
+.player-card {
+  container-type: inline-size;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--field);
+  color: var(--print);
+  line-height: 1;
+}
+
+.player-card-stage {
+  position: relative;
+  height: 108cqw;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.player-card-ovr {
+  position: absolute;
+  top: 3.2cqw;
+  left: 3.5cqw;
+  font-size: 49cqw;
+  line-height: .86;
+  letter-spacing: -.025em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: .022em;
+}
+
+.player-card-tier {
+  position: absolute;
+  right: 5cqw;
+  top: 6cqw;
+  width: 29cqw;
+  font-size: 6.6cqw;
+  letter-spacing: -.045em;
+  text-align: center;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.player-card-crest {
+  position: relative;
+  margin-bottom: 1.7cqw;
+}
+
+.player-card-crest svg { width: 100%; display: block; }
+.player-card-crest svg + svg {
+  position: absolute;
+  width: 36%;
+  top: 14%;
+  left: 32%;
+}
+
+/* The visible body is 68.6 of LiquidBlob's 160 viewBox units wide. */
+.player-card-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.player-card-art:focus-visible { outline: 3px solid var(--print); outline-offset: -6px; }
+.player-card-art svg {
+  position: absolute;
+  width: 213%;
+  height: auto;
+  left: 60%;
+  top: 75%;
+  translate: -50% -50%;
+  rotate: -11deg;
+  pointer-events: none;
+}
+
+.player-card-art[data-accessory=true] svg { width: 157%; top: 70%; left: 51%; }
+.player-card-stage:has([data-headwear=true]) { height: 118cqw; }
+.player-card-stage:has([data-headwear=true]) .player-card-ovr { font-size: 40cqw; top: 1.8cqw; }
+.player-card-art[data-headwear=true] svg { width: 151%; top: 81%; left: 55%; rotate: 6deg; }
+.player-card-art[data-headwear=true][data-accessory=true] svg { width: 122%; top: 75%; left: 53%; rotate: -5deg; }
+
+.player-card-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr) 1.3fr 1.1fr;
+  list-style: none;
+  text-align: center;
+  margin: 0;
+  padding: 4.2cqw 3cqw 4.6cqw;
+  color: var(--field);
+  background: var(--strip);
+}
+
+.player-card-stats b {
+  display: block;
+  margin-bottom: 1cqw;
+  color: var(--digits);
+  font-size: 8cqw;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-card-stats span {
+  display: block;
+  font-weight: 700;
+  font-size: 3.2cqw;
+  letter-spacing: .025em;
+}
+
+.player-card-event {
+  position: absolute;
+  z-index: 3;
+  bottom: 5%;
+  right: -3%;
+  padding: 2.5cqw 8cqw 2.5cqw 4cqw;
+  rotate: -6deg;
+  background: var(--print);
+  color: var(--field);
+  font-size: 5cqw;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.profile-hero .profile-intro { min-width: 0; overflow-wrap: anywhere; }
+.profile-hero h1 { font-size: clamp(36px, 3.7vw, 52px); letter-spacing: -.06em; }
+.profile-hero .profile-sub { max-width: 35ch; font-size: 16px; }
+.profile-sub b { color: var(--ink); font-weight: 600; }
+.profile-hero .profile-tiers {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: 100%;
+  padding: 0;
+  list-style: none;
+  margin: 14px 0;
+}
+
+.profile-tiers li {
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  padding: 12px 0;
+  font-size: 13px;
+  color: var(--ink-2);
+  background: var(--paper-2);
+  border-radius: 16px;
+}
+
+.profile-tiers svg { width: 20px; margin-bottom: 4px; }
+.profile-tiers b { font-size: 14px; font-weight: 600; }
+.profile-tiers [aria-current] { background: var(--field); color: var(--print); }
+.profile-hero .profile-customise-btn { max-width: 100%; padding: 12px 22px; font-size: 15px; }
+.profile-customise-btn svg { flex: none; }
+
+@media (max-width: 940px) {
+  .profile .profile-hero { grid-template-columns: minmax(0, 400px); justify-content: center; gap: 24px; }
+  .profile-hero .profile-intro { width: 100%; justify-items: center; text-align: center; gap: 9px; }
+  .profile-intro .label { display: none; }
+  .profile-hero .profile-tiers { margin: 6px 0; }
+  .profile-tiers li { padding: 8px 0; }
+  .profile-tiers svg { width: 16px; margin-bottom: 0; }
+  .profile-hero .profile-sub { font-size: 15px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .player-card { animation: poster-in .58s cubic-bezier(.19, .9, .25, 1.18) both; }
+  .player-card-art { animation: portrait-in .72s cubic-bezier(.19, .9, .25, 1.14) both; }
+  .player-card-art svg { transition: transform .4s cubic-bezier(.2, .85, .3, 1.3); }
+  .player-card-art[data-cheer=true] svg { animation: portrait-cheer 1.05s both; }
+  .tier-up .player-card-event { animation: promotion 1.8s both; }
+  .tier-up .player-card-crest { animation: crest-pop .7s .22s both; }
+  .profile-hero[data-tier-up="true"] .profile-tiers [aria-current] { animation: crest-pop .65s .25s both; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .player-card-art:hover svg { transform: rotate(7deg) translateX(-2cqw); }
+}
+
+@keyframes portrait-cheer {
+  0%, 100% { transform: none; }
+  19% { transform: translateY(1%) rotate(-4deg); }
+  55% { transform: translateY(12.5%) rotate(7deg) scale(.94); }
+  82% { transform: translateY(1%) rotate(-2.5deg) scale(1.02, .98); }
+}
+
+@keyframes poster-in {
+  from { transform: translateY(38px) rotate(-5deg) scale(.9); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes portrait-in {
+  from { transform: translate(15%, 55%) rotate(14deg); }
+  to { transform: none; }
+}
+
+@keyframes promotion {
+  0%, 12%, 100% { transform: translateX(105%); }
+  28% { transform: translateX(-2.5%); }
+  36%, 84% { transform: none; }
+}
+
+@keyframes crest-pop {
+  0% { transform: scale(.55) rotate(-18deg); }
+  48% { transform: scale(1.25) rotate(8deg); }
+  75% { transform: scale(.96) rotate(-4deg); }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-hero .profile-customise-btn { transition: none; transform: none; }
+  .player-card-art[data-cheer=true] svg { transform: translateY(7.8%); }
+}
