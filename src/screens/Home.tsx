@@ -16,6 +16,7 @@ import { BlobSettings } from './BlobSettings'
 import { Learn, Sources } from './SubjectPage'
 import { Subjects } from './Subjects'
 import { Journey } from './Journey'
+import { Work } from './Work'
 
 const Draw = lazy(() => import('./Draw'))
 
@@ -31,6 +32,8 @@ export function Home() {
   const [side, setSide] = useState(() => innerWidth > 700)
   const [blobOpen, setBlobOpen] = useState(false)
   const [custom, setCustom] = useState(false)
+  const [page, setPage] = useState<'subjects' | 'work'>('subjects')
+  const [tips, setTips] = useState(() => !localStorage.getItem('alar.tips.seen'))
   const [learn, setLearn] = useState(false) // false: Blob waits in the middle; true: the Learn path
   const [explaining, setExplaining] = useState<string | null>(null) // note id Blob is explaining out loud
   useLayoutEffect(() => {
@@ -46,14 +49,28 @@ export function Home() {
   }, [s.sources])
 
   const sub = s.subjects.find((x) => x.id === subId)
+  const enter = (id: string, card: HTMLElement | null) => changeSubject(card, () => {
+    setSubId(id); setTabs([]); setOpen(null); setPlaying(null); setLearn(false); setExplaining(null); setSide(innerWidth > 700)
+    setBlobOpen(false); setBlob({ msgs: [] })
+  })
   // Keep the grid and its scroll position underneath the workspace for the return trip.
   const grid = (
     <div className="home-subjects" inert={!!sub}>
-      <header className="brand"><AnimatedLogo size={34} play="intro" /><span>alar</span></header>
-      <Subjects onOpen={(id, card) => changeSubject(card, () => {
-        setSubId(id); setTabs([]); setOpen(null); setPlaying(null); setLearn(false); setExplaining(null); setSide(innerWidth > 700)
-        setBlobOpen(false); setBlob({ msgs: [] })
-      })} />
+      <header className="brand"><AnimatedLogo size={34} play="intro" /><span>alar</span>
+        <nav className="top-nav" aria-label="Main">
+          <button className={page === 'subjects' ? 'on' : ''} aria-current={page === 'subjects'} onClick={() => setPage('subjects')}>My subjects</button>
+          <button className={page === 'work' ? 'on' : ''} aria-current={page === 'work'} onClick={() => setPage('work')}>My work</button>
+        </nav>
+      </header>
+      {tips && page === 'subjects' && (
+        <ol className="tips" aria-label="How Alar works">
+          <li><b>1</b><span>Make a subject and add your notes to it.</span></li>
+          <li><b>2</b><span>Put homework and tests in <em>My work</em>. {s.settings.blobName} plans what to do first.</span></li>
+          <li><b>3</b><span>Open a subject to ask {s.settings.blobName}, or play the <em>Learn</em> levels.</span></li>
+          <button className="bp-x" onClick={() => { localStorage.setItem('alar.tips.seen', '1'); setTips(false) }} aria-label="Hide tips"><Close /></button>
+        </ol>
+      )}
+      {page === 'work' ? <Work onOpenSubject={(id) => enter(id, null)} /> : <Subjects onOpen={enter} />}
     </div>
   )
   if (!sub) return grid
@@ -172,7 +189,7 @@ function Explain({ note, onAsk, onClose }: { note: Source; onAsk: () => void; on
   return (
     <div className="explain" role="status" aria-live="polite">
       <LiquidBlob mood={state === 'thinking' ? 'thinking' : state === 'talking' ? 'talking' : 'happy'} size={84} />
-      <p className="grow">{state === 'thinking' ? `${name} is reading your note...` : line || '...'}</p>
+      <p className="grow">{state === 'thinking' ? `${name} is reading your note...` : line || '...'}<small>{name} can make mistakes. Check important answers.</small></p>
       <button className="chip" onClick={onAsk}>Ask a question</button>
       <button className="bp-x" onClick={onClose} aria-label="Stop explaining"><Close /></button>
     </div>
@@ -187,6 +204,7 @@ function BlobPanel({ subjectId, chapter, scene, noteName, onClose, onCustomise, 
   const b = useBlob()
   const [text, setText] = useState('')
   const [menu, setMenu] = useState(false)
+  const [how, setHow] = useState(false)
   const [checks, setChecks] = useState<Record<string, string[]>>({})
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => { end.current?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth' }) }, [b.msgs.length, b.mood])
@@ -238,7 +256,12 @@ function BlobPanel({ subjectId, chapter, scene, noteName, onClose, onCustomise, 
           <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={`Ask ${name} about ${noteName}`} aria-label={`Ask ${name}`} />
           <button className="round-send" disabled={!text.trim()} aria-label="Send"><ArrowUp /></button>
         </form>
-        <div className="warn">{name} can make mistakes. Check important answers.</div>
+        <div className="warn">{name} can make mistakes. Check important answers. <button className="bp-how" onClick={() => setHow(!how)}>How {name} works</button></div>
+        {how && (
+          <div className="bp-howtext">
+            With live AI on, {name} sends your question and only this subject's notes (and your drawing, if you have one) to an AI model, so answers stay about what you study. If the AI is down, {name} uses offline rules: it solves quadratics step by step, finds the sentence in your notes that matches your words, and plans from your deadlines and quiz scores. Answers marked "Offline mode" come from those rules. Quiz questions marked "checked by our team" were checked by us; ones marked "made by AI" were not.
+          </div>
+        )}
       </div>
     </section>
   )
