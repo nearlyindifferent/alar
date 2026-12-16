@@ -368,6 +368,93 @@ export function formatDaysPhrase(days: number): string {
   return `in ${days} days`
 }
 
+/** Expand compact shorthand like "(Q1–8)" into plain words without changing stored data. */
+export function formatReadableTitle(title: string): string {
+  return title
+    .replace(/\bQ(\d+\s*[–—-]\s*\d+)\b/g, 'questions $1')
+    .replace(/\bQ(\d+)\b/g, 'question $1')
+}
+
+/** Format minutes in plain English, e.g. 70 -> "1 hour 10 minutes", 20 -> "20 minutes". */
+export function formatDurationWords(minutes: number): string {
+  const total = Math.max(0, Math.round(minutes))
+  if (total < 60) return total === 1 ? '1 minute' : `${total} minutes`
+  const hours = Math.floor(total / 60)
+  const rem = total % 60
+  const hourText = hours === 1 ? '1 hour' : `${hours} hours`
+  if (rem === 0) return hourText
+  const minText = rem === 1 ? '1 minute' : `${rem} minutes`
+  return `${hourText} ${minText}`
+}
+
+/** Plain summary line under Today: count + total duration in words. */
+export function formatTodaySummary(openCount: number, totalMinutes: number, doneTodayCount: number): string {
+  if (openCount <= 0) {
+    return doneTodayCount > 0 ? 'All done for today.' : 'Nothing scheduled for today.'
+  }
+  const itemText = openCount === 1 ? '1 thing' : `${openCount} things`
+  return `${itemText} to do, about ${formatDurationWords(totalMinutes)} in total.`
+}
+
+/** Plain date label relative to today: "today", "tomorrow", weekday within 6 days, or "27 December". */
+export function formatDueDayLabel(dueMs: number, todayMs: number): string {
+  const dueDay = startOfLocalDay(dueMs)
+  const days = Math.round((dueDay - todayMs) / DAY_MS)
+  if (days < 0) return formatDaysPhrase(days)
+  if (days === 0) return 'today'
+  if (days === 1) return 'tomorrow'
+  if (days <= 6) {
+    return new Date(dueDay).toLocaleDateString(undefined, { weekday: 'long' })
+  }
+  return new Date(dueDay).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
+}
+
+/** Compact date block parts for Coming up rows, e.g. { weekday: "FRI", day: "18" }. */
+export function formatDateBlock(ms: number): { weekday: string; day: string } {
+  const d = new Date(ms)
+  const weekday = d
+    .toLocaleDateString(undefined, { weekday: 'short' })
+    .replace(/\.$/, '')
+    .toUpperCase()
+  return { weekday, day: String(d.getDate()) }
+}
+
+function withDefiniteArticle(title: string): string {
+  const clean = formatReadableTitle(title).trim()
+  return /^the\s/i.test(clean) ? clean : `the ${clean}`
+}
+
+function describeTaskContext(task: Task, subjectName: string, todayMs: number, parent?: Task): string {
+  const kind = normalizeTaskKind(task.kind)
+  const dueDay = startOfLocalDay(task.due)
+  const days = Math.round((dueDay - todayMs) / DAY_MS)
+
+  if (kind === 'study') {
+    if (parent) {
+      return `Revision for ${withDefiniteArticle(parent.title)} (${formatDueDayLabel(parent.due, todayMs)})`
+    }
+    return subjectName ? `${subjectName} study session` : 'Scheduled study session'
+  }
+
+  if (kind === 'homework') {
+    const label = subjectName ? `${subjectName} homework` : 'Homework'
+    return days < 0 ? `${label}, ${formatDaysPhrase(days)}` : `${label}, due ${formatDueDayLabel(task.due, todayMs)}`
+  }
+
+  if (isAssessmentKind(kind)) {
+    const kindWord = kind === 'halfyearly' ? 'half-yearly exam' : kind
+    const label = subjectName ? `${subjectName} ${kindWord}` : kindLabel(kind)
+    if (days < 0) return `${label}, ${formatDaysPhrase(days)}`
+    if (days === 0) return `${label}, today`
+    if (days === 1) return `${label}, tomorrow`
+    return `${label}, on ${formatDueDayLabel(task.due, todayMs)}`
+  }
+
+  const customWord = task.customKind?.trim() || 'task'
+  const label = subjectName ? `${subjectName} ${customWord}` : customWord
+  return days < 0 ? `${label}, ${formatDaysPhrase(days)}` : `${label}, due ${formatDueDayLabel(task.due, todayMs)}`
+}
+
 export function upcomingDeadlines(tasks: Task[], now = Date.now(), limit = 5): UpcomingDeadline[] {
   const today = startOfLocalDay(now)
   return tasks
@@ -421,9 +508,11 @@ export function buildTodayPlan(
   planBlocks: PlannerSuggestion[],
   now = Date.now(),
   keepTaskIds?: ReadonlySet<string>,
+  subjects?: ReadonlyArray<{ id: string; name: string }>,
 ): TodayPlanItem[] {
   const todayMs = startOfLocalDay(now)
   const taskById = new Map(tasks.map((t) => [t.id, t]))
+  const subjectNameById = new Map((subjects ?? []).map((sub) => [sub.id, sub.name]))
   const out: TodayPlanItem[] = []
   const coveredTasks = new Set<string>()
   const coveredParents = new Set<string>()
@@ -451,24 +540,18 @@ export function buildTodayPlan(
     const late = !t.done && startOfLocalDay(t.due) < todayMs
     const chapter = taskChapters(t)[0]
     const parent = t.fromTask ? taskById.get(t.fromTask) : undefined
+    const subName = subjectNameById.get(t.subjectId) ?? ''
 
-    let title = t.title
-    let context = late ? formatDaysPhrase(Math.round((startOfLocalDay(t.due) - todayMs) / DAY_MS)) : kindLabel(kind, t.customKind)
+    let title = formatReadableTitle(t.title)
     let minutes = kind === 'study' ? 20 : kind === 'homework' || kind === 'custom' ? 30 : 25
 
     if (kind === 'study') {
-      const clean = t.title.replace(/^Study:\s*/i, '').trim()
-      title = clean ? `Revise ${clean}` : t.title
-      if (parent) {
-        const parentDays = Math.round((startOfLocalDay(parent.due) - todayMs) / DAY_MS)
-        context = `For ${parent.title}, ${formatDaysPhrase(parentDays)}`
-      } else {
-        context = 'Scheduled revision'
-      }
+      const clean = formatReadableTitle(t.title.replace(/^Study:\s*/i, '').trim())
+      title = clean ? `Revise ${clean}` : formatReadableTitle(t.title)
       minutes = 20
-    } else if (parent) {
-      context = `For ${parent.title}`
     }
+
+    const context = describeTaskContext(t, subName, todayMs, parent)
 
     coveredTasks.add(t.id)
     if (t.fromTask) coveredParents.add(t.fromTask)
@@ -499,15 +582,18 @@ export function buildTodayPlan(
 
     const chapter = linked ? taskChapters(linked)[0] : undefined
     const kind: TaskKind | 'quiz' = b.kind === 'quiz' ? 'quiz' : linked ? normalizeTaskKind(linked.kind) : 'homework'
+    const subName = subjectNameById.get(b.subjectId) ?? ''
     const cleanReason = b.reason.replace(/\.$/, '').trim()
     const context = linked
-      ? `${kindLabel(normalizeTaskKind(linked.kind), linked.customKind)} · ${formatDaysPhrase(Math.round((startOfLocalDay(linked.due) - todayMs) / DAY_MS))}`
+      ? b.kind === 'revise'
+        ? `Revision for ${withDefiniteArticle(linked.title)} (${formatDueDayLabel(linked.due, todayMs)})`
+        : describeTaskContext(linked, subName, todayMs)
       : cleanReason
     out.push({
       id: `plan-${b.id}`,
       taskId: b.taskId,
       subjectId: b.subjectId,
-      title: b.title,
+      title: formatReadableTitle(b.title),
       context,
       minutes: b.minutes,
       action: b.kind === 'revise' && chapter ? 'learn' : 'subject',
@@ -520,40 +606,36 @@ export function buildTodayPlan(
   return out
 }
 
-/** Short, deterministic planner line spoken by Blob in the Today block (no AI calls). */
+/**
+ * Plain reason line naming the soonest test or exam within 7 days.
+ * Returns an empty string when there is no test or exam soon, or nothing left to do today.
+ */
 export function blobPlannerSummary(
   openCount: number,
-  doneTodayCount: number,
+  _doneTodayCount: number,
   upcoming: UpcomingDeadline[],
   now = Date.now(),
 ): string {
-  const nextAssessment = upcoming.find((u) => isAssessmentKind(normalizeTaskKind(u.task.kind))) ?? upcoming[0]
+  if (openCount <= 0) return ''
+  const soonAssessment = upcoming.find(
+    (u) => isAssessmentKind(normalizeTaskKind(u.task.kind)) && u.daysLeft >= 0 && u.daysLeft <= 7,
+  )
+  if (!soonAssessment) return ''
 
-  if (openCount === 0) {
-    if (doneTodayCount > 0) {
-      return nextAssessment
-        ? `Done for today. ${nextAssessment.task.title} is ${nextAssessment.phrase}.`
-        : 'Done for today. Everything is on track.'
-    }
-    return nextAssessment
-      ? `Clear today. Next up: ${nextAssessment.task.title}, ${nextAssessment.phrase}.`
-      : 'Clear schedule today. Drag a subject onto any day to plan ahead.'
-  }
-
-  const target = nextAssessment
-    ? nextAssessment.daysLeft === 0
+  const named = withDefiniteArticle(soonAssessment.task.title)
+  const todayMs = startOfLocalDay(now)
+  const dueMs = addLocalDays(todayMs, soonAssessment.daysLeft, 9)
+  const when =
+    soonAssessment.daysLeft === 0
       ? 'today'
-      : nextAssessment.daysLeft === 1
+      : soonAssessment.daysLeft === 1
         ? 'tomorrow'
-        : nextAssessment.daysLeft <= 6
-          ? new Date(addLocalDays(startOfLocalDay(now), nextAssessment.daysLeft, 9)).toLocaleDateString(undefined, {
-              weekday: 'long',
-            })
-          : nextAssessment.task.title
-    : 'the week ahead'
+        : soonAssessment.daysLeft <= 6
+          ? `on ${new Date(dueMs).toLocaleDateString(undefined, { weekday: 'long' })}`
+          : `on ${new Date(dueMs).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}`
 
-  if (openCount === 1) return `Finish this one and you're ready for ${target}.`
-  return `Do these ${openCount} and you're ready for ${target}.`
+  const lead = openCount === 1 ? 'This gets you ready for' : 'These get you ready for'
+  return `${lead} ${named} ${when}.`
 }
 
 export interface UpdateTaskPatch {

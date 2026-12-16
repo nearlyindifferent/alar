@@ -2,15 +2,23 @@ import { describe, expect, test } from 'vitest'
 import { addCalendarTask, removeTask, setTaskBlob, taskXp, toggleTask } from './actions'
 import {
   addLocalDays,
+  blobPlannerSummary,
+  buildTodayPlan,
   dayKey,
+  formatDateBlock,
   formatDefaultTitle,
+  formatDurationWords,
+  formatReadableTitle,
+  formatTodaySummary,
   monthGrid,
   planBlobSessions,
   startOfLocalDay,
   syncBlobSessions,
   tasksForDay,
   taskSpansDay,
+  upcomingDeadlines,
 } from './calendar'
+import { makePlan } from './planner'
 import { DEFAULT_RATING } from './journey'
 import { cardTier, overallFromRating, profileStats, studyStreak } from './profile'
 import { emptyState, sampleState } from './sample'
@@ -192,6 +200,49 @@ describe('Calendar helpers and legacy task compatibility', () => {
     const studyTask = getState().tasks.find((t) => t.kind === 'study')!
     const res = toggleTask(studyTask.id)
     expect(res).toEqual({ done: true, xpDelta: 15 })
+  })
+
+  test('plain-word duration, summary, readable titles, and date blocks have no cryptic abbreviations', () => {
+    expect(formatDurationWords(20)).toBe('20 minutes')
+    expect(formatDurationWords(60)).toBe('1 hour')
+    expect(formatDurationWords(70)).toBe('1 hour 10 minutes')
+    expect(formatDurationWords(121)).toBe('2 hours 1 minute')
+
+    expect(formatTodaySummary(3, 70, 0)).toBe('3 things to do, about 1 hour 10 minutes in total.')
+    expect(formatTodaySummary(1, 20, 0)).toBe('1 thing to do, about 20 minutes in total.')
+    expect(formatTodaySummary(0, 0, 2)).toBe('All done for today.')
+    expect(formatTodaySummary(0, 0, 0)).toBe('Nothing scheduled for today.')
+
+    expect(formatReadableTitle('Forces worksheet (Q1–8)')).toBe('Forces worksheet (questions 1–8)')
+    expect(formatReadableTitle('Quadratics test')).toBe('Quadratics test')
+
+    const fri = formatDateBlock(addLocalDays(NOW, 2, 9)) // Friday 18 Dec 2026
+    expect(fri).toEqual({ weekday: 'FRI', day: '18' })
+  })
+
+  test('buildTodayPlan and blobPlannerSummary explain why in plain English for the sample student', () => {
+    const s = sampleState(NOW)
+    const plan = buildTodayPlan(s.tasks, makePlan(s, NOW), NOW, undefined, s.subjects)
+    const upcoming = upcomingDeadlines(s.tasks, NOW, 4)
+
+    expect(plan).toHaveLength(3)
+    expect(plan.reduce((sum, item) => sum + item.minutes, 0)).toBe(70)
+    expect(plan[0].context).toBe('Revision for the Quadratics test (Saturday)')
+    expect(plan[2].title).toBe('Forces worksheet (questions 1–8)')
+    expect(plan[2].context).toBe('Physics homework, due Friday')
+
+    // Names the soon test and weekday
+    expect(blobPlannerSummary(3, 0, upcoming, NOW)).toBe(
+      'These get you ready for the Quadratics test on Saturday.',
+    )
+    expect(blobPlannerSummary(1, 0, upcoming, NOW)).toBe(
+      'This gets you ready for the Quadratics test on Saturday.',
+    )
+
+    // No sentence when there is no test or exam soon (homework only, or far-away exam)
+    const homeworkOnly = upcoming.filter((u) => u.task.kind === 'homework')
+    expect(blobPlannerSummary(3, 0, homeworkOnly, NOW)).toBe('')
+    expect(blobPlannerSummary(0, 3, upcoming, NOW)).toBe('')
   })
 })
 

@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type DragEvent,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
@@ -18,9 +17,13 @@ import {
   buildTodayPlan,
   dayKey,
   dayKeyToMs,
+  formatDateBlock,
   formatDayRange,
   formatDaysPhrase,
   formatDefaultTitle,
+  formatDueDayLabel,
+  formatReadableTitle,
+  formatTodaySummary,
   isAssessmentKind,
   isMultiDayTask,
   kindLabel,
@@ -44,7 +47,7 @@ import '../styles/game.css'
 import '../styles/work.css'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
-const WEEKDAYS_SHORT = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const
+const MONTH_VIEW_STORAGE_KEY = 'alar.work.monthViewOpen'
 
 const TASK_TYPES: { kind: TaskKind; label: string }[] = [
   { kind: 'exam', label: 'Exam' },
@@ -214,7 +217,34 @@ function ChevronRight() {
   )
 }
 
-/** My work: Today's Blob plan + Coming up deadlines on top, calm calendar below, clean day drawer and compact add sheet. */
+function ChevronDown({ rotated }: { rotated: boolean }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`work-chevron ${rotated ? 'is-open' : ''}`}
+      aria-hidden
+    >
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  )
+}
+
+function readMonthViewOpen(): boolean {
+  try {
+    return window.localStorage.getItem(MONTH_VIEW_STORAGE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+/** My work: Today's plan first, Coming up deadlines second, folded Month view third. */
 export function Work({
   onOpenSubject,
   onStartLearn,
@@ -228,7 +258,8 @@ export function Work({
   const todayMs = startOfLocalDay(nowMs)
   const todayKey = dayKey(todayMs)
 
-  const [moreToday, setMoreToday] = useState(false) // Today shows 3, the rest behind "Show more"
+  const [moreToday, setMoreToday] = useState(false)
+  const [monthOpen, setMonthOpen] = useState<boolean>(readMonthViewOpen)
   const [viewYear, setViewYear] = useState(() => nowDate.getFullYear())
   const [viewMonth, setViewMonth] = useState(() => nowDate.getMonth())
   const [monthDir, setMonthDir] = useState<-1 | 0 | 1>(0)
@@ -237,9 +268,6 @@ export function Work({
   const [mobileDayKey, setMobileDayKey] = useState<string>(todayKey)
 
   const [quickText, setQuickText] = useState('')
-  const [armedSubject, setArmedSubject] = useState<string | null>(null)
-  const [dragOverKey, setDragOverKey] = useState<string | null>(null)
-  const draggingSubRef = useRef<string | null>(null)
 
   // Drag across days to add a multi-day range (single click opens Day Panel)
   const [rangeAnchor, setRangeAnchor] = useState<number | null>(null)
@@ -259,6 +287,20 @@ export function Work({
 
   const addSheetTitleId = useId()
   const dayPanelTitleId = useId()
+  const monthSectionTitleId = useId()
+  const monthBodyId = useId()
+
+  const toggleMonthOpen = () => {
+    setMonthOpen((prev) => {
+      const next = !prev
+      try {
+        window.localStorage.setItem(MONTH_VIEW_STORAGE_KEY, String(next))
+      } catch {
+        // Ignore storage restrictions
+      }
+      return next
+    })
+  }
 
   useEffect(
     () => () => {
@@ -284,8 +326,8 @@ export function Work({
   const planBlocks = useMemo(() => makePlan(s, nowMs), [s, nowMs])
   const glidingSet = useMemo(() => new Set(Object.keys(glidingDone)), [glidingDone])
   const todayPlan = useMemo(
-    () => buildTodayPlan(s.tasks, planBlocks, nowMs, glidingSet),
-    [s.tasks, planBlocks, nowMs, glidingSet],
+    () => buildTodayPlan(s.tasks, planBlocks, nowMs, glidingSet, s.subjects),
+    [s.tasks, planBlocks, nowMs, glidingSet, s.subjects],
   )
   const upcoming = useMemo(() => upcomingDeadlines(s.tasks, nowMs, 4), [s.tasks, nowMs])
 
@@ -301,7 +343,11 @@ export function Work({
     () => todayPlan.filter((item) => !item.done && !doneSuggestions[item.id]).reduce((sum, x) => sum + x.minutes, 0),
     [todayPlan, doneSuggestions],
   )
-  const blobLine = useMemo(
+  const todaySummary = useMemo(
+    () => formatTodaySummary(openTodayCount, todayMinutes, todayDoneTasks.length),
+    [openTodayCount, todayMinutes, todayDoneTasks.length],
+  )
+  const assessmentReason = useMemo(
     () => blobPlannerSummary(openTodayCount, todayDoneTasks.length, upcoming, nowMs),
     [openTodayCount, todayDoneTasks.length, upcoming, nowMs],
   )
@@ -338,7 +384,7 @@ export function Work({
   }, [mobileWeekCells, mobileDayKey, s.tasks])
 
   const openAddSheet = (startMs: number, endMs?: number, subjectId?: string) => {
-    const sid = subjectId || armedSubject || s.subjects[0]?.id || ''
+    const sid = subjectId || s.subjects[0]?.id || ''
     const subName = subById.get(sid)?.name ?? ''
     const isRange = Boolean(endMs && startOfLocalDay(endMs) > startOfLocalDay(startMs))
     const spanDays = isRange ? Math.round((startOfLocalDay(endMs!) - startOfLocalDay(startMs)) / 86_400_000) + 1 : 1
@@ -392,7 +438,7 @@ export function Work({
     setFocusedTaskId(highlightTaskId ?? null)
   }
 
-  // Finalize pointer range selection (2+ days -> Add Sheet with range; single day -> Day Panel or armed Add Sheet)
+  // Finalize pointer range selection (2+ days -> Add Sheet with range; single day -> Day Panel)
   useEffect(() => {
     if (rangeAnchor === null) return
     const finish = () => {
@@ -407,8 +453,6 @@ export function Work({
         const start = Math.min(a, b)
         const end = Math.max(a, b)
         openAddSheet(start, end)
-      } else if (armedSubject) {
-        openAddSheet(a, undefined, armedSubject)
       } else {
         openDayPanel(dayKey(a))
       }
@@ -484,39 +528,6 @@ export function Work({
         delete next[taskId]
         return next
       })
-    }
-  }
-
-  const handleSubjectDragStart = (e: DragEvent<HTMLButtonElement>, subjectId: string) => {
-    draggingSubRef.current = subjectId
-    e.dataTransfer.effectAllowed = 'copy'
-    e.dataTransfer.setData('text/alar-subject', subjectId)
-    e.dataTransfer.setData('text/plain', subjectId)
-  }
-
-  const handleSubjectDragEnd = () => {
-    draggingSubRef.current = null
-    setDragOverKey(null)
-  }
-
-  const handleDayDragOver = (e: DragEvent<HTMLElement>, key: string) => {
-    if (draggingSubRef.current || e.dataTransfer.types.includes('text/alar-subject') || e.dataTransfer.types.includes('text/plain')) {
-      e.preventDefault()
-      e.dataTransfer.dropEffect = 'copy'
-      if (dragOverKey !== key) setDragOverKey(key)
-    }
-  }
-
-  const handleDayDrop = (e: DragEvent<HTMLElement>, cellDayMs: number) => {
-    e.preventDefault()
-    const sid =
-      e.dataTransfer.getData('text/alar-subject') ||
-      draggingSubRef.current ||
-      e.dataTransfer.getData('text/plain')
-    draggingSubRef.current = null
-    setDragOverKey(null)
-    if (sid && subById.has(sid)) {
-      openAddSheet(cellDayMs, undefined, sid)
     }
   }
 
@@ -599,7 +610,6 @@ export function Work({
     }
 
     setDraft(null)
-    setArmedSubject(null)
   }
 
   const draftBlobPreviewCount = useMemo(() => {
@@ -654,8 +664,8 @@ export function Work({
               <input
                 value={quickText}
                 onChange={(e) => setQuickText(e.target.value)}
-                placeholder="Quick add: Physics worksheet due Friday"
-                aria-label="Quick add homework or a test"
+                placeholder="Add work, e.g. Physics worksheet due Friday"
+                aria-label="Add work"
               />
               <button
                 type="submit"
@@ -667,104 +677,100 @@ export function Work({
             </form>
             {quickPreview && (
               <div className="work-quick-preview">
-                <b>{quickPreview.title}</b> · {subById.get(quickPreview.subjectId)?.name ?? 'no subject'}
-                {quickPreview.chapter && <> · {quickPreview.chapter}</>} ·{' '}
-                {new Date(quickPreview.due).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+                <b>{formatReadableTitle(quickPreview.title)}</b>, {subById.get(quickPreview.subjectId)?.name ?? 'no subject'}
+                {quickPreview.chapter && <>, {quickPreview.chapter}</>}, due{' '}
+                {new Date(quickPreview.due).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
               </div>
             )}
           </div>
 
           <button
             type="button"
-            className="work-add-btn"
+            className="work-more-options"
             disabled={!s.subjects.length}
             onClick={() => openAddSheet(todayMs)}
           >
-            <PlusIcon size={15} />
-            <span>Add work</span>
+            More options
           </button>
         </div>
       </header>
 
-      {/* Lead section: Today (with Blob as planner) + Coming up */}
-      <section className="work-lead" aria-label="Today and upcoming deadlines">
+      {/* Lead section: Today (primary) + Coming up (secondary) */}
+      <section className="work-lead" aria-label="Today and coming up">
         {/* Today block */}
         <div className="work-today">
           <div className="work-today-head">
-            <div className="work-blob-banner">
-              <div className="work-today-intro">
-                <div className="work-today-title-row">
-                  <h2>Today</h2>
-                  {todayMinutes > 0 && <span className="work-total-time">{todayMinutes} min</span>}
-                </div>
-                <p className="work-blob-line">{blobLine}</p>
-              </div>
-            </div>
+            <h2>Today</h2>
+            <p className="work-today-summary">{todaySummary}</p>
+            {assessmentReason && <p className="work-today-reason">{assessmentReason}</p>}
           </div>
 
           {todayPlan.length > 0 ? (
             <>
-            <ol className="work-plan-list">
-              {(moreToday ? todayPlan : todayPlan.slice(0, 3)).map((item, idx) => {
-                const sub = subById.get(item.subjectId)
-                const color = accent(sub?.color ?? 'blue')
-                const isDone = item.done || Boolean(doneSuggestions[item.id])
-                const isGliding = Boolean(item.taskId && item.taskId in glidingDone)
-                const isFirstOpen = !isDone && todayPlan.findIndex((x) => !x.done && !doneSuggestions[x.id]) === idx
+              <ol className="work-plan-list">
+                {(moreToday ? todayPlan : todayPlan.slice(0, 3)).map((item, idx) => {
+                  const sub = subById.get(item.subjectId)
+                  const color = accent(sub?.color ?? 'blue')
+                  const isDone = item.done || Boolean(doneSuggestions[item.id])
+                  const isGliding = Boolean(item.taskId && item.taskId in glidingDone)
+                  const isFirstOpen = !isDone && todayPlan.findIndex((x) => !x.done && !doneSuggestions[x.id]) === idx
 
-                return (
-                  <li
-                    key={item.id}
-                    className={`work-plan-row ${isFirstOpen ? 'is-next' : ''} ${isDone ? 'is-done' : ''} ${isGliding ? 'gliding' : ''}`}
-                  >
-                    <DoneButton
-                      done={isDone}
-                      label={item.title}
-                      onToggle={(el) => {
-                        if (item.taskId) {
-                          handleToggleDone(item.taskId, el)
-                        } else {
-                          setDoneSuggestions((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
-                        }
-                      }}
-                    />
-
-                    <button
-                      type="button"
-                      className="work-plan-body"
-                      onClick={() => {
-                        if (item.taskId) {
-                          const linked = taskById.get(item.taskId)
-                          if (linked) {
-                            openDayPanel(dayKey(linked.due), linked.id)
-                            return
-                          }
-                        }
-                        if (item.action === 'learn') onStartLearn(item.subjectId, item.chapter)
-                        else onOpenSubject(item.subjectId)
-                      }}
+                  return (
+                    <li
+                      key={item.id}
+                      className={`work-plan-row ${isFirstOpen ? 'is-next' : ''} ${isDone ? 'is-done' : ''} ${isGliding ? 'gliding' : ''}`}
                     >
-                      <span className="work-plan-title">{item.title}</span>
-                      <span className="work-plan-meta">
-                        <span className="work-subj-inline">
-                          <i className="work-sub-dot" style={{ background: color }} />
-                          <span>{sub?.name ?? 'Subject'}</span>
-                        </span>
-                        <span className="work-sep" aria-hidden>·</span>
-                        <span className={item.late ? 'is-late' : ''}>{item.context}</span>
-                      </span>
-                    </button>
+                      <DoneButton
+                        done={isDone}
+                        label={item.title}
+                        onToggle={(el) => {
+                          if (item.taskId) {
+                            handleToggleDone(item.taskId, el)
+                          } else {
+                            setDoneSuggestions((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
+                          }
+                        }}
+                      />
 
-                    <span className="work-plan-min">{item.minutes}m</span>
-                  </li>
-                )
-              })}
-            </ol>
-            {todayPlan.length > 3 && (
-              <button type="button" className="work-more-btn" onClick={() => setMoreToday((v) => !v)} aria-expanded={moreToday}>
-                {moreToday ? 'Show less' : `Show ${todayPlan.length - 3} more`}
-              </button>
-            )}
+                      <button
+                        type="button"
+                        className="work-plan-body"
+                        onClick={() => {
+                          if (item.taskId) {
+                            const linked = taskById.get(item.taskId)
+                            if (linked) {
+                              openDayPanel(dayKey(linked.due), linked.id)
+                              return
+                            }
+                          }
+                          if (item.action === 'learn') onStartLearn(item.subjectId, item.chapter)
+                          else onOpenSubject(item.subjectId)
+                        }}
+                      >
+                        <span className="work-plan-title">{item.title}</span>
+                        <span className={`work-plan-meta ${item.late ? 'is-late' : ''}`}>
+                          <i className="work-sub-dot" style={{ background: color }} aria-hidden />
+                          <span>{item.context}</span>
+                        </span>
+                      </button>
+
+                      <span className="work-plan-min">{item.minutes} min</span>
+                    </li>
+                  )
+                })}
+              </ol>
+              {todayPlan.length > 3 && (
+                <button
+                  type="button"
+                  className="work-more-btn"
+                  onClick={() => setMoreToday((v) => !v)}
+                  aria-expanded={moreToday}
+                >
+                  {moreToday
+                    ? 'Show fewer items'
+                    : `Show ${todayPlan.length - 3} more ${todayPlan.length - 3 === 1 ? 'item' : 'items'}`}
+                </button>
+              )}
             </>
           ) : (
             <div className="work-today-empty">
@@ -775,7 +781,7 @@ export function Work({
                 disabled={!s.subjects.length}
                 onClick={() => openAddSheet(todayMs)}
               >
-                Add something for today
+                Add work for today
               </button>
             </div>
           )}
@@ -785,9 +791,10 @@ export function Work({
               <button
                 type="button"
                 className="work-link-btn"
+                aria-expanded={showDoneToday}
                 onClick={() => setShowDoneToday((v) => !v)}
               >
-                {showDoneToday ? 'Hide completed' : `Completed today (${todayDoneTasks.length})`}
+                {showDoneToday ? 'Hide completed' : `${todayDoneTasks.length} completed today`}
               </button>
               {showDoneToday && (
                 <ul className="work-done-list">
@@ -795,8 +802,8 @@ export function Work({
                     const sub = subById.get(t.subjectId)
                     return (
                       <li key={t.id}>
-                        <DoneButton done={t.done} label={t.title} onToggle={(el) => handleToggleDone(t.id, el)} />
-                        <span className="work-done-title">{t.title}</span>
+                        <DoneButton done={t.done} label={formatReadableTitle(t.title)} onToggle={(el) => handleToggleDone(t.id, el)} />
+                        <span className="work-done-title">{formatReadableTitle(t.title)}</span>
                         <span className="work-done-sub">{sub?.name}</span>
                       </li>
                     )
@@ -807,13 +814,10 @@ export function Work({
           )}
         </div>
 
-        {/* Coming up deadlines strip */}
+        {/* Coming up deadlines */}
         <aside className="work-upcoming" aria-label="Coming up deadlines">
           <div className="work-upcoming-head">
             <h2>Coming up</h2>
-            <span className="work-upcoming-count">
-              {upcoming.length ? `${upcoming.length} next` : 'Clear'}
-            </span>
           </div>
 
           {upcoming.length > 0 ? (
@@ -823,6 +827,10 @@ export function Work({
                 const color = accent(sub?.color ?? 'blue')
                 const kind = normalizeTaskKind(item.task.kind)
                 const late = item.daysLeft < 0
+                const dateBlock = formatDateBlock(item.task.due)
+                const readableTitle = formatReadableTitle(item.task.title)
+                const metaText = sub?.name ? `${sub.name}, ${item.phrase}` : item.phrase
+
                 return (
                   <li key={item.task.id}>
                     <button
@@ -830,14 +838,18 @@ export function Work({
                       className={`work-up-row ${item.urgent ? 'urgent' : ''} ${late ? 'late' : ''}`}
                       onClick={() => openDayPanel(dayKey(item.task.due), item.task.id)}
                     >
-                      <span className={`work-up-days ${item.urgent ? 'urgent' : ''} ${late ? 'late' : ''}`}>
-                        {item.badge}
+                      <span
+                        className={`work-date-block ${item.urgent ? 'urgent' : ''} ${late ? 'late' : ''}`}
+                        aria-hidden
+                      >
+                        <span className="work-date-wd">{dateBlock.weekday}</span>
+                        <strong className="work-date-num">{dateBlock.day}</strong>
                       </span>
                       <span className="work-up-copy">
-                        <b>{item.task.title}</b>
-                        <span>
-                          <i className="work-sub-dot" style={{ background: color }} />
-                          {sub?.name} · {item.phrase}
+                        <b>{readableTitle}</b>
+                        <span className={`work-up-meta ${late ? 'is-late' : ''}`}>
+                          <i className="work-sub-dot" style={{ background: color }} aria-hidden />
+                          <span>{metaText}</span>
                         </span>
                       </span>
                       <span className={`work-kind-pill kind-${kind}`}>
@@ -849,416 +861,404 @@ export function Work({
               })}
             </ul>
           ) : (
-            <p className="work-empty-note">No upcoming tests or homework yet. Add a date below.</p>
+            <p className="work-empty-note">No upcoming deadlines yet.</p>
           )}
         </aside>
       </section>
 
-      {/* Calendar section */}
-      <section className="work-cal-section" aria-label={`${monthLabel} calendar`}>
-        {/* Desktop calendar toolbar + draggable subjects */}
-        <div className="work-cal-bar">
-          <div className="work-cal-nav">
-            <h2 className="work-month-heading">{monthLabel}</h2>
-            <div className="work-nav-btns" role="group" aria-label="Change month">
-              <button type="button" className="work-icon-btn" onClick={() => shiftMonth(-1)} aria-label="Previous month">
-                <ChevronLeft />
-              </button>
-              <button type="button" className="work-icon-btn" onClick={() => shiftMonth(1)} aria-label="Next month">
-                <ChevronRight />
-              </button>
-              <button type="button" className="work-today-jump" onClick={goToday}>
-                Today
-              </button>
-            </div>
-          </div>
-
-          <div className="work-subjects-bar" aria-label="Drag a subject onto any day">
-            <span className="work-drag-hint">
-              {armedSubject
-                ? `Tap a day to add ${subById.get(armedSubject)?.name}`
-                : 'Drag onto a day'}
-            </span>
-            <div className="work-subject-strip">
-              {s.subjects.map((sub) => {
-                const color = accent(sub.color)
-                const armed = armedSubject === sub.id
-                return (
-                  <button
-                    key={sub.id}
-                    type="button"
-                    draggable
-                    data-subject-chip={sub.id}
-                    className={`work-subj-chip ${armed ? 'armed' : ''}`}
-                    style={{ ['--pill' as string]: color }}
-                    onDragStart={(e) => handleSubjectDragStart(e, sub.id)}
-                    onDragEnd={handleSubjectDragEnd}
-                    onClick={() => setArmedSubject((prev) => (prev === sub.id ? null : sub.id))}
-                  >
-                    <i style={{ background: color }} />
-                    <span>{sub.name}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+      {/* Month view (tertiary, folded by default) */}
+      <section className={`work-cal-section ${monthOpen ? 'is-open' : ''}`} aria-labelledby={monthSectionTitleId}>
+        <div className="work-cal-disclosure">
+          <h2 id={monthSectionTitleId} className="work-cal-section-title">Month view</h2>
+          <button
+            type="button"
+            className="work-cal-toggle"
+            aria-expanded={monthOpen}
+            aria-controls={monthBodyId}
+            onClick={toggleMonthOpen}
+          >
+            <span>{monthOpen ? 'Hide' : 'Show'}</span>
+            <ChevronDown rotated={monthOpen} />
+          </button>
         </div>
 
-        {/* Desktop / Tablet Month Calendar */}
-        <div className="work-cal-desktop">
-          <div className="work-weekdays" aria-hidden>
-            {WEEKDAYS.map((w) => (
-              <div key={w}>{w}</div>
-            ))}
-          </div>
+        {monthOpen && (
+          <div id={monthBodyId} className="work-cal-body">
+            {/* Desktop calendar toolbar */}
+            <div className="work-cal-bar">
+              <div className="work-cal-nav">
+                <h3 className="work-month-heading">{monthLabel}</h3>
+                <div className="work-nav-btns" role="group" aria-label="Change month">
+                  <button type="button" className="work-icon-btn" onClick={() => shiftMonth(-1)} aria-label="Previous month">
+                    <ChevronLeft />
+                  </button>
+                  <button type="button" className="work-icon-btn" onClick={() => shiftMonth(1)} aria-label="Next month">
+                    <ChevronRight />
+                  </button>
+                  <button type="button" className="work-today-jump" onClick={goToday}>
+                    Today
+                  </button>
+                </div>
+              </div>
+            </div>
 
-          <div
-            key={monthKey}
-            className={`work-weeks ${monthDir === 1 ? 'slide-next' : monthDir === -1 ? 'slide-prev' : ''}`}
-          >
-            {weeks.map((week) => {
-              const weekKey = week[0].key
-              const { segments, laneCount } = weekSpanSegments(week, s.tasks)
+            {/* Desktop / Tablet Month Calendar */}
+            <div className="work-cal-desktop">
+              <div className="work-weekdays" aria-hidden>
+                {WEEKDAYS.map((w) => (
+                  <div key={w}>{w}</div>
+                ))}
+              </div>
 
-              return (
-                <div key={weekKey} className="work-week">
-                  {/* Spanning multi-day bars (one continuous bar per event per week) */}
-                  {segments.length > 0 && (
-                    <div className="work-week-spans" aria-label="Multi-day events">
-                      {segments.map((seg) => {
-                        const sub = subById.get(seg.task.subjectId)
-                        const color = accent(sub?.color ?? 'blue')
-                        const kind = normalizeTaskKind(seg.task.kind)
-                        return (
-                          <button
-                            key={`${seg.task.id}-${weekKey}`}
-                            type="button"
-                            data-task-id={seg.task.id}
-                            className={`work-span-bar kind-${kind} ${seg.span === 1 ? 'single-col' : ''} ${seg.task.done ? 'done' : ''} ${seg.continuesLeft ? 'cont-left' : ''} ${seg.continuesRight ? 'cont-right' : ''}`}
-                            style={{
-                              gridColumn: `${seg.colStart} / span ${seg.span}`,
-                              gridRow: seg.lane + 1,
-                              ['--pill' as string]: color,
-                            }}
-                            onClick={(e) => handleEventClick(e, seg.task)}
-                            title={`${seg.task.title} (${formatDayRange(seg.task.due, seg.task.endDue)})`}
-                          >
-                            <i className="work-span-dot" style={{ background: color }} />
-                            <span className="work-span-title">{seg.task.title}</span>
-                            {seg.span >= 2 && (
-                              <span className="work-span-kind">
-                                {kindLabel(kind, seg.task.customKind)}
-                              </span>
-                            )}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  )}
+              <div
+                key={monthKey}
+                className={`work-weeks ${monthDir === 1 ? 'slide-next' : monthDir === -1 ? 'slide-prev' : ''}`}
+              >
+                {weeks.map((week) => {
+                  const weekKey = week[0].key
+                  const { segments, laneCount } = weekSpanSegments(week, s.tasks)
 
-                  {/* 7 day cells */}
-                  <div className="work-week-cells">
-                    {week.map((cell) => {
-                      const part = partitionDayTasks(s.tasks, cell.dayMs)
-                      const isToday = cell.key === todayKey
-                      const isDragOver = dragOverKey === cell.key
-                      const inRange =
-                        rangeMin !== null &&
-                        rangeMax !== null &&
-                        rangeMin !== rangeMax &&
-                        cell.dayMs >= rangeMin &&
-                        cell.dayMs <= rangeMax
-                      const maxSingle = laneCount > 0 ? 1 : 2
-                      const visibleDeadlines = part.singleDayDeadlines.slice(0, maxSingle)
-                      const extraCount = part.singleDayDeadlines.length - visibleDeadlines.length
+                  return (
+                    <div key={weekKey} className="work-week">
+                      {/* Spanning multi-day bars (one continuous bar per event per week) */}
+                      {segments.length > 0 && (
+                        <div className="work-week-spans" aria-label="Multi-day events">
+                          {segments.map((seg) => {
+                            const sub = subById.get(seg.task.subjectId)
+                            const color = accent(sub?.color ?? 'blue')
+                            const kind = normalizeTaskKind(seg.task.kind)
+                            const readableTitle = formatReadableTitle(seg.task.title)
+                            return (
+                              <button
+                                key={`${seg.task.id}-${weekKey}`}
+                                type="button"
+                                data-task-id={seg.task.id}
+                                className={`work-span-bar kind-${kind} ${seg.span === 1 ? 'single-col' : ''} ${seg.task.done ? 'done' : ''} ${seg.continuesLeft ? 'cont-left' : ''} ${seg.continuesRight ? 'cont-right' : ''}`}
+                                style={{
+                                  gridColumn: `${seg.colStart} / span ${seg.span}`,
+                                  gridRow: seg.lane + 1,
+                                  ['--pill' as string]: color,
+                                }}
+                                onClick={(e) => handleEventClick(e, seg.task)}
+                                title={`${readableTitle} (${formatDayRange(seg.task.due, seg.task.endDue)})`}
+                              >
+                                <i className="work-span-dot" style={{ background: color }} />
+                                <span className="work-span-title">{readableTitle}</span>
+                                {seg.span >= 2 && (
+                                  <span className="work-span-kind">
+                                    {kindLabel(kind, seg.task.customKind)}
+                                  </span>
+                                )}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
 
-                      return (
-                        <div
-                          key={cell.key}
-                          data-day={cell.key}
-                          className={`work-day ${cell.inMonth ? '' : 'outside'} ${isToday ? 'is-today' : ''} ${isDragOver ? 'drag-over' : ''} ${inRange ? 'in-range' : ''}`}
-                          onDragOver={(e) => handleDayDragOver(e, cell.key)}
-                          onDragLeave={() => {
-                            if (dragOverKey === cell.key) setDragOverKey(null)
-                          }}
-                          onDrop={(e) => handleDayDrop(e, cell.dayMs)}
-                          onPointerDown={(e) => handleDayPointerDown(e, cell.dayMs)}
-                          onPointerEnter={() => {
-                            if (rangeAnchor !== null) {
-                              if (cell.dayMs !== rangeAnchor) rangeDraggedRef.current = true
-                              setRangeHover(cell.dayMs)
-                            }
-                          }}
-                        >
-                          <div className="work-day-top">
-                            <button
-                              type="button"
-                              className={`work-day-num ${isToday ? 'is-today' : ''}`}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                if (armedSubject) openAddSheet(cell.dayMs, undefined, armedSubject)
-                                else openDayPanel(cell.key)
+                      {/* 7 day cells */}
+                      <div className="work-week-cells">
+                        {week.map((cell) => {
+                          const part = partitionDayTasks(s.tasks, cell.dayMs)
+                          const isToday = cell.key === todayKey
+                          const inRange =
+                            rangeMin !== null &&
+                            rangeMax !== null &&
+                            rangeMin !== rangeMax &&
+                            cell.dayMs >= rangeMin &&
+                            cell.dayMs <= rangeMax
+                          const maxSingle = laneCount > 0 ? 1 : 2
+                          const visibleDeadlines = part.singleDayDeadlines.slice(0, maxSingle)
+                          const extraCount = part.singleDayDeadlines.length - visibleDeadlines.length
+
+                          return (
+                            <div
+                              key={cell.key}
+                              data-day={cell.key}
+                              className={`work-day ${cell.inMonth ? '' : 'outside'} ${isToday ? 'is-today' : ''} ${inRange ? 'in-range' : ''}`}
+                              onPointerDown={(e) => handleDayPointerDown(e, cell.dayMs)}
+                              onPointerEnter={() => {
+                                if (rangeAnchor !== null) {
+                                  if (cell.dayMs !== rangeAnchor) rangeDraggedRef.current = true
+                                  setRangeHover(cell.dayMs)
+                                }
                               }}
-                              aria-label={`${cell.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${part.deadlines.length ? `, ${part.deadlines.length} deadline${part.deadlines.length === 1 ? '' : 's'}` : ''}${part.studySessions.length ? `, ${part.studySessions.length} Blob study session${part.studySessions.length === 1 ? '' : 's'}` : ''}`}
                             >
-                              <span>{cell.dayNumber}</span>
-                              {isToday && <em className="work-today-tag">Today</em>}
-                            </button>
-
-                            <div className="work-day-right">
-                              {/* Quiet Blob study session marks: subtle dots, not full chips */}
-                              {part.studySessions.length > 0 && (
+                              <div className="work-day-top">
                                 <button
                                   type="button"
-                                  className="work-study-dots"
+                                  className={`work-day-num ${isToday ? 'is-today' : ''}`}
                                   onClick={(e) => {
                                     e.stopPropagation()
                                     openDayPanel(cell.key)
                                   }}
-                                  title={`${part.studySessions.length} ${s.settings.blobName} study session${part.studySessions.length === 1 ? '' : 's'} — tap to view`}
-                                  aria-label={`${part.studySessions.length} ${s.settings.blobName} study session${part.studySessions.length === 1 ? '' : 's'}`}
+                                  aria-label={`${cell.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${part.deadlines.length ? `, ${part.deadlines.length} deadline${part.deadlines.length === 1 ? '' : 's'}` : ''}${part.studySessions.length ? `, ${part.studySessions.length} ${s.settings.blobName} study session${part.studySessions.length === 1 ? '' : 's'}` : ''}`}
                                 >
-                                  {part.studySessions.slice(0, 3).map((sess) => (
-                                    <span
-                                      key={sess.id}
-                                      className={`work-study-dot ${sess.done ? 'done' : ''}`}
-                                    />
-                                  ))}
+                                  <span>{cell.dayNumber}</span>
+                                  {isToday && <em className="work-today-tag">Today</em>}
                                 </button>
+
+                                <div className="work-day-right">
+                                  {part.studySessions.length > 0 && (
+                                    <button
+                                      type="button"
+                                      className="work-study-dots"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        openDayPanel(cell.key)
+                                      }}
+                                      title={`${part.studySessions.length} ${s.settings.blobName} study session${part.studySessions.length === 1 ? '' : 's'}`}
+                                      aria-label={`${part.studySessions.length} ${s.settings.blobName} study session${part.studySessions.length === 1 ? '' : 's'}`}
+                                    >
+                                      {part.studySessions.slice(0, 3).map((sess) => (
+                                        <span
+                                          key={sess.id}
+                                          className={`work-study-dot ${sess.done ? 'done' : ''}`}
+                                        />
+                                      ))}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="work-cell-add"
+                                    aria-label={`Add work on ${cell.date.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      openAddSheet(cell.dayMs)
+                                    }}
+                                  >
+                                    <PlusIcon size={12} />
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* Reserve clean space for spanning multi-day bars in this week */}
+                              {laneCount > 0 && (
+                                <div className="work-span-spacer" style={{ height: `${laneCount * 32}px` }} aria-hidden />
                               )}
-                              <button
-                                type="button"
-                                className="work-cell-add"
-                                aria-label={`Add work on ${cell.date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  openAddSheet(cell.dayMs)
-                                }}
-                              >
-                                <PlusIcon size={12} />
-                              </button>
+
+                              {/* Solid, readable single-day deadlines */}
+                              <div className="work-day-items">
+                                {visibleDeadlines.map((t) => {
+                                  const sub = subById.get(t.subjectId)
+                                  const color = accent(sub?.color ?? 'blue')
+                                  const kind = normalizeTaskKind(t.kind)
+                                  const readableTitle = formatReadableTitle(t.title)
+                                  return (
+                                    <button
+                                      key={t.id}
+                                      type="button"
+                                      data-task-id={t.id}
+                                      className={`work-ev kind-${kind} ${t.done ? 'done' : ''}`}
+                                      style={{ ['--pill' as string]: color }}
+                                      onClick={(e) => handleEventClick(e, t, cell.key)}
+                                      title={`${readableTitle} (${kindLabel(kind, t.customKind)}${sub ? `, ${sub.name}` : ''})`}
+                                    >
+                                      <i className="work-ev-dot" style={{ background: color }} />
+                                      <span className="work-ev-text">{readableTitle}</span>
+                                    </button>
+                                  )
+                                })}
+                                {extraCount > 0 && (
+                                  <button
+                                    type="button"
+                                    className="work-cell-more"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      openDayPanel(cell.key)
+                                    }}
+                                  >
+                                    {extraCount === 1 ? '1 more deadline' : `${extraCount} more deadlines`}
+                                  </button>
+                                )}
+                              </div>
                             </div>
-                          </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
 
-                          {/* Reserve clean space for spanning multi-day bars in this week */}
-                          {laneCount > 0 && (
-                            <div className="work-span-spacer" style={{ height: `${laneCount * 32}px` }} aria-hidden />
-                          )}
+              <div className="work-cal-legend">
+                <span><i className="work-legend-deadline" aria-hidden />Deadline</span>
+                <span><i className="work-legend-study" aria-hidden />{s.settings.blobName}'s study session</span>
+              </div>
+            </div>
 
-                          {/* Solid, readable single-day deadlines */}
-                          <div className="work-day-items">
-                            {visibleDeadlines.map((t) => {
-                              const sub = subById.get(t.subjectId)
-                              const color = accent(sub?.color ?? 'blue')
-                              const kind = normalizeTaskKind(t.kind)
-                              return (
-                                <button
-                                  key={t.id}
-                                  type="button"
-                                  data-task-id={t.id}
-                                  className={`work-ev kind-${kind} ${t.done ? 'done' : ''}`}
-                                  style={{ ['--pill' as string]: color }}
-                                  onClick={(e) => handleEventClick(e, t, cell.key)}
-                                  title={`${t.title} (${kindLabel(kind, t.customKind)}${sub ? `, ${sub.name}` : ''})`}
-                                >
-                                  <i className="work-ev-dot" style={{ background: color }} />
-                                  <span className="work-ev-text">{t.title}</span>
-                                </button>
-                              )
-                            })}
-                            {extraCount > 0 && (
-                              <button
-                                type="button"
-                                className="work-more-btn"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  openDayPanel(cell.key)
-                                }}
-                              >
-                                +{extraCount} more
-                              </button>
-                            )}
-                          </div>
-                        </div>
+            {/* Phone View: Week Strip + Agenda List */}
+            <div className="work-cal-mobile">
+              <div className="work-mobile-bar">
+                <h3>{mobileWeekLabel}</h3>
+                <div className="work-nav-btns">
+                  <button type="button" className="work-icon-btn" onClick={() => shiftMobileWeek(-1)} aria-label="Previous week">
+                    <ChevronLeft />
+                  </button>
+                  <button type="button" className="work-icon-btn" onClick={() => shiftMobileWeek(1)} aria-label="Next week">
+                    <ChevronRight />
+                  </button>
+                  <button type="button" className="work-today-jump" onClick={goToday}>
+                    Today
+                  </button>
+                </div>
+              </div>
+
+              <div className="work-week-strip" role="tablist" aria-label="Days of the week">
+                {mobileWeekCells.map((cell, i) => {
+                  const part = partitionDayTasks(s.tasks, cell.dayMs)
+                  const selected = cell.key === mobileDayKey
+                  const isToday = cell.key === todayKey
+                  return (
+                    <button
+                      key={cell.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      className={`work-strip-day ${selected ? 'selected' : ''} ${isToday ? 'is-today' : ''}`}
+                      onClick={() => setMobileDayKey(cell.key)}
+                    >
+                      <span className="work-strip-wd">{WEEKDAYS[i]}</span>
+                      <strong className="work-strip-num">{cell.dayNumber}</strong>
+                      <span className="work-strip-dots" aria-hidden>
+                        {part.deadlines.length > 0 && <i className="dot-deadline" />}
+                        {part.studySessions.length > 0 && <i className="dot-study" />}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="work-cal-legend">
+                <span><i className="work-legend-deadline" aria-hidden />Deadline</span>
+                <span><i className="work-legend-study" aria-hidden />{s.settings.blobName}'s study session</span>
+              </div>
+
+              {/* Selected Day Agenda */}
+              <div className="work-agenda">
+                <div className="work-agenda-head">
+                  <div>
+                    <h4>
+                      {new Date(mobileDayMs).toLocaleDateString(undefined, {
+                        weekday: 'long',
+                        day: 'numeric',
+                        month: 'long',
+                      })}
+                    </h4>
+                    <span className="work-agenda-rel">{formatDaysPhrase(Math.round((mobileDayMs - todayMs) / 86_400_000))}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="work-agenda-add"
+                    disabled={!s.subjects.length}
+                    onClick={() => openAddSheet(mobileDayMs)}
+                  >
+                    <PlusIcon size={13} />
+                    <span>Add</span>
+                  </button>
+                </div>
+
+                {mobileDayPartition.deadlines.length === 0 && mobileDayPartition.studySessions.length === 0 ? (
+                  <p className="work-empty-note">Nothing scheduled on this day.</p>
+                ) : (
+                  <ul className="work-agenda-list">
+                    {mobileDayPartition.deadlines.map((t) => {
+                      const sub = subById.get(t.subjectId)
+                      const color = accent(sub?.color ?? 'blue')
+                      const kind = normalizeTaskKind(t.kind)
+                      const readableTitle = formatReadableTitle(t.title)
+                      return (
+                        <li key={t.id} className={`work-agenda-row ${t.done ? 'is-done' : ''}`}>
+                          <DoneButton done={t.done} label={readableTitle} onToggle={(el) => handleToggleDone(t.id, el)} />
+                          <button
+                            type="button"
+                            className="work-agenda-body"
+                            onClick={() => openDayPanel(mobileDayKey, t.id)}
+                          >
+                            <b>{readableTitle}</b>
+                            <span className="work-meta-line">
+                              <span className="work-subj-inline">
+                                <i className="work-sub-dot" style={{ background: color }} />
+                                <span>{sub?.name}</span>
+                              </span>
+                              {', '}
+                              {kindLabel(kind, t.customKind)}
+                              {isMultiDayTask(t) ? `, ${formatDayRange(t.due, t.endDue)}` : ''}
+                            </span>
+                          </button>
+                        </li>
                       )
                     })}
+
+                    {mobileDayPartition.studySessions.map((t) => {
+                      const sub = subById.get(t.subjectId)
+                      const color = accent(sub?.color ?? 'blue')
+                      const parent = t.fromTask ? taskById.get(t.fromTask) : undefined
+                      const cleanTitle = formatReadableTitle(t.title.replace(/^Study:\s*/i, '').trim())
+                      const reason = parent
+                        ? `Revision for ${/^the\s/i.test(parent.title) ? formatReadableTitle(parent.title) : `the ${formatReadableTitle(parent.title)}`} (${formatDueDayLabel(parent.due, todayMs)})`
+                        : `${s.settings.blobName}'s study session`
+                      return (
+                        <li key={t.id} className={`work-agenda-row is-study ${t.done ? 'is-done' : ''}`}>
+                          <DoneButton done={t.done} label={cleanTitle || t.title} onToggle={(el) => handleToggleDone(t.id, el)} />
+                          <button
+                            type="button"
+                            className="work-agenda-body"
+                            onClick={() => onStartLearn(t.subjectId, taskChapters(t)[0])}
+                          >
+                            <b>{cleanTitle ? `Revise ${cleanTitle}` : formatReadableTitle(t.title)}</b>
+                            <span className="work-meta-line">
+                              <i className="work-sub-dot" style={{ background: color }} aria-hidden />
+                              <span>{reason}</span>
+                            </span>
+                          </button>
+                          {!t.done && (
+                            <button
+                              type="button"
+                              className="work-start-btn"
+                              onClick={() => onStartLearn(t.subjectId, taskChapters(t)[0])}
+                            >
+                              Start
+                            </button>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+
+                {mobileRestOfWeek.length > 0 && (
+                  <div className="work-week-others">
+                    <h4>Also this week</h4>
+                    <ul>
+                      {mobileRestOfWeek.map(({ cellKey, dayMs, task }) => {
+                        const sub = subById.get(task.subjectId)
+                        const color = accent(sub?.color ?? 'blue')
+                        return (
+                          <li key={task.id}>
+                            <button
+                              type="button"
+                              className="work-other-row"
+                              onClick={() => {
+                                setMobileDayKey(cellKey)
+                                openDayPanel(cellKey, task.id)
+                              }}
+                            >
+                              <span className="work-other-day">
+                                {new Date(dayMs).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}
+                              </span>
+                              <i className="work-sub-dot" style={{ background: color }} />
+                              <span className="work-other-title">{formatReadableTitle(task.title)}</span>
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
                   </div>
-                </div>
-              )
-            })}
-          </div>
-
-          <div className="work-cal-legend" aria-hidden>
-            <span><i className="work-legend-deadline" />Deadlines</span>
-            <span><i className="work-legend-study" />{s.settings.blobName}'s study sessions — tap any day to view</span>
-          </div>
-        </div>
-
-        {/* Phone View: Week Strip + Agenda List */}
-        <div className="work-cal-mobile">
-          <div className="work-mobile-bar">
-            <h2>{mobileWeekLabel}</h2>
-            <div className="work-nav-btns">
-              <button type="button" className="work-icon-btn" onClick={() => shiftMobileWeek(-1)} aria-label="Previous week">
-                <ChevronLeft />
-              </button>
-              <button type="button" className="work-icon-btn" onClick={() => shiftMobileWeek(1)} aria-label="Next week">
-                <ChevronRight />
-              </button>
-              <button type="button" className="work-today-jump" onClick={goToday}>
-                Today
-              </button>
+                )}
+              </div>
             </div>
           </div>
-
-          <div className="work-week-strip" role="tablist" aria-label="Days of the week">
-            {mobileWeekCells.map((cell, i) => {
-              const part = partitionDayTasks(s.tasks, cell.dayMs)
-              const selected = cell.key === mobileDayKey
-              const isToday = cell.key === todayKey
-              return (
-                <button
-                  key={cell.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  className={`work-strip-day ${selected ? 'selected' : ''} ${isToday ? 'is-today' : ''}`}
-                  onClick={() => setMobileDayKey(cell.key)}
-                >
-                  <span className="work-strip-wd">{WEEKDAYS_SHORT[i]}</span>
-                  <strong className="work-strip-num">{cell.dayNumber}</strong>
-                  <span className="work-strip-dots" aria-hidden>
-                    {part.deadlines.length > 0 && <i className="dot-deadline" />}
-                    {part.studySessions.length > 0 && <i className="dot-study" />}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Selected Day Agenda */}
-          <div className="work-agenda">
-            <div className="work-agenda-head">
-              <div>
-                <h3>
-                  {new Date(mobileDayMs).toLocaleDateString(undefined, {
-                    weekday: 'long',
-                    day: 'numeric',
-                    month: 'short',
-                  })}
-                </h3>
-                <span className="work-agenda-rel">{formatDaysPhrase(Math.round((mobileDayMs - todayMs) / 86_400_000))}</span>
-              </div>
-              <button
-                type="button"
-                className="work-agenda-add"
-                disabled={!s.subjects.length}
-                onClick={() => openAddSheet(mobileDayMs)}
-              >
-                <PlusIcon size={13} />
-                <span>Add</span>
-              </button>
-            </div>
-
-            {mobileDayPartition.deadlines.length === 0 && mobileDayPartition.studySessions.length === 0 ? (
-              <p className="work-empty-note">Nothing scheduled on this day.</p>
-            ) : (
-              <ul className="work-agenda-list">
-                {mobileDayPartition.deadlines.map((t) => {
-                  const sub = subById.get(t.subjectId)
-                  const color = accent(sub?.color ?? 'blue')
-                  const kind = normalizeTaskKind(t.kind)
-                  return (
-                    <li key={t.id} className={`work-agenda-row ${t.done ? 'is-done' : ''}`}>
-                      <DoneButton done={t.done} label={t.title} onToggle={(el) => handleToggleDone(t.id, el)} />
-                      <button
-                        type="button"
-                        className="work-agenda-body"
-                        onClick={() => openDayPanel(mobileDayKey, t.id)}
-                      >
-                        <b>{t.title}</b>
-                        <span className="work-meta-line">
-                          <span className="work-subj-inline">
-                            <i className="work-sub-dot" style={{ background: color }} />
-                            <span>{sub?.name}</span>
-                          </span>
-                          {' · '}
-                          {kindLabel(kind, t.customKind)}
-                          {isMultiDayTask(t) ? ` · ${formatDayRange(t.due, t.endDue)}` : ''}
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-
-                {mobileDayPartition.studySessions.map((t) => {
-                  const sub = subById.get(t.subjectId)
-                  const color = accent(sub?.color ?? 'blue')
-                  const cleanTitle = t.title.replace(/^Study:\s*/i, '').trim()
-                  return (
-                    <li key={t.id} className={`work-agenda-row is-study ${t.done ? 'is-done' : ''}`}>
-                      <DoneButton done={t.done} label={t.title} onToggle={(el) => handleToggleDone(t.id, el)} />
-                      <button
-                        type="button"
-                        className="work-agenda-body"
-                        onClick={() => onStartLearn(t.subjectId, taskChapters(t)[0])}
-                      >
-                        <b>{cleanTitle ? `Revise ${cleanTitle}` : t.title}</b>
-                        <span className="work-meta-line">
-                          <span className="work-subj-inline">
-                            <i className="work-sub-dot" style={{ background: color }} />
-                            <span>{sub?.name}</span>
-                          </span>
-                          {' · '}
-                          {s.settings.blobName}'s study session
-                        </span>
-                      </button>
-                      {!t.done && (
-                        <button
-                          type="button"
-                          className="work-start-btn"
-                          onClick={() => onStartLearn(t.subjectId, taskChapters(t)[0])}
-                        >
-                          Start
-                        </button>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-
-            {mobileRestOfWeek.length > 0 && (
-              <div className="work-week-others">
-                <h4>Also this week</h4>
-                <ul>
-                  {mobileRestOfWeek.map(({ cellKey, dayMs, task }) => {
-                    const sub = subById.get(task.subjectId)
-                    const color = accent(sub?.color ?? 'blue')
-                    return (
-                      <li key={task.id}>
-                        <button
-                          type="button"
-                          className="work-other-row"
-                          onClick={() => {
-                            setMobileDayKey(cellKey)
-                            openDayPanel(cellKey, task.id)
-                          }}
-                        >
-                          <span className="work-other-day">
-                            {new Date(dayMs).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}
-                          </span>
-                          <i className="work-sub-dot" style={{ background: color }} />
-                          <span className="work-other-title">{task.title}</span>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
-            )}
-          </div>
-        </div>
+        )}
       </section>
 
       {/* Clean Day Panel (slide-over drawer on desktop, bottom sheet on phone) */}
@@ -1318,17 +1318,17 @@ export function Work({
                           className={`work-drawer-card ${t.done ? 'is-done' : ''} ${focused ? 'is-focused' : ''}`}
                         >
                           <div className="work-drawer-card-top">
-                            <DoneButton done={t.done} label={t.title} onToggle={(el) => handleToggleDone(t.id, el)} />
+                            <DoneButton done={t.done} label={formatReadableTitle(t.title)} onToggle={(el) => handleToggleDone(t.id, el)} />
                             <div className="work-drawer-card-copy">
-                              <b>{t.title}</b>
+                              <b>{formatReadableTitle(t.title)}</b>
                               <span className="work-drawer-meta">
                                 <span className="work-subj-inline">
                                   <i className="work-sub-dot" style={{ background: color }} />
                                   <span>{sub?.name ?? 'Subject'}</span>
                                 </span>
-                                {' · '}
+                                {', '}
                                 {kindLabel(kind, t.customKind)}
-                                {isMultiDayTask(t) ? ` · ${formatDayRange(t.due, t.endDue)}` : ''}
+                                {isMultiDayTask(t) ? `, ${formatDayRange(t.due, t.endDue)}` : ''}
                               </span>
                             </div>
                           </div>
@@ -1415,18 +1415,18 @@ export function Work({
                       const sub = subById.get(sess.subjectId)
                       const color = accent(sub?.color ?? 'blue')
                       const parent = sess.fromTask ? taskById.get(sess.fromTask) : undefined
-                      const cleanTitle = sess.title.replace(/^Study:\s*/i, '').trim()
+                      const cleanTitle = formatReadableTitle(sess.title.replace(/^Study:\s*/i, '').trim())
+                      const reason = parent
+                        ? `Revision for ${/^the\s/i.test(parent.title) ? formatReadableTitle(parent.title) : `the ${formatReadableTitle(parent.title)}`} (${formatDueDayLabel(parent.due, todayMs)})`
+                        : `${s.settings.blobName}'s study session`
                       return (
                         <li key={sess.id} className={`work-study-row ${sess.done ? 'is-done' : ''}`}>
-                          <DoneButton done={sess.done} label={sess.title} onToggle={(el) => handleToggleDone(sess.id, el)} />
+                          <DoneButton done={sess.done} label={cleanTitle || sess.title} onToggle={(el) => handleToggleDone(sess.id, el)} />
                           <div className="work-study-copy">
-                            <b>{cleanTitle ? `Revise ${cleanTitle}` : sess.title}</b>
+                            <b>{cleanTitle ? `Revise ${cleanTitle}` : formatReadableTitle(sess.title)}</b>
                             <span className="work-meta-line">
-                              <span className="work-subj-inline">
-                                <i className="work-sub-dot" style={{ background: color }} />
-                                <span>{sub?.name}</span>
-                              </span>
-                              {parent ? ` · For ${parent.title}` : ''}
+                              <i className="work-sub-dot" style={{ background: color }} aria-hidden />
+                              <span>{reason}</span>
                             </span>
                           </div>
                           <button
@@ -1627,7 +1627,7 @@ export function Work({
                       )
                     }
                   >
-                    + Multi-day
+                    Add end date
                   </button>
                 )}
               </div>
