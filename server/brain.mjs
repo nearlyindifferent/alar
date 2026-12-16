@@ -52,12 +52,12 @@ async function viaOpenRouter({ system, messages, json, image }, model) {
     body: JSON.stringify({
       model,
       // Board replies can carry a drawing, and DeepSeek thinks first: leave room for both. A board answer costs about $0.0002.
-      max_tokens: json ? 4000 : MAX_TOKENS,
+      max_tokens: json ? 8000 : MAX_TOKENS, // an SVG drawing is long
       reasoning: { effort: 'low' },
       messages: [{ role: 'system', content: system }, ...messages],
       ...(json ? { response_format: { type: 'json_object' } } : {}),
     }),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(json ? 45_000 : 30_000),
   })
   const j = await r.json()
   if (!r.ok || !j.choices) {
@@ -65,6 +65,7 @@ async function viaOpenRouter({ system, messages, json, image }, model) {
     throw Object.assign(new Error(msg), { limit: r.status === 402 || r.status === 429 })
   }
   const text = j.choices[0].message.content
+  if (j.choices[0].finish_reason === 'length') console.error('cut off', model, JSON.stringify(j.usage))
   if (!text) throw new Error(`empty reply (${j.choices[0].finish_reason})`) // all thinking, no answer: try the next model
   return text
 }
@@ -117,6 +118,7 @@ async function think(body) {
   }
   if (OR_KEY && body.slow) { const r = await openRouter(); if (r) return r }
   const err = new Error(tried.map((e) => e.message).join('; ') || 'no brain configured')
+  console.error('brain failed:', err.message.slice(0, 300))
   err.limit = tried.some((e) => e.limit)
   throw err
 }
