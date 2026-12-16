@@ -108,6 +108,7 @@ export function sortLearnUnits(
 export function topicScores(s: AppState) {
   const latest = new Map<string, { subjectId: string; topic: string; pct: number; at: number }>()
   for (const a of s.attempts) {
+    if (!(a.total > 0)) continue // a 0-question attempt has no score
     const k = a.subjectId + '|' + a.topic
     const prev = latest.get(k)
     if (!prev || a.at > prev.at) latest.set(k, { subjectId: a.subjectId, topic: a.topic, pct: a.score / a.total, at: a.at })
@@ -116,8 +117,8 @@ export function topicScores(s: AppState) {
 }
 
 function taskScore(t: Task, now: number) {
-  const d = daysLeft(t.due, now)
-  const urgency = d <= 0 ? 200 : 100 / (1 + d)
+  const d = calendarDaysLeft(t.due, now) // whole calendar days, so a task due at 9:00 today is not overdue at 10:00
+  const urgency = d < 0 ? 200 : 100 / (1 + d)
   return urgency * (isAssessmentKind(normalizeTaskKind(t.kind)) ? 1.5 : 1)
 }
 
@@ -132,10 +133,10 @@ export function makePlan(s: AppState, now: number, minutes = s.settings.minutesT
 
   for (const t of s.tasks) {
     if (t.done || t.fromTask) continue
-    const d = daysLeft(t.due, now)
+    const d = calendarDaysLeft(t.due, now)
     if (d > 14) continue
     const kind = normalizeTaskKind(t.kind)
-    const when = d <= 0 ? 'overdue' : d < 1 ? 'due today' : `due in ${Math.ceil(d)} day${Math.ceil(d) === 1 ? '' : 's'}`
+    const when = d < 0 ? 'overdue' : d === 0 ? 'due today' : `due in ${d} day${d === 1 ? '' : 's'}`
     if (isAssessmentKind(kind)) {
       const kindWord = kind === 'halfyearly' ? 'half-yearly' : kind
       blocks.push({

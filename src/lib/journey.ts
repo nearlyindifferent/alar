@@ -181,9 +181,9 @@ export function formatDelta(delta: number): string {
   return delta > 0 ? `+${delta}` : `${delta}`
 }
 
-/** Sources belonging to this chapter (or notes without a chapter for "All notes"). */
+/** Sources belonging to this chapter, or every note in the subject for "All notes". */
 export function chapterSources(s: AppState, subjectId: string, chapter?: string): Source[] {
-  return s.sources.filter((x) => x.subjectId === subjectId && (chapter ? x.chapter === chapter : !x.chapter))
+  return s.sources.filter((x) => x.subjectId === subjectId && (!chapter || x.chapter === chapter))
 }
 
 function splitSentences(sources: Source[]): string[] {
@@ -248,11 +248,7 @@ function buildQuestionPool(s: AppState, subjectId: string, sources: Source[], ch
     ...list.filter((q) => !q.hard),
     ...list.filter((q) => q.hard),
   ]
-  // A chapter only borrows other chapters' questions when it has too few of its own (ponytail: 3 = one level).
-  const ownCount = matched.length + (sources.some((x) => x.text.trim()) ? QUESTIONS_PER_LEVEL : 0)
-  const orderedExisting = [...sortDifficulty(matched), ...(chapter && ownCount >= QUESTIONS_PER_LEVEL ? [] : sortDifficulty(rest))]
-
-  // Top up with rules-based clozeQuiz questions from the chapter's notes (no AI call).
+  // Rules-based clozeQuiz questions from the chapter's notes (no AI call). Short notes can give none.
   const combinedText = sources.map((x) => x.text).join('\n')
   const clozeTitle = chapter ?? sources[0]?.title ?? ALL_NOTES_LABEL
   const clozeFromAll = combinedText.trim() ? clozeQuiz(combinedText, subjectId, clozeTitle) : []
@@ -260,6 +256,10 @@ function buildQuestionPool(s: AppState, subjectId: string, sources: Source[], ch
     sources.length > 1
       ? sources.flatMap((src) => (src.text.trim() ? clozeQuiz(src.text, subjectId, src.title) : []))
       : []
+
+  // A chapter only borrows other chapters' questions when it has too few of its own (3 = one level).
+  const ownCount = matched.length + clozeFromAll.length + clozeFromEach.length
+  const orderedExisting = [...sortDifficulty(matched), ...(chapter && ownCount >= QUESTIONS_PER_LEVEL ? [] : sortDifficulty(rest))]
 
   const seen = new Set<string>()
   const pool: QuizQuestion[] = []
@@ -303,7 +303,10 @@ export function buildJourneyLevels(
 
       // In hard mode (or on Level 5 Destination), place hard questions first if available.
       if ((hardMode || levelIdx === LEVEL_COUNT - 1) && hardPool.length > 0) {
-        for (const hq of hardPool) {
+        // Start each level further into the hard pool so levels do not repeat the same hard questions.
+        const hardOffset = (levelIdx * QUESTIONS_PER_LEVEL) % hardPool.length
+        for (let step = 0; step < hardPool.length; step++) {
+          const hq = hardPool[(hardOffset + step) % hardPool.length]
           if (questions.length >= want) break
           if (!usedInLevel.has(hq.id)) {
             questions.push(hq)

@@ -83,10 +83,18 @@ export function parseTask(text: string, s: AppState, now = new Date(), subjectId
   const low = text.toLowerCase()
   const subj =
     (subjectId ? s.subjects.find((x) => x.id === subjectId) : undefined) ??
-    s.subjects.find((x) => low.includes(x.name.toLowerCase())) ??
-    s.subjects.find((x) => low.includes(x.name.toLowerCase().slice(0, 4)))
+    s.subjects.find((x) => new RegExp(`\\b${escapeRegExp(x.name.toLowerCase())}\\b`).test(low)) ??
+    // Short forms only: a whole word like "chem", "phys" or "maths". "Compare" is not Computer Science.
+    s.subjects.find((x) => {
+      const name = x.name.toLowerCase()
+      return name.length >= 4 && (low.match(/[a-z]{4,}/g) ?? []).some((w) => name.startsWith(w) || (w.startsWith(name.slice(0, 4)) && w.length <= 5))
+    })
   let due = parsed?.start.date() ?? new Date(now.getTime() + 7 * 86_400_000)
-  if (!parsed?.start.isCertain('hour')) due.setHours(9, 0, 0, 0)
+  if (!parsed?.start.isCertain('hour')) {
+    due.setHours(9, 0, 0, 0)
+    // "today" typed in the afternoon: due by the end of today, not this morning.
+    if (due.getTime() < now.getTime() && due.toDateString() === now.toDateString()) due.setHours(23, 59, 0, 0)
+  }
   let title = parsed ? (text.slice(0, parsed.index) + text.slice(parsed.index + parsed.text.length)) : text
   title = title.replace(/\b(due|by|on|for|at)\s*$/i, '').replace(/\s+/g, ' ').trim() || text
   const kind: TaskKind = /\b(half[- ]?yearly|mid[- ]?term)\b/i.test(text)
@@ -193,7 +201,7 @@ export function toggleTask(id: string): { done: boolean; xpDelta: number } | nul
     const nextDone = !target.done
     const prevXp = typeof s.xp === 'number' && Number.isFinite(s.xp) ? s.xp : 0
     const xp = applyTaskXp(prevXp, target.kind, nextDone)
-    change = { done: nextDone, xpDelta: nextDone ? taskXp(target.kind) : -taskXp(target.kind) }
+    change = { done: nextDone, xpDelta: xp - prevXp } // XP never drops below 0, so report what really changed
     return {
       ...s,
       xp,
@@ -220,8 +228,9 @@ export function predict(marks: number[]) {
 
 /** "Mock 72", "End of year: 81%" -> { label, percent }. Also takes "36/50". Null when there is no usable mark. */
 export function parseMark(text: string): { label: string; percent: number } | null {
-  const frac = text.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/)
-  const pct = text.match(/(\d+(?:\.\d+)?)\s*%?\s*$/)
+  // Only a fraction or number at the end is the mark, so a date like "09/02 Mock 50%" is not read as 9/2.
+  const frac = text.match(/(?:^|\s)(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/)
+  const pct = text.match(/(?:^|\s)(\d+(?:\.\d+)?)\s*%?\s*$/)
   const m = frac ?? pct
   if (!m) return null
   const percent = Math.round(frac ? (100 * +frac[1]) / +frac[2] : +pct![1])
@@ -239,7 +248,7 @@ export function addMark(subjectId: string, text: string) {
 
 /** Record a focus session: the minutes actually studied (time on the board), out of the minutes planned. */
 export function logFocus(subjectId: string, minutes: number, planned: number) {
-  if (minutes < 1) return
+  if (!Number.isFinite(minutes) || minutes < 1 || !Number.isFinite(planned) || planned <= 0) return
   const completed = minutes >= planned
   setState((s) => ({ ...s, focusLog: [...(s.focusLog ?? []), { subjectId, minutes, planned, completed, at: Date.now() }], xp: (s.xp ?? 0) + (completed ? planned : Math.floor(minutes / 2)) }))
 }
@@ -253,7 +262,7 @@ export function gradeAdvice(s: AppState): string | null {
   const rows = s.subjects
     .map((sub) => {
       const ms = s.marks.filter((m) => m.subjectId === sub.id).sort((a, b) => a.at - b.at).map((m) => m.percent)
-      return { name: sub.name, next: predict(ms), last: ms[ms.length - 1], first: ms[0], n: ms.length }
+      return { name: sub.name, next: predict(ms), last: ms[ms.length - 1], first: ms[ms.length - 2], n: ms.length } // first: the mark before the latest
     })
     .filter((r) => r.next !== null)
   if (!rows.length) return null

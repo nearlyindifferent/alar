@@ -117,7 +117,7 @@ describe('dates, calendar, and planner audit reproductions', () => {
 
   it('BUG-09: dayKeyToMs rejects empty/malformed keys instead of silently returning Jan 1, 1900', () => {
     const ms = dayKeyToMs('')
-    expect(Number.isNaN(ms), `dayKeyToMs("") returned finite timestamp ${ms} (${new Date(ms).toISOString()}) instead of NaN`).toBe(true)
+    expect(Number.isNaN(ms), `dayKeyToMs("") returned finite timestamp ${ms} instead of NaN`).toBe(true)
   })
 
   it('BUG-10: formatDueDayLabel normalizes todayMs so afternoon/evening calls still return "today" (1,000 seeded timestamps)', () => {

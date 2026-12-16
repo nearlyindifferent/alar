@@ -179,7 +179,7 @@ function SheetDialog({
     return () => {
       dialog.removeEventListener('close', handleClose)
     }
-  }, [])
+  }, [open]) // the dialog only exists while open, so attach once it is there
 
   if (!open) return null
 
@@ -543,6 +543,7 @@ export function Work({
   const submitDraft = () => {
     if (!draft || !draft.subjectId) return
     const startMs = dayKeyToMs(draft.startKey, 9)
+    if (!Number.isFinite(startMs)) return // the date box is empty
     const endMs = draft.showEndDate && draft.endKey > draft.startKey ? dayKeyToMs(draft.endKey, 9) : undefined
     const resolvedTitle =
       draft.title.trim() ||
@@ -582,7 +583,7 @@ export function Work({
   }
 
   const draftBlobPreviewCount = useMemo(() => {
-    if (!draft || !draft.blob || draft.kind === 'study') return 0
+    if (!draft || !draft.blob || draft.kind === 'study' || !Number.isFinite(dayKeyToMs(draft.startKey, 9))) return 0
     const fakeTask: Task = {
       id: 'preview',
       subjectId: draft.subjectId,
@@ -1456,7 +1457,7 @@ export function Work({
               <div>
                 <h1 id={addSheetTitleId}>{draft.editingTaskId ? 'Edit work' : 'Add work'}</h1>
                 <span className="work-sheet-date-sub">
-                  {formatDayRange(
+                  {Number.isFinite(dayKeyToMs(draft.startKey, 9)) && formatDayRange(
                     dayKeyToMs(draft.startKey, 9),
                     draft.showEndDate && draft.endKey > draft.startKey ? dayKeyToMs(draft.endKey, 9) : undefined,
                   )}

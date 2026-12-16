@@ -14,10 +14,13 @@ const fetchVoice = (text: string, kind: 'board' | 'game') => {
 /** Blob's voice through the local brain: OpenRouter voices for board answers, ElevenLabs for the short game lines
  * (kind 'game'), or the browser's own voice when those are off or down.
  * onLine gets the sentence being spoken, for captions. Returns a stop function. */
+let speaking: (() => void) | null = null // one voice at a time: a new answer stops the last one
 export function say(text: string, onLine: (line: string) => void, onEnd: () => void, kind: 'board' | 'game' = 'board'): () => void {
+  speaking?.()
   const lines = text.split(/(?<=[.!?])\s+/).filter(Boolean)
   let stopped = false
   let stop = () => { stopped = true }
+  speaking = () => stop()
 
   // No voice at all: captions only, at reading pace.
   const silent = () => { lines.forEach((l, i) => setTimeout(() => !stopped && onLine(l), i * 3500)); setTimeout(() => !stopped && onEnd(), lines.length * 3500) }
@@ -40,7 +43,8 @@ export function say(text: string, onLine: (line: string) => void, onEnd: () => v
     .then(async (b) => {
       if (stopped) return
       if (!b) return browser()
-      const audio = new Audio(URL.createObjectURL(b))
+      const url = URL.createObjectURL(b)
+      const audio = new Audio(url)
       // Captions follow the audio: each sentence gets time in proportion to its length.
       const total = text.length
       const starts = lines.reduce<number[]>((acc, _l, i) => [...acc, i ? acc[i - 1] + lines[i - 1].length / total : 0], [])
@@ -50,8 +54,8 @@ export function say(text: string, onLine: (line: string) => void, onEnd: () => v
         const i = starts.findLastIndex((st) => p >= st)
         if (i !== shown) { shown = i; onLine(lines[i]) }
       }
-      audio.onended = () => onEnd()
-      stop = () => { stopped = true; audio.pause() }
+      audio.onended = () => { URL.revokeObjectURL(url); onEnd() }
+      stop = () => { stopped = true; audio.pause(); URL.revokeObjectURL(url) }
       if (!stopped) await audio.play()
     })
     .catch(() => !stopped && browser())

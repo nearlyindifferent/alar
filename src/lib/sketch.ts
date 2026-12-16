@@ -26,8 +26,9 @@ export function cleanDrawing(d: unknown): Drawing | undefined {
   if (!Array.isArray(parts)) return undefined
   const out: SketchPart[] = []
   for (const raw of parts.slice(0, MAX_PARTS)) {
+    if (!raw || typeof raw !== 'object') continue
     const p = raw as Record<string, unknown>
-    const color = typeof p.color === 'string' && INKS[p.color] ? p.color : undefined
+    const color = typeof p.color === 'string' && Object.hasOwn(INKS, p.color) ? p.color : undefined
     if (p.kind === 'line' || p.kind === 'curve' || p.kind === 'arrow') {
       const points = (Array.isArray(p.points) ? p.points : []).slice(0, MAX_POINTS).map(pt).filter((x): x is Pt => !!x)
       if (points.length >= 2) out.push({ kind: p.kind, points, closed: p.closed === true && p.kind !== 'arrow', color })

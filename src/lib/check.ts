@@ -19,8 +19,9 @@ const norm = (s: string) =>
  */
 export function checkMaths(question: string, answer: string): string[] {
   const out: string[] = []
-  const eq = question.match(/([-+*/^()\d\sx²−.]+)=([-+*/^()\d\sx²−.]+)/)
-  const xs = [...answer.matchAll(/x\s*=\s*(-?\d+(?:\.\d+)?)/g)].map((m) => +m[1])
+  // The equation must not start inside a word or number ("Q1.", "max"); x values may be fractions like 1/8.
+  const eq = question.match(/(?<![A-Za-z0-9.])([-+*/^()\d\sx²−.]+)=([-+*/^()\d\sx²−.]+)/)
+  const xs = [...answer.matchAll(/\bx\s*=\s*(-?\d+(?:\.\d+)?(?:\s*\/\s*-?\d+(?:\.\d+)?)?)/g)].map((m) => Number(evaluate(m[1])))
   if (eq && /x/.test(eq[1] + eq[2]) && xs.length) {
     for (const x of [...new Set(xs)]) {
       try {
@@ -33,7 +34,7 @@ export function checkMaths(question: string, answer: string): string[] {
   const exprs = [...answer.matchAll(/\$([^$]+)\$/g)].map((m) => m[1]).concat(answer.split('\n'))
   for (const e of exprs) {
     const m = e.match(/^\s*([-+*/^().\d\s×÷−\\a-z{}]+?)\s*=\s*(-?[\d.]+)\s*(?:[a-zA-Z/²]+)?\s*\.?$/)
-    if (!m || !/\d\s*[-+*/^]\s*\(*\d/.test(norm(m[1])) || /[a-wyz]/i.test(m[1].replace(/\\(times|div|frac|sqrt)/g, ''))) continue
+    if (!m || !/[\d)]\s*[-+*/^]\s*\(*-?\d/.test(norm(m[1])) || /[a-wyz]/i.test(m[1].replace(/\\(times|div|d?frac|sqrt)/g, ''))) continue
     try {
       const v = evaluate(norm(m[1]))
       out.push(`${m[1].trim()} = ${m[2]}: ${Math.abs(v - +m[2]) < 1e-6 * Math.max(1, Math.abs(v)) ? 'correct' : `WRONG, it is ${+(+v).toFixed(4)}`}`)

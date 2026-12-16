@@ -17,7 +17,7 @@ function tex(src: string, key: string | number) {
 
 /** Open the cited source as a tab. */
 export function openCitation(n: number, subjectId: string | undefined) {
-  const src = sourcesFor(getState(), subjectId)[n - 1]
+  const src = sourcesFor(getState(), subjectId).filter((x) => x.text.trim().length > 20)[n - 1] // numbered like the prompt: empty boards are skipped
   if (!src) return
   window.dispatchEvent(new CustomEvent('alar:open', { detail: src.id })) // Home opens the source as a tab
 }

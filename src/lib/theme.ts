@@ -12,8 +12,9 @@ export const THEMES: Record<ThemeName, { hue: number; chroma: number; label: str
   graphite: { hue: 266, chroma: 0.03, label: 'Graphite' },
 }
 
-export const accent = (t: ThemeName, l = 0.48) => `oklch(${l} ${THEMES[t].chroma} ${THEMES[t].hue})`
-export const accentSoft = (t: ThemeName) => `oklch(0.96 ${Math.min(0.04, THEMES[t].chroma)} ${THEMES[t].hue})`
+const theme = (t: ThemeName) => THEMES[t] ?? THEMES.blue // an unknown saved theme falls back to blue
+export const accent = (t: ThemeName, l = 0.48) => `oklch(${l} ${theme(t).chroma} ${theme(t).hue})`
+export const accentSoft = (t: ThemeName) => `oklch(0.96 ${Math.min(0.04, theme(t).chroma)} ${theme(t).hue})`
 
 export function applyTheme(t: ThemeName) {
   const r = document.documentElement.style

@@ -43,8 +43,15 @@ export function dayKey(ms: number): string {
 }
 
 export function dayKeyToMs(key: string, hour = 9): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return Number.NaN // an empty or broken date input is not a date
   const [y, m, d] = key.split('-').map(Number)
-  return new Date(y, (m || 1) - 1, d || 1, hour, 0, 0, 0).getTime()
+  return new Date(y, m - 1, d, hour, 0, 0, 0).getTime()
+}
+
+/** The last day a task covers: its end day for multi-day tasks, else its due day. Overdue means this day has passed. */
+function taskEndDay(t: Task): number {
+  const start = startOfLocalDay(t.due)
+  return t.endDue ? Math.max(start, startOfLocalDay(t.endDue)) : start
 }
 
 /** Build a Monday-first month grid (35 or 42 cells). */
@@ -399,7 +406,7 @@ export function formatTodaySummary(openCount: number, totalMinutes: number, done
 /** Plain date label relative to today: "today", "tomorrow", weekday within 6 days, or "27 December". */
 export function formatDueDayLabel(dueMs: number, todayMs: number): string {
   const dueDay = startOfLocalDay(dueMs)
-  const days = Math.round((dueDay - todayMs) / DAY_MS)
+  const days = Math.round((dueDay - startOfLocalDay(todayMs)) / DAY_MS)
   if (days < 0) return formatDaysPhrase(days)
   if (days === 0) return 'today'
   if (days === 1) return 'tomorrow'
@@ -426,8 +433,9 @@ function withDefiniteArticle(title: string): string {
 
 function describeTaskContext(task: Task, subjectName: string, todayMs: number, parent?: Task): string {
   const kind = normalizeTaskKind(task.kind)
-  const dueDay = startOfLocalDay(task.due)
-  const days = Math.round((dueDay - todayMs) / DAY_MS)
+  // A multi-day task that has started but not ended counts as today, not overdue.
+  const endDays = Math.round((taskEndDay(task) - todayMs) / DAY_MS)
+  const days = endDays < 0 ? endDays : Math.max(0, Math.round((startOfLocalDay(task.due) - todayMs) / DAY_MS))
 
   if (kind === 'study') {
     if (parent) {
@@ -462,7 +470,8 @@ export function upcomingDeadlines(tasks: Task[], now = Date.now(), limit = 5): U
     .sort((a, b) => a.due - b.due || (KIND_ORDER[normalizeTaskKind(a.kind)] ?? 4) - (KIND_ORDER[normalizeTaskKind(b.kind)] ?? 4))
     .slice(0, limit)
     .map((task) => {
-      const daysLeft = Math.round((startOfLocalDay(task.due) - today) / DAY_MS)
+      const endLeft = Math.round((taskEndDay(task) - today) / DAY_MS)
+      const daysLeft = endLeft < 0 ? endLeft : Math.max(0, Math.round((startOfLocalDay(task.due) - today) / DAY_MS))
       const badge = daysLeft < 0 ? 'LATE' : daysLeft === 0 ? 'TODAY' : `${daysLeft}d`
       return {
         task,
@@ -521,13 +530,13 @@ export function buildTodayPlan(
   const todayTasks = tasks
     .filter((t) => {
       const spans = taskSpansDay(t, todayMs)
-      const overdue = !t.done && normalizeTaskKind(t.kind) !== 'study' && startOfLocalDay(t.due) < todayMs
+      const overdue = !t.done && normalizeTaskKind(t.kind) !== 'study' && taskEndDay(t) < todayMs
       const keep = Boolean(keepTaskIds?.has(t.id))
-      return (!t.done && (spans || overdue)) || (keep && (spans || startOfLocalDay(t.due) < todayMs))
+      return (!t.done && (spans || overdue)) || (keep && (spans || taskEndDay(t) < todayMs))
     })
     .sort((a, b) => {
-      const aLate = !a.done && startOfLocalDay(a.due) < todayMs
-      const bLate = !b.done && startOfLocalDay(b.due) < todayMs
+      const aLate = !a.done && taskEndDay(a) < todayMs
+      const bLate = !b.done && taskEndDay(b) < todayMs
       if (aLate !== bLate) return aLate ? -1 : 1
       const ka = KIND_ORDER[normalizeTaskKind(a.kind)] ?? 4
       const kb = KIND_ORDER[normalizeTaskKind(b.kind)] ?? 4
@@ -537,7 +546,7 @@ export function buildTodayPlan(
 
   for (const t of todayTasks) {
     const kind = normalizeTaskKind(t.kind)
-    const late = !t.done && startOfLocalDay(t.due) < todayMs
+    const late = !t.done && taskEndDay(t) < todayMs
     const chapter = taskChapters(t)[0]
     const parent = t.fromTask ? taskById.get(t.fromTask) : undefined
     const subName = subjectNameById.get(t.subjectId) ?? ''
@@ -596,7 +605,7 @@ export function buildTodayPlan(
       title: formatReadableTitle(b.title),
       context,
       minutes: b.minutes,
-      action: b.kind === 'revise' && chapter ? 'learn' : 'subject',
+      action: b.kind === 'quiz' || (b.kind === 'revise' && chapter) ? 'learn' : 'subject',
       chapter,
       kind,
       done: false,
@@ -820,7 +829,7 @@ export function parentNote(s: AppState, advice: string | null, now = Date.now())
     sentences.push(`${student} has logged ${summary.focusMinutes} focus minutes across ${summary.daysStudied} ${dayWord} this week.`)
   }
 
-  const overdue = upcoming.filter((u) => u.daysLeft < 0)
+  const overdue = upcomingDeadlines(s.tasks ?? [], now, Infinity).filter((u) => u.daysLeft < 0) // all of them, not just the next 5
   if (overdue.length > 0) {
     const count = overdue.length
     const noun = count === 1 ? 'item is' : 'items are'

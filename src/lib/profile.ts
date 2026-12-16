@@ -111,7 +111,7 @@ function subjectStat(sub: Subject, s: AppState, usedCodes: Set<string>): CardSta
   const marks = (s.marks ?? []).filter((m) => m.subjectId === sub.id).sort((a, b) => a.at - b.at)
   const attempts = (s.attempts ?? []).filter((a) => a.subjectId === sub.id && a.total > 0)
   const journeys = Object.values(s.journeys ?? {}).filter((j) => j.subjectId === sub.id)
-  const stars = journeys.reduce((sum, j) => sum + j.levels.reduce((m, l) => m + l.stars, 0), 0)
+  const stars = journeys.reduce((sum, j) => sum + (j.levels ?? []).reduce((m, l) => m + l.stars, 0), 0)
   const ratingGain = journeys.reduce((sum, j) => sum + (j.ratingDelta || 0), 0)
   const doneTasks = (s.tasks ?? []).filter((t) => t.subjectId === sub.id && t.done).length
 
@@ -165,7 +165,7 @@ export function profileStats(s: AppState, now = Date.now()): CardStat[] {
   const ratio = trackedTasks.length ? doneCount / trackedTasks.length : 0
   const workVal = Math.max(1, Math.min(99, Math.round(42 + ratio * 42 + Math.min(15, doneCount * 2))))
 
-  const stars = Object.values(s.journeys ?? {}).reduce((n, j) => n + j.levels.reduce((m, l) => m + l.stars, 0), 0)
+  const stars = Object.values(s.journeys ?? {}).reduce((n, j) => n + (j.levels ?? []).reduce((m, l) => m + l.stars, 0), 0)
   const learnVal = Math.max(1, Math.min(99, 42 + stars * 4))
 
   const validAttempts = (s.attempts ?? []).filter((a) => a.total > 0)
@@ -207,7 +207,7 @@ export function profileStats(s: AppState, now = Date.now()): CardStat[] {
       code: 'ACC',
       value: accVal,
       label: 'Accuracy',
-      detail: validAttempts.length ? `Quiz accuracy: ${accVal}%` : 'No quizzes yet',
+      detail: validAttempts.length ? `Quiz accuracy: ${Math.round((validAttempts.reduce((sum, a) => sum + a.score / a.total, 0) / validAttempts.length) * 100)}%` : 'No quizzes yet',
     },
     {
       code: 'FOC',

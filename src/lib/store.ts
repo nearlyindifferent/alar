@@ -10,10 +10,15 @@ function load(): AppState {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const s = JSON.parse(raw) as Partial<AppState>
-      if (s.version === 1) {
+      // Only trust saved data that has the parts every screen needs; anything else starts from the sample.
+      if (s && s.version === 1 && s.settings && Array.isArray(s.subjects) && Array.isArray(s.sources) && Array.isArray(s.tasks)) {
         const cutoff = Date.now() - ARCHIVE_DAYS * 86_400_000
         return {
           ...(s as AppState),
+          questions: Array.isArray(s.questions) ? s.questions : [],
+          attempts: Array.isArray(s.attempts) ? s.attempts : [],
+          marks: Array.isArray(s.marks) ? s.marks : [],
+          focusLog: Array.isArray(s.focusLog) ? s.focusLog : [],
           archive: Array.isArray(s.archive) ? s.archive.filter((a) => a.archivedAt > cutoff) : [],
           journeys: s.journeys && typeof s.journeys === 'object' ? s.journeys : {},
           xp: typeof s.xp === 'number' && Number.isFinite(s.xp) ? s.xp : 0,

@@ -161,5 +161,5 @@ export function sampleState(now: number): AppState {
 
 export function emptyState(now: number): AppState {
   const s = sampleState(now)
-  return { ...s, settings: { ...s.settings, studentName: '', onboarded: false }, subjects: [], sources: [], tasks: [], attempts: [], marks: [], focusLog: [], journeys: {}, xp: 0, rating: 800, questions: s.questions }
+  return { ...s, settings: { ...s.settings, studentName: '', onboarded: false }, subjects: [], sources: [], tasks: [], attempts: [], marks: [], focusLog: [], journeys: {}, xp: 0, rating: 800, questions: [] }
 }
