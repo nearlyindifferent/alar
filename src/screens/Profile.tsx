@@ -1,15 +1,25 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { smooth, useMotionFrame } from '../anim/Gooey'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { addMark, grade, gradeAdvice, parseMark, predict, removeMark } from '../lib/actions'
 import { DEFAULT_RATING, formatDelta } from '../lib/journey'
+import {
+  createParentLink,
+  getParentLink,
+  parentAddressLabel,
+  parentShareUrl,
+  qrSvgData,
+  subscribeParentLink,
+  unlinkParent,
+} from '../lib/parentLink'
 import { cardTier, overallFromRating, profileStats, tierLabel, tierRank, type CardTier } from '../lib/profile'
-import { setState, useAlar } from '../lib/store'
+import { getState, setState, useAlar } from '../lib/store'
 import { accent } from '../lib/theme'
 import type { Subject } from '../lib/types'
 import { BlobSettings } from './BlobSettings'
 import '../styles/game.css'
 import '../anim/card.css'
+import '../styles/parent.css'
 
 const WEEK = 7 * 86_400_000
 const TIER_KEY = 'alar.card.tier'
@@ -1085,6 +1095,7 @@ function MoreOptions() {
           <em aria-hidden>Open</em>
         </button>
       </div>
+      <LinkParentBlock />
       <details className="credits">
         <summary>Credits and how we used AI</summary>
         <p>Alar was built by team ARIS for the GlenTech Summit I AI Hackathon. The student in the app is sample data.</p>
@@ -1109,5 +1120,99 @@ function MoreOptions() {
         </ul>
       </details>
     </section>
+  )
+}
+
+function LinkParentBlock() {
+  const link = useSyncExternalStore(subscribeParentLink, getParentLink)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+
+  const shareUrl = link ? parentShareUrl(link.code) : ''
+  const qr = useMemo(() => (shareUrl ? qrSvgData(shareUrl) : null), [shareUrl])
+  const pad = 4
+
+  const makeLink = async () => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await createParentLink(getState())
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not create parent link.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const removeLink = async () => {
+    if (!link || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await unlinkParent(link)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const copyUrl = async () => {
+    if (!shareUrl) return
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1800)
+    } catch {
+      /* ignore clipboard refusal */
+    }
+  }
+
+  return (
+    <div className="parent-link-block" aria-labelledby="link-parent-h">
+      <div className="parent-link-head">
+        <div>
+          <h3 id="link-parent-h">Link a parent</h3>
+          <p>Share marks, deadlines and study hours on a parent&apos;s phone. Notes and boards stay private.</p>
+        </div>
+        {!link && (
+          <button type="button" className="parent-link-btn" onClick={() => void makeLink()} disabled={busy}>
+            {busy ? 'Creating...' : 'Create link'}
+          </button>
+        )}
+      </div>
+
+      {link && qr && (
+        <div className="parent-link-body">
+          <div className="parent-link-qr">
+            <svg
+              viewBox={`${-pad} ${-pad} ${qr.size + pad * 2} ${qr.size + pad * 2}`}
+              role="img"
+              aria-label={`QR code for parent code ${link.code}`}
+            >
+              <rect x={-pad} y={-pad} width={qr.size + pad * 2} height={qr.size + pad * 2} fill="#ffffff" />
+              <path d={qr.path} fill="#000000" shapeRendering="crispEdges" />
+            </svg>
+          </div>
+          <div className="parent-link-info">
+            <span className="parent-link-kicker">Parent code</span>
+            <strong className="parent-link-code">{link.code}</strong>
+            <p className="parent-link-addr">
+              Scan with a phone camera, or open <strong>{parentAddressLabel()}</strong> and choose &ldquo;I&apos;m a parent&rdquo;.
+            </p>
+            <div className="parent-link-actions">
+              <button type="button" className="parent-link-btn ghost" onClick={() => void copyUrl()}>
+                {copied ? 'Copied' : 'Copy link'}
+              </button>
+              <button type="button" className="parent-link-btn danger" onClick={() => void removeLink()} disabled={busy}>
+                Unlink
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {error && <p className="parent-link-err" role="alert">{error}</p>}
+    </div>
   )
 }

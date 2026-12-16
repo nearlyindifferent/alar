@@ -3,6 +3,7 @@
 // Order: OpenRouter (fast, needs OPENROUTER_API_KEY in .env) -> Codex CLI (slow, local login) -> 503 (client uses rules mode).
 // The key never reaches the browser.
 import http from 'node:http'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -68,7 +69,7 @@ function overLimit(req) {
 }
 
 async function viaOpenRouter({ system, messages, json, image }, model) {
-  if (image) {
+  if (image && messages.length) {
     const last = messages[messages.length - 1]
     messages = [...messages.slice(0, -1), { role: 'user', content: [{ type: 'text', text: last.content }, { type: 'image_url', image_url: { url: image } }] }]
   }
@@ -85,9 +86,10 @@ async function viaOpenRouter({ system, messages, json, image }, model) {
     }),
     signal: AbortSignal.timeout(json ? 45_000 : 30_000),
   })
-  const j = await r.json()
-  if (!r.ok || !j.choices) {
-    const msg = j.error?.message || `HTTP ${r.status}`
+  let j = null
+  try { j = await r.json() } catch { /* an HTML error page from a gateway */ }
+  if (!r.ok || !Array.isArray(j?.choices) || !j.choices.length || !j.choices[0]?.message) {
+    const msg = j?.error?.message || `HTTP ${r.status}`
     throw Object.assign(new Error(msg), { limit: r.status === 402 || r.status === 429 })
   }
   const text = j.choices[0].message.content
@@ -174,35 +176,453 @@ async function think(body) {
   throw err
 }
 
-const send = (res, code, obj) => {
-  res.writeHead(code, { 'Content-Type': 'application/json' })
+/** The request body as text, or null after answering 413 when it is too big. Bytes are joined before decoding. */
+async function readBody(req, res, maxBytes) {
+  const chunks = []
+  let bytes = 0
+  for await (const c of req) {
+    bytes += c.length
+    if (bytes > maxBytes) { send(res, 413, { error: 'too large' }); return null }
+    chunks.push(c)
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+const send = (res, code, obj, extraHeaders = {}) => {
+  res.writeHead(code, { 'Content-Type': 'application/json', ...extraHeaders })
   res.end(JSON.stringify(obj))
+}
+
+// ---------- Parent view links (QR / short code) ----------
+const PARENT_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // no 0/O, 1/I/L
+const PARENT_MAX_BYTES = 200 * 1024
+const PARENT_MAX_LINKS = 500
+const PARENT_TTL_MS = 30 * 86_400_000
+const PARENT_STORE = ENV.ALAR_PARENT_STORE || path.join(ROOT, 'server', 'data', 'parent-links.json')
+const PARENT_GET_LIMIT = +(ENV.ALAR_PARENT_GET_LIMIT || 30) // per IP per 15 min
+const PARENT_GET_WINDOW = 15 * 60_000
+const PARENT_WRITE_LIMIT = +(ENV.ALAR_PARENT_WRITE_LIMIT || 120) // per IP per hour
+const VALID_THEMES = new Set(['blue', 'violet', 'pink', 'red', 'orange', 'green', 'teal', 'graphite'])
+const VALID_TASK_KINDS = new Set(['homework', 'test', 'exam', 'halfyearly', 'study', 'custom'])
+const VALID_MODES = new Set(['notes', 'freeform'])
+const LOOK_KEYS = ['eyes', 'glasses', 'hair', 'hat', 'extra']
+
+const parentLinks = new Map()
+const parentRate = { get: new Map(), write: new Map() }
+
+function clientIp(req) {
+  return (HOSTED && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || 'local'
+}
+
+function parentOverLimit(req, bucket) {
+  const now = Date.now()
+  const ip = clientIp(req)
+  const map = parentRate[bucket]
+  const win = bucket === 'get' ? PARENT_GET_WINDOW : 3_600_000
+  const max = bucket === 'get' ? PARENT_GET_LIMIT : PARENT_WRITE_LIMIT
+  const recent = (map.get(ip) || []).filter((t) => now - t < win)
+  if (recent.length >= max) {
+    map.set(ip, recent)
+    return true
+  }
+  recent.push(now)
+  map.set(ip, recent)
+  if (map.size > 2000) {
+    for (const [k, list] of map) {
+      if (!list.some((t) => now - t < win)) map.delete(k)
+    }
+  }
+  return false
+}
+
+function normalizeParentCode(raw) {
+  if (typeof raw !== 'string') return null
+  const clean = raw.trim().toUpperCase().replace(/-/g, '')
+  if (clean.length !== 6) return null
+  for (let i = 0; i < 6; i++) {
+    if (!PARENT_ALPHABET.includes(clean[i])) return null
+  }
+  return `${clean.slice(0, 3)}-${clean.slice(3)}`
+}
+
+function makeParentCode() {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    let raw = ''
+    for (let i = 0; i < 6; i++) raw += PARENT_ALPHABET[crypto.randomInt(0, PARENT_ALPHABET.length)]
+    const code = `${raw.slice(0, 3)}-${raw.slice(3)}`
+    if (!parentLinks.has(code)) return code
+  }
+  return null
+}
+
+function makeParentKey() {
+  return crypto.randomBytes(32).toString('hex')
+}
+
+function keysEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false
+  if (!/^[0-9a-f]{64}$/i.test(a) || !/^[0-9a-f]{64}$/i.test(b)) return false
+  const ba = Buffer.from(a.toLowerCase(), 'utf8')
+  const bb = Buffer.from(b.toLowerCase(), 'utf8')
+  if (ba.length !== bb.length) return false
+  return crypto.timingSafeEqual(ba, bb)
+}
+
+function extractParentKey(req, body) {
+  const hdr = req.headers['x-parent-key']
+  if (typeof hdr === 'string' && hdr.trim()) return hdr.trim()
+  const auth = req.headers.authorization
+  if (typeof auth === 'string' && auth.startsWith('Bearer ')) return auth.slice(7).trim()
+  if (body && typeof body === 'object' && typeof body.key === 'string') return body.key.trim()
+  return ''
+}
+
+function isPlainObj(v) {
+  return !!v && typeof v === 'object' && !Array.isArray(v)
+}
+
+function cleanStr(v, max) {
+  return typeof v === 'string' ? v.trim().slice(0, max) : null
+}
+
+function cleanNum(v, min, max) {
+  return typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null
+}
+
+function validateParentSnapshot(input) {
+  if (!isPlainObj(input)) return null
+  if (input.version !== 1) return null
+  const studentName = cleanStr(input.studentName, 60)
+  const blobName = cleanStr(input.blobName, 40)
+  if (studentName === null || blobName === null) return null
+  const theme = input.theme === undefined ? 'blue' : typeof input.theme === 'string' && VALID_THEMES.has(input.theme) ? input.theme : null
+  if (!theme) return null
+  if (!Array.isArray(input.subjects) || !Array.isArray(input.marks) || !Array.isArray(input.tasks) || !Array.isArray(input.focusLog)) return null
+  if (input.subjects.length > 50 || input.marks.length > 300 || input.tasks.length > 500 || input.focusLog.length > 1000) return null
+  if (input.attempts !== undefined && (!Array.isArray(input.attempts) || input.attempts.length > 500)) return null
+
+  let look
+  if (input.look !== undefined) {
+    if (!isPlainObj(input.look)) return null
+    look = {}
+    for (const k of LOOK_KEYS) {
+      const val = cleanStr(input.look[k], 24)
+      if (!val || !/^[a-z0-9-]+$/i.test(val)) return null
+      look[k] = val
+    }
+  }
+
+  const subjects = []
+  for (const sub of input.subjects) {
+    if (!isPlainObj(sub)) return null
+    const id = cleanStr(sub.id, 40)
+    const name = cleanStr(sub.name, 60)
+    const color = typeof sub.color === 'string' && VALID_THEMES.has(sub.color) ? sub.color : null
+    const mode = sub.mode === undefined ? 'notes' : typeof sub.mode === 'string' && VALID_MODES.has(sub.mode) ? sub.mode : null
+    if (!id || !name || !color || !mode) return null
+    const cleanSub = { id, name, color, mode }
+    if (sub.chapters !== undefined) {
+      if (!Array.isArray(sub.chapters) || sub.chapters.length > 50) return null
+      const chapters = []
+      for (const ch of sub.chapters) {
+        const s = cleanStr(ch, 80)
+        if (s === null) return null
+        if (s) chapters.push(s)
+      }
+      if (chapters.length) cleanSub.chapters = chapters
+    }
+    subjects.push(cleanSub)
+  }
+
+  const marks = []
+  for (const m of input.marks) {
+    if (!isPlainObj(m)) return null
+    const id = cleanStr(m.id, 40)
+    const subjectId = cleanStr(m.subjectId, 40)
+    const label = cleanStr(m.label, 80)
+    const percent = cleanNum(m.percent, 0, 100)
+    const at = cleanNum(m.at, 0, 4_102_444_800_000)
+    if (!id || !subjectId || label === null || percent === null || at === null) return null
+    marks.push({ id, subjectId, label, percent, at })
+  }
+
+  const tasks = []
+  for (const t of input.tasks) {
+    if (!isPlainObj(t)) return null
+    const id = cleanStr(t.id, 40)
+    const subjectId = cleanStr(t.subjectId, 40)
+    const title = cleanStr(t.title, 160)
+    const kind = typeof t.kind === 'string' && VALID_TASK_KINDS.has(t.kind) ? t.kind : null
+    const due = cleanNum(t.due, 0, 4_102_444_800_000)
+    if (!id || subjectId === null || !title || !kind || due === null || typeof t.done !== 'boolean') return null
+    const cleanTask = { id, subjectId, title, kind, due, done: t.done }
+    if (t.customKind !== undefined) {
+      const ck = cleanStr(t.customKind, 40)
+      if (ck === null) return null
+      if (ck) cleanTask.customKind = ck
+    }
+    if (t.endDue !== undefined) {
+      const endDue = cleanNum(t.endDue, 0, 4_102_444_800_000)
+      if (endDue === null) return null
+      cleanTask.endDue = endDue
+    }
+    if (t.doneAt !== undefined) {
+      const doneAt = cleanNum(t.doneAt, 0, 4_102_444_800_000)
+      if (doneAt === null) return null
+      cleanTask.doneAt = doneAt
+    }
+    if (t.chapter !== undefined) {
+      const ch = cleanStr(t.chapter, 80)
+      if (ch === null) return null
+      if (ch) cleanTask.chapter = ch
+    }
+    if (t.chapters !== undefined) {
+      if (!Array.isArray(t.chapters) || t.chapters.length > 20) return null
+      const chs = []
+      for (const c of t.chapters) {
+        const s = cleanStr(c, 80)
+        if (s === null) return null
+        if (s) chs.push(s)
+      }
+      if (chs.length) cleanTask.chapters = chs
+    }
+    if (typeof t.blob === 'boolean') cleanTask.blob = t.blob
+    if (t.fromTask !== undefined) {
+      const ft = cleanStr(t.fromTask, 40)
+      if (ft === null) return null
+      if (ft) cleanTask.fromTask = ft
+    }
+    tasks.push(cleanTask)
+  }
+
+  const focusLog = []
+  for (const f of input.focusLog) {
+    if (!isPlainObj(f)) return null
+    const subjectId = f.subjectId === null ? null : cleanStr(f.subjectId, 40)
+    const minutes = cleanNum(f.minutes, 0, 1440)
+    const at = cleanNum(f.at, 0, 4_102_444_800_000)
+    if (subjectId === null && f.subjectId !== null) return null
+    if (minutes === null || at === null) return null
+    const cleanFocus = { subjectId, minutes, at }
+    if (f.planned !== undefined) {
+      const planned = cleanNum(f.planned, 0, 1440)
+      if (planned === null) return null
+      cleanFocus.planned = planned
+    }
+    if (typeof f.completed === 'boolean') cleanFocus.completed = f.completed
+    focusLog.push(cleanFocus)
+  }
+
+  const attempts = []
+  for (const a of input.attempts ?? []) {
+    if (!isPlainObj(a)) return null
+    const id = cleanStr(a.id, 40)
+    const subjectId = cleanStr(a.subjectId, 40)
+    const topic = cleanStr(a.topic, 80)
+    const score = cleanNum(a.score, 0, 1000)
+    const total = cleanNum(a.total, 0, 1000)
+    const at = cleanNum(a.at, 0, 4_102_444_800_000)
+    if (!id || !subjectId || !topic || score === null || total === null || at === null || typeof a.hard !== 'boolean') return null
+    attempts.push({ id, subjectId, topic, score, total, hard: a.hard, at })
+  }
+
+  const snapshot = {
+    version: 1,
+    updatedAt: Date.now(),
+    studentName,
+    blobName,
+    theme,
+    ...(look ? { look } : {}),
+    ...(typeof input.isSample === 'boolean' ? { isSample: input.isSample } : {}),
+    subjects,
+    marks,
+    tasks,
+    focusLog,
+    attempts,
+  }
+  if (Buffer.byteLength(JSON.stringify(snapshot), 'utf8') > PARENT_MAX_BYTES) return null
+  return snapshot
+}
+
+function pruneParentLinks(now = Date.now()) {
+  let changed = false
+  for (const [code, entry] of parentLinks) {
+    if (!entry || typeof entry.updatedAt !== 'number' || now - entry.updatedAt > PARENT_TTL_MS) {
+      parentLinks.delete(code)
+      changed = true
+    }
+  }
+  return changed
+}
+
+function saveParentLinks() {
+  try {
+    fs.mkdirSync(path.dirname(PARENT_STORE), { recursive: true })
+    const data = JSON.stringify(Object.fromEntries(parentLinks), null, 2)
+    const tmp = `${PARENT_STORE}.${process.pid}.tmp`
+    fs.writeFileSync(tmp, data, 'utf8')
+    try {
+      fs.renameSync(tmp, PARENT_STORE)
+    } catch {
+      fs.writeFileSync(PARENT_STORE, data, 'utf8')
+      try { fs.rmSync(tmp, { force: true }) } catch { /* ignore */ }
+    }
+  } catch (e) {
+    console.error('parent-links save failed:', e.message)
+  }
+}
+
+function loadParentLinks() {
+  try {
+    if (!fs.existsSync(PARENT_STORE)) return
+    const parsed = JSON.parse(fs.readFileSync(PARENT_STORE, 'utf8'))
+    if (!isPlainObj(parsed)) return
+    const now = Date.now()
+    for (const [rawCode, entry] of Object.entries(parsed)) {
+      const code = normalizeParentCode(rawCode)
+      if (!code || !isPlainObj(entry)) continue
+      if (typeof entry.key !== 'string' || !/^[0-9a-f]{64}$/i.test(entry.key)) continue
+      if (typeof entry.updatedAt !== 'number' || now - entry.updatedAt > PARENT_TTL_MS) continue
+      const snap = validateParentSnapshot(entry.snapshot)
+      if (!snap) continue
+      snap.updatedAt = entry.updatedAt
+      parentLinks.set(code, { key: entry.key.toLowerCase(), snapshot: snap, updatedAt: entry.updatedAt })
+      if (parentLinks.size >= PARENT_MAX_LINKS) break
+    }
+  } catch (e) {
+    console.error('parent-links load failed:', e.message)
+  }
+}
+loadParentLinks()
+
+async function readBodyBuffer(req, maxBytes) {
+  const chunks = []
+  let total = 0
+  for await (const c of req) {
+    const buf = Buffer.isBuffer(c) ? c : Buffer.from(c)
+    total += buf.length
+    if (total > maxBytes) return null
+    chunks.push(buf)
+  }
+  return Buffer.concat(chunks)
+}
+
+async function handleParentApi(req, res, pathname) {
+  if (pathname === '/api/parent' && req.method === 'POST') {
+    if (parentOverLimit(req, 'write')) return send(res, 429, { error: 'too many requests', limit: true })
+    const buf = await readBodyBuffer(req, PARENT_MAX_BYTES)
+    if (!buf) return send(res, 413, { error: 'snapshot too large' })
+    let body
+    try { body = JSON.parse(buf.toString('utf8')) } catch { return send(res, 400, { error: 'bad json' }) }
+    const snapshot = validateParentSnapshot(body)
+    if (!snapshot) return send(res, 400, { error: 'invalid snapshot' })
+    pruneParentLinks()
+    if (parentLinks.size >= PARENT_MAX_LINKS) return send(res, 429, { error: 'too many links', limit: true })
+    const code = makeParentCode()
+    if (!code) return send(res, 503, { error: 'could not allocate code' })
+    const key = makeParentKey()
+    const updatedAt = snapshot.updatedAt
+    parentLinks.set(code, { key, snapshot, updatedAt })
+    saveParentLinks()
+    return send(res, 201, { code, key, updatedAt }, { 'Cache-Control': 'no-store' })
+  }
+
+  const m = pathname.match(/^\/api\/parent\/([^/]+)$/)
+  if (!m) return send(res, 404, { error: 'not found' })
+  let rawCode
+  try { rawCode = decodeURIComponent(m[1]) } catch { return send(res, 400, { error: 'bad code' }) }
+
+  if (req.method === 'GET') {
+    if (parentOverLimit(req, 'get')) return send(res, 429, { error: 'too many requests', limit: true })
+    const code = normalizeParentCode(rawCode)
+    if (!code) return send(res, 404, { error: 'not found' })
+    const entry = parentLinks.get(code)
+    if (!entry) return send(res, 404, { error: 'not found' })
+    if (Date.now() - entry.updatedAt > PARENT_TTL_MS) {
+      parentLinks.delete(code)
+      saveParentLinks()
+      return send(res, 404, { error: 'not found' })
+    }
+    return send(res, 200, entry.snapshot, { 'Cache-Control': 'no-store' })
+  }
+
+  if (req.method === 'PUT') {
+    if (parentOverLimit(req, 'write')) return send(res, 429, { error: 'too many requests', limit: true })
+    const code = normalizeParentCode(rawCode)
+    if (!code) return send(res, 400, { error: 'bad code' })
+    const buf = await readBodyBuffer(req, PARENT_MAX_BYTES + 256)
+    if (!buf) return send(res, 413, { error: 'snapshot too large' })
+    let body
+    try { body = JSON.parse(buf.toString('utf8')) } catch { return send(res, 400, { error: 'bad json' }) }
+    const entry = parentLinks.get(code)
+    if (!entry || Date.now() - entry.updatedAt > PARENT_TTL_MS) {
+      if (entry) { parentLinks.delete(code); saveParentLinks() }
+      return send(res, 404, { error: 'not found' })
+    }
+    const key = extractParentKey(req, body)
+    if (!keysEqual(key, entry.key)) return send(res, 403, { error: 'invalid key' })
+    const rawSnap = isPlainObj(body) && isPlainObj(body.snapshot) ? body.snapshot : body
+    const snapshot = validateParentSnapshot(rawSnap)
+    if (!snapshot) return send(res, 400, { error: 'invalid snapshot' })
+    entry.snapshot = snapshot
+    entry.updatedAt = snapshot.updatedAt
+    saveParentLinks()
+    return send(res, 200, { ok: true, code, updatedAt: entry.updatedAt }, { 'Cache-Control': 'no-store' })
+  }
+
+  if (req.method === 'DELETE') {
+    if (parentOverLimit(req, 'write')) return send(res, 429, { error: 'too many requests', limit: true })
+    const code = normalizeParentCode(rawCode)
+    if (!code) return send(res, 400, { error: 'bad code' })
+    const buf = await readBodyBuffer(req, 4096)
+    if (!buf) return send(res, 413, { error: 'too large' })
+    let body = null
+    if (buf.length) {
+      try { body = JSON.parse(buf.toString('utf8')) } catch { return send(res, 400, { error: 'bad json' }) }
+    }
+    const entry = parentLinks.get(code)
+    if (!entry) return send(res, 404, { error: 'not found' })
+    const key = extractParentKey(req, body)
+    if (!keysEqual(key, entry.key)) return send(res, 403, { error: 'invalid key' })
+    parentLinks.delete(code)
+    saveParentLinks()
+    return send(res, 200, { ok: true }, { 'Cache-Control': 'no-store' })
+  }
+
+  return send(res, 405, { error: 'method not allowed' })
 }
 
 // The built app, for hosting. Hashed files under /assets never change, so browsers may keep them.
 const DIST = path.join(ROOT, 'dist')
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.json': 'application/json', '.wasm': 'application/wasm' }
 function serveApp(req, res) {
-  const url = decodeURIComponent(req.url.split('?')[0])
+  let url
+  try { url = decodeURIComponent(req.url.split('?')[0]) } catch { return send(res, 400, { error: 'bad url' }) }
   let file = path.join(DIST, path.normalize(url).replace(/^([/\\\\]|\.\.)+/, ''))
-  if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html')
+  const missing = !file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()
+  if (missing && url.startsWith('/assets/')) return send(res, 404, { error: 'not found' }, { 'Cache-Control': 'no-cache' }) // an old build's file: never cache HTML in its place
+  if (missing) file = path.join(DIST, 'index.html')
   const type = TYPES[path.extname(file)] || 'application/octet-stream'
   const gzip = /^(text|application\/(json|wasm))|svg/.test(type) && /gzip/.test(req.headers['accept-encoding'] || '')
-  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache', ...(gzip ? { 'Content-Encoding': 'gzip' } : {}) })
+  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': !missing && url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache', ...(gzip ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {}) })
   const body = fs.createReadStream(file)
+  body.on('error', () => res.destroy())
   ;(gzip ? body.pipe(zlib.createGzip()) : body).pipe(res)
 }
 
-http.createServer(async (req, res) => {
+async function handle(req, res) {
+  const pathname = (req.url || '/').split('?')[0]
+  if (pathname === '/api/parent' || pathname.startsWith('/api/parent/')) return handleParentApi(req, res, pathname)
   if (req.method === 'GET' && !req.url.startsWith('/api/') && fs.existsSync(DIST)) return serveApp(req, res)
-  if (req.method === 'POST' && overLimit(req)) return send(res, 429, { error: 'Blob is resting: too many questions for now', limit: true })
   if (req.method === 'GET' && req.url === '/api/brain') return send(res, 200, { openrouter: !!OR_KEY, codex: USE_CODEX, model: OR_MODEL, voice: !!(EL_KEY || OR_KEY), gameVoice: !!EL_KEY })
   if (req.method === 'POST' && req.url === '/api/speak') {
-    let raw = ''
-    for await (const c of req) { raw += c; if (raw.length > 8000) return send(res, 413, { error: 'too large' }) }
+    const raw = await readBody(req, res, 8000)
+    if (raw === null) return
     let text, kind
     try { const b = JSON.parse(raw); text = String(b.text || '').slice(0, MAX_SPEAK).trim(); kind = b.kind } catch { return send(res, 400, { error: 'bad json' }) }
     if (!text) return send(res, 400, { error: 'no text' })
+    if (!OR_KEY && !EL_KEY) return send(res, 503, { error: 'voice off' })
+    if (overLimit(req)) return send(res, 429, { error: 'Blob is resting: too many questions for now', limit: true })
     if (kind !== 'game' || !EL_KEY) {
       for (const [model, voice] of OR_KEY ? TTS_MODELS : []) {
         try {
@@ -213,8 +633,9 @@ http.createServer(async (req, res) => {
             signal: AbortSignal.timeout(30_000),
           })
           if (!r.ok) { console.error('speech', model, r.status, (await r.text()).slice(0, 200)); continue }
+          const audio = Buffer.from(await r.arrayBuffer())
           res.writeHead(200, { 'Content-Type': 'audio/mpeg' })
-          return res.end(Buffer.from(await r.arrayBuffer()))
+          return res.end(audio)
         } catch (e) { console.error('speech', model, e.message) }
       }
       return send(res, 503, { error: 'voice off' })
@@ -228,8 +649,9 @@ http.createServer(async (req, res) => {
         signal: AbortSignal.timeout(30_000),
       })
       if (!r.ok) return send(res, 503, { error: `voice HTTP ${r.status}`, limit: r.status === 401 || r.status === 429 })
+      const audio = Buffer.from(await r.arrayBuffer())
       res.writeHead(200, { 'Content-Type': 'audio/mpeg' })
-      return res.end(Buffer.from(await r.arrayBuffer()))
+      return res.end(audio)
     } catch (e) { return send(res, 503, { error: e.message }) }
   }
   // Pictures for explanations: Blob asks for one when a real image helps. About 4 cents each, so capped per day.
@@ -238,11 +660,12 @@ http.createServer(async (req, res) => {
     const today = new Date().toDateString()
     if (pictures.day !== today) Object.assign(pictures, { day: today, made: 0 })
     if (pictures.made >= PICTURES_PER_DAY) return send(res, 429, { error: 'daily picture limit', limit: true })
-    let raw = ''
-    for await (const c of req) { raw += c; if (raw.length > 4000) return send(res, 413, { error: 'too large' }) }
+    const raw = await readBody(req, res, 4000)
+    if (raw === null) return
     let prompt
     try { prompt = String(JSON.parse(raw).prompt || '').slice(0, 600).trim() } catch { return send(res, 400, { error: 'bad json' }) }
     if (!prompt) return send(res, 400, { error: 'no prompt' })
+    if (overLimit(req)) return send(res, 429, { error: 'Blob is resting: too many questions for now', limit: true })
     pictures.made++ // counted when asked, so failures cannot be retried past the cap
     try {
       const image = await viaGeminiCli(`A clean, flat educational illustration for a 13 to 16 year old student, on a plain white background, like a good textbook figure. Few, short, correctly spelled English labels with thin leader lines. No title, no border, no watermark. Subject: ${prompt}`)
@@ -250,21 +673,28 @@ http.createServer(async (req, res) => {
     } catch (e) { console.error('picture', e.message.slice(0, 200)); return send(res, 503, { error: 'no picture' }) }
   }
   if (req.method !== 'POST' || req.url !== '/api/blob') return send(res, 404, { error: 'not found' })
-  let raw = ''
-  for await (const c of req) { raw += c; if (raw.length > 4_000_000) return send(res, 413, { error: 'too large' }) }
+  const raw = await readBody(req, res, 4_000_000)
+  if (raw === null) return
   let body
   try { body = JSON.parse(raw) } catch { return send(res, 400, { error: 'bad json' }) }
-  if (typeof body.system !== 'string' || !Array.isArray(body.messages)) return send(res, 400, { error: 'need system + messages' })
+  if (!body || typeof body !== 'object' || typeof body.system !== 'string' || !Array.isArray(body.messages)) return send(res, 400, { error: 'need system + messages' })
   if (body.system.length > 60_000) return send(res, 413, { error: 'too large' })
   if (body.image != null && !/^data:image\/(png|jpeg|webp);base64,/.test(body.image)) return send(res, 400, { error: 'bad image' })
   body.messages = body.messages
-    .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+    .filter((m) => m && typeof m === 'object' && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
     .slice(-12)
     .map((m) => ({ role: m.role, content: m.content.slice(0, 20_000) }))
   body.free = body.free === true
+  if (overLimit(req)) return send(res, 429, { error: 'Blob is resting: too many questions for now', limit: true })
   try {
     send(res, 200, await think(body))
   } catch (e) {
     send(res, 503, { error: e.message, limit: !!e.limit })
   }
-}).listen(+(ENV.PORT || 8791), HOSTED ? '0.0.0.0' : '127.0.0.1', () => console.log(`Alar brain on :${ENV.PORT || 8791} (openrouter=${!!OR_KEY}, codex=${USE_CODEX}, hosted=${HOSTED})`))
+}
+
+http.createServer((req, res) => handle(req, res).catch((e) => {
+  console.error('request failed:', req.method, req.url, e?.message)
+  if (!res.headersSent) send(res, 500, { error: 'server error' })
+  else res.destroy()
+})).listen(+(ENV.PORT || 8791), HOSTED ? '0.0.0.0' : '127.0.0.1', () => console.log(`Alar brain on :${ENV.PORT || 8791} (openrouter=${!!OR_KEY}, codex=${USE_CODEX}, hosted=${HOSTED})`))

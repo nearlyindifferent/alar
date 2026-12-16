@@ -55,6 +55,7 @@ export function Onboarding() {
         {step === 0 && <>
           <h1>Hi. I help you study.</h1>
           <button className="cap blue onb-go" onClick={() => setStep(1)}>Begin</button>
+          <button type="button" className="onb-link" onClick={() => { location.hash = 'parent=enter' }}>I'm a parent</button>
         </>}
 
         {step === 1 && <form onSubmit={(e) => { e.preventDefault(); setStep(2) }}>

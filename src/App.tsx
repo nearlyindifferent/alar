@@ -1,21 +1,82 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Home } from './screens/Home'
 import { Onboarding } from './screens/Onboarding'
-import { useAlar } from './lib/store'
+import { Parent } from './screens/Parent'
+import {
+  buildParentSnapshot,
+  getParentLink,
+  parseParentHash,
+  subscribeParentLink,
+  syncParentLink,
+  type ParentRoute,
+} from './lib/parentLink'
+import { getState, useAlar } from './lib/store'
 import { applyTheme } from './lib/theme'
 
 // ?reset wipes saved data so the first run shows again
 if (new URLSearchParams(location.search).has('reset')) { localStorage.removeItem('alar.state.v1'); location.replace('/') }
 
 export default function App() {
-  const onboarded = useAlar((s) => s.settings.onboarded)
-  const theme = useAlar((s) => s.settings.theme)
+  const state = useAlar((s) => s)
+  const onboarded = state.settings.onboarded
+  const theme = state.settings.theme
+  const a11y = state.settings.a11y
+  const [parentRoute, setParentRoute] = useState<ParentRoute>(() => parseParentHash(location.hash))
+  const parentLink = useSyncExternalStore(subscribeParentLink, getParentLink)
+
   useEffect(() => { applyTheme(theme) }, [theme])
   // Accessibility choices from Profile live on the page root, where the CSS (and motion code) can see them.
-  const a11y = useAlar((s) => s.settings.a11y)
   useEffect(() => {
     const d = document.documentElement.dataset
     for (const k of ['large', 'contrast', 'calm'] as const) if (a11y?.[k]) d[k] = ''; else delete d[k]
   }, [a11y])
+
+  useEffect(() => {
+    const onHash = () => setParentRoute(parseParentHash(location.hash))
+    addEventListener('hashchange', onHash)
+    return () => removeEventListener('hashchange', onHash)
+  }, [])
+
+  // Keep a linked parent's snapshot up to date a few seconds after student state changes.
+  const snapshotKey = useMemo(() => {
+    if (!parentLink || !onboarded) return ''
+    return JSON.stringify(buildParentSnapshot(state, 0))
+  }, [parentLink, onboarded, state])
+  const lastSynced = useRef<{ code: string; key: string } | null>(null)
+  useEffect(() => {
+    if (!parentLink || !onboarded || !snapshotKey || parentRoute.mode === 'code') return
+    if (lastSynced.current?.code === parentLink.code && lastSynced.current.key === snapshotKey) return
+    if (!lastSynced.current || lastSynced.current.code !== parentLink.code) {
+      lastSynced.current = { code: parentLink.code, key: snapshotKey }
+      return
+    }
+    const id = window.setTimeout(() => {
+      const latest = getParentLink()
+      if (!latest || latest.code !== parentLink.code) return
+      lastSynced.current = { code: latest.code, key: snapshotKey }
+      void syncParentLink(latest, getState())
+    }, 3000)
+    return () => window.clearTimeout(id)
+  }, [parentLink, onboarded, snapshotKey, parentRoute.mode])
+
+  if (parentRoute.mode !== 'none') {
+    return (
+      <Parent
+        mode={parentRoute.mode}
+        code={parentRoute.mode === 'code' ? parentRoute.code : undefined}
+        onBack={() => {
+          location.hash = ''
+          setParentRoute({ mode: 'none' })
+        }}
+        onOpenCode={(code) => {
+          location.hash = `parent=${code}`
+        }}
+        onEnterCode={() => {
+          location.hash = 'parent=enter'
+        }}
+      />
+    )
+  }
+
   return onboarded ? <Home /> : <Onboarding />
 }
