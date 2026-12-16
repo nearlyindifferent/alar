@@ -16,7 +16,7 @@ Alar is an AI-native study space, not a planner with a chatbot attached. It brin
 NotebookLM-style answers grounded in the student's own notes, with clickable references to the source, but without the friction. One character, **Blob**, is the chat, the voice and (later) the on-screen pointer. Rules decide the study plan, so it's free, reliable and explainable. The AI explains and tutors Socratically: questions first, hints next, full working only on request.
 
 ## Operating Context
-- Screens use the brief's names: Today (home), My Subjects, My Work, My Learning, My Progress. The AI Helper is Blob, present on every screen.
+- Two levels, like NotebookLM. The top level is My subjects or My work. Inside a subject: Sources and Due on the left, and in the middle Blob, the Learn levels (My Learning) or a board. A board is a note and a chat at once, and Blob answers on it. My Progress is Level 2. Plan and reasoning: `PLAN.md`.
 - Hero flow: drop in notes and subjects, then say "I don't know how to study". A plan appears instantly and a 10-minute quick session (the "appetizer") starts while longer jobs run in the background (the "main course").
 - Focus mode works like iPad Guided Access: it locks to one task and logs the minutes.
 - The demo may be live on Areeb's laptop or a recorded video. The format is not announced yet.
@@ -46,7 +46,7 @@ NotebookLM-style answers grounded in the student's own notes, with clickable ref
 2. Fewer clicks than NotebookLM. Talk or drop, and the result appears where you are.
 3. Honest AI: show sources, show which brain answered, label AI-made content, check maths with a calculator.
 4. Works offline. Every screen keeps its value without the live AI.
-5. Calm, not gamified. Help a stressed student breathe, not chase points.
+5. Calm surface, game underneath. Revising is Duolingo-style (levels, hearts, XP, rating), but the screens stay quiet and tools stay hidden until needed.
 
 ## Accessibility & Inclusion
 Laptop first, but phones must not break. WCAG AA contrast. Keyboard reachable (Ctrl K opens Blob). Respect reduced motion. Large-text option is a Level 3 bonus.
