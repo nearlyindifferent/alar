@@ -36,6 +36,11 @@ const FREE_MODELS = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:fr
 const VISION_MODELS = (ENV.ALAR_VISION_MODELS || `google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,${OR_MODEL},google/gemma-3-12b-it`).split(',')
 // Scanned pages: a free model made only for reading text off pages first, then the vision chain if it is busy or gone.
 const OCR_MODELS = (ENV.ALAR_OCR_MODELS || `baidu/qianfan-ocr-fast:free,${VISION_MODELS.join(',')}`).split(',')
+// NVIDIA (build.nvidia.com, free, about 40 a minute): the last step of every chain when its key is set. 'nv:' models go there.
+const NV_KEY = ENV.ALAR_NVIDIA === '0' ? '' : ENV.NVIDIA_API_KEY || ''
+const NV_TEXT = ['nv:z-ai/glm-5.3-flash', 'nv:qwen/qwen4-35b-a3b']
+const NV_VISION = ['nv:nvidia/nemotron-3.5-super-vl-120b-a12b', 'nv:google/gemma-3-12b-it']
+const chain = (or, nv) => [...(OR_KEY ? or : []), ...(NV_KEY ? nv : [])]
 // Blob's voice. ElevenLabs is paid per character, so it only voices the short lines of the Learn game (kind 'game').
 // Board answers use OpenRouter's speech models, free one first. Both off: the app uses the browser's own voice.
 const TTS_MODELS = [['fish-audio/s3-pro:free', undefined], ['hexgrad/kokoro-82m', 'af_heart']]
@@ -71,20 +76,22 @@ function overLimit(req) {
 }
 
 async function viaOpenRouter({ system, messages, json, image }, model) {
+  const nv = model.startsWith('nv:')
+  if (nv) model = model.slice(3)
   if (image && messages.length) {
     const last = messages[messages.length - 1]
     messages = [...messages.slice(0, -1), { role: 'user', content: [{ type: 'text', text: last.content }, { type: 'image_url', image_url: { url: image } }] }]
   }
-  const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+  const r = await fetch(nv ? 'https://integrate.api.nvidia.com/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${OR_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Alar' },
+    headers: { Authorization: `Bearer ${nv ? NV_KEY : OR_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Alar' },
     body: JSON.stringify({
       model,
       // Board replies can carry a drawing, and DeepSeek thinks first: leave room for both. A board answer costs about $0.0002.
       max_tokens: json ? 8000 : MAX_TOKENS, // an SVG drawing is long
-      reasoning: { effort: 'low' },
+      ...(nv ? {} : { reasoning: { effort: 'low' } }), // OpenRouter only
       messages: [{ role: 'system', content: system }, ...messages],
-      ...(json ? { response_format: { type: 'json_object' } } : {}),
+      ...(json && !nv ? { response_format: { type: 'json_object' } } : {}), // NVIDIA: the app strips fences itself
     }),
     signal: AbortSignal.timeout(json ? 45_000 : 30_000),
   })
@@ -158,20 +165,20 @@ function viaGeminiCli(prompt) {
 
 async function think(body) {
   const tried = []
-  const models = body.image ? (body.ocr === true ? OCR_MODELS : VISION_MODELS) : body.free ? FREE_MODELS : TEXT_MODELS
+  const models = body.image ? chain(body.ocr === true ? OCR_MODELS : VISION_MODELS, NV_VISION) : chain(body.free ? FREE_MODELS : TEXT_MODELS, NV_TEXT)
   if (body.quiz && CODEX_QUIZ) {
     try { return { text: await viaCodex(body, 'medium', 180_000), brain: 'codex' } } catch (e) { tried.push(e) }
   }
   const openRouter = async () => {
     for (const model of models) {
-      try { return { text: await viaOpenRouter(body, model), brain: 'openrouter', model } } catch (e) { tried.push(e) }
+      try { return { text: await viaOpenRouter(body, model), brain: model.startsWith('nv:') ? 'nvidia' : 'openrouter', model } } catch (e) { tried.push(e) }
     }
   }
-  if (OR_KEY && !body.slow) { const r = await openRouter(); if (r) return r }
+  if (models.length && !body.slow) { const r = await openRouter(); if (r) return r }
   if (USE_CODEX) {
     try { return { text: await viaCodex(body), brain: 'codex' } } catch (e) { tried.push(e) }
   }
-  if (OR_KEY && body.slow) { const r = await openRouter(); if (r) return r }
+  if (models.length && body.slow) { const r = await openRouter(); if (r) return r }
   const err = new Error(tried.map((e) => e.message).join('; ') || 'no brain configured')
   console.error('brain failed:', err.message.slice(0, 300))
   err.limit = tried.some((e) => e.limit)
@@ -698,4 +705,4 @@ http.createServer((req, res) => handle(req, res).catch((e) => {
   console.error('request failed:', req.method, req.url, e?.message)
   if (!res.headersSent) send(res, 500, { error: 'server error' })
   else res.destroy()
-})).listen(+(ENV.PORT || 8791), HOSTED ? '0.0.0.0' : '127.0.0.1', () => console.log(`Alar brain on :${ENV.PORT || 8791} (openrouter=${!!OR_KEY}, codex=${USE_CODEX}, hosted=${HOSTED})`))
+})).listen(+(ENV.PORT || 8791), HOSTED ? '0.0.0.0' : '127.0.0.1', () => console.log(`Alar brain on :${ENV.PORT || 8791} (openrouter=${!!OR_KEY}, nvidia=${!!NV_KEY}, codex=${USE_CODEX}, hosted=${HOSTED})`))
