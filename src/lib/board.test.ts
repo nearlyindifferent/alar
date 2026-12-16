@@ -19,3 +19,10 @@ test('diagrams from the AI are kept small and only link real boxes', () => {
   expect(cleanDiagram(null)).toBeUndefined()
   expect(cleanDiagram({ nodes: 'nope' })).toBeUndefined()
 })
+
+test('the board wraps long lines; offline answers read them as whole sentences and skip Blob talk', () => {
+  const wrapped = 'When you multiply powers of the same base, add the indices: a^m\n× a^n = a^m+n.\n\nBlob: Here is a long answer that\nwraps onto a second line.'
+  const out = boardRules('Explain this board', wrapped, s, 'math')
+  expect(out).toContain('add the indices: a^m × a^n = a^m+n.')
+  expect(out).not.toContain('wraps onto')
+})

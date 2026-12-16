@@ -43,24 +43,18 @@ For the picture to be true, each of these must hold. The current state comes aft
   - ask + explain + read my drawing = **one ask box**;
   - homework list + planner = **My work**.
 
-## Still to build (in order)
-1. **My work joins the game.** Owner: Neon (Antigravity).
-   - A test changes its chapter's unit ("Test in 2 days, play this").
-   - Subject cards show the next due item, in red when it is late.
-   - Ticking off homework gives XP.
-2. **Hard mode in Learn.** Owner: Neon.
-   - A toggle on the path: hard questions first, 15 seconds each, and a timeout counts as wrong.
-3. **Board motion.** Owner: Codex.
-   - Blob's answer writes itself in, stroke by stroke.
-   - The toolbox opens like a drop.
-   - Blob moves to the selected part.
-4. **Scanned PDFs.** Owner: Claude.
-   - A PDF page with no text is sent to a vision model (free Gemma first, Codex as backup), so it still becomes a source.
-5. **Level 2 bonus.** Owner: Claude or Neon.
-   - A progress view (done tasks, level stars, rating over time).
-   - A grade tracker with a prediction (`predict()` already exists).
-6. **Ship.** Owner: Claude.
-   - Credits (Excalidraw MIT, fonts), the one live AI and voice test, a backup demo video, and submission.
+## Built (16 Dec)
+- My work joins the game: tests link to chapters, cards show what is due, ticking work gives XP (Neon).
+- Hard mode in Learn: 15s timer, hard questions first, 1.5x XP (Neon).
+- Board motion: Blob writes answers in and moves to them, the toolbox opens like a drop (Codex).
+- Add notes inside a subject; scanned PDF pages and photos read by the vision model (Claude).
+- Level 2: Progress page and grade tracker with a predicted next mark (Claude).
+
+## Still to do
+1. **Ship.** Owner: Claude.
+   - Credits (Excalidraw MIT, fonts) and DESIGN.md.
+   - The one live AI, vision and voice test (turn the keys on in .env.dev for that run only).
+   - A backup demo video, then submission.
 
 ## Inspiration we take from, and what we take
 - **Todoist:** type a task in plain English and the date is understood.

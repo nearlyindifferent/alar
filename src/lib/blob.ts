@@ -260,7 +260,10 @@ diagram: only when a picture helps (steps of a method, a cycle, cause and effect
 
 /** Offline answers on a board. They work from what is on the board, so they respond to the student's own work. */
 export function boardRules(question: string, board: string, s: AppState, subjectId?: string, chapter?: string): string {
-  const notes = board.split('\n').filter((l) => l.trim() && !/^(You|Blob):/.test(l)).join('\n')
+  // Blocks are separated by a blank line. Drop the You/Blob talk, and rejoin lines the board wrapped mid-sentence.
+  const notes = board.split(/\n{2,}/).filter((b) => !/^\s*(You|Blob):/.test(b)).join('\n')
+    .replace(/([^\n.!?:])\n(?=[a-z(×=+^-])/g, '$1 ')
+    .split('\n').filter((l) => l.trim() && !/^(You|Blob):/.test(l)).join('\n')
   const sentences = notes.split(/(?<=[.!?])\s+|\n/).map((x) => x.trim()).filter((x) => x.split(' ').length >= 4)
   const q = question.toLowerCase()
   if (/explain (this|the) board|summar/.test(q)) {

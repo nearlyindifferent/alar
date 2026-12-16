@@ -36,12 +36,25 @@ export const plainMaths = (t: string) => t
 function seed(text: string) {
   text = plainMaths(text)
   let y = 0
-  return convertToExcalidrawElements(text.split(/\n{2,}/).filter((p) => p.trim()).map((p) => {
+  return fit(convertToExcalidrawElements(text.split(/\n{2,}/).filter((p) => p.trim()).map((p) => {
     const lines = wrap(p.trim())
     const el = { type: 'text' as const, x: 0, y, text: lines.join('\n'), fontSize: 20 }
     y += lines.length * 26 + 30
     return el
-  }))
+  })))
+}
+
+/** Excalidraw measures text with Excalifont only, but draws missing glyphs (×, ±, …) in a fallback font, so long
+ * lines got cut off. Re-measure each text block the way the canvas will draw it, and never let it be narrower. */
+let ctx: CanvasRenderingContext2D | null = null
+function fit<T extends { type: string; text?: string; width: number; fontSize?: number }>(els: readonly T[]): T[] {
+  ctx ??= document.createElement('canvas').getContext('2d')
+  return els.map((e) => {
+    if (e.type !== 'text' || !e.text || !ctx) return e
+    ctx.font = `${e.fontSize ?? 20}px Excalifont, Xiaolai, sans-serif`
+    const w = Math.max(...e.text.split('\n').map((l) => ctx!.measureText(l).width))
+    return w > e.width ? { ...e, width: Math.ceil(w) + 4 } : e
+  })
 }
 
 /** The hand-drawn font (Excalifont) is loaded on demand; wait for it before measuring text. */
@@ -66,7 +79,7 @@ export function answerElements(text: string, diagram: Diagram | undefined, x: nu
       sk.push({ type: 'arrow', x: a.x + W, y: a.y + H / 2, strokeColor: BLOB_INK, start: { id: id(e.from) }, end: { id: id(e.to) }, ...(e.label ? { label: { text: e.label, fontSize: 14 } } : {}) })
     })
   }
-  return convertToExcalidrawElements(sk as never)
+  return fit(convertToExcalidrawElements(sk as never))
 }
 
 /** Elements as a PNG data URL, so Blob can read drawings and handwriting. Undefined when there is nothing but text. */
@@ -95,7 +108,8 @@ type Props = { note: Source; subjectName: string; firstAsk?: string }
  * answer (and diagrams) onto the board. Select something first to ask about just that part. Saves itself. */
 export default function Draw({ note, subjectName, firstAsk }: Props) {
   const blobName = useAlar((s) => s.settings.blobName)
-  const initial = useRef(note.scene ? JSON.parse(note.scene) : seed(note.text))
+  // Wait for the hand font before the first scene is measured, or the first lines are cut off.
+  const initial = useRef(handFont().then(() => ({ elements: fit((note.scene ? JSON.parse(note.scene) : seed(note.text)) as ReturnType<typeof seed>), appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true })))
   const last = useRef(note.scene ?? '')
   const timer = useRef(0)
   const api = useRef<ExcalidrawImperativeAPI | null>(null)
@@ -116,13 +130,13 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
     const all = a.getSceneElements().filter((e) => !e.isDeleted)
     const sel = all.filter((e) => a.getAppState().selectedElementIds[e.id])
     const focus = sel.length ? sel : all
-    const board = all.filter((e) => e.type === 'text').sort((p, r) => p.y - r.y || p.x - r.x).map((e) => e.text).join('\n')
+    const board = all.filter((e) => e.type === 'text').sort((p, r) => p.y - r.y || p.x - r.x).map((e) => e.text).join('\n\n') // a blank line between blocks, so Blob can tell them apart
     // Questions go under everything on the board, or beside the part the student selected.
     const left = all.length ? Math.min(...all.map((e) => e.x)) : 0
     const x = sel.length ? Math.max(...sel.map((e) => e.x + e.width)) + 80 : left
     let y = sel.length ? Math.min(...sel.map((e) => e.y)) : all.length ? Math.max(...all.map((e) => e.y + e.height)) + 60 : 0
     await handFont() // text is measured when it is made: measure with the real hand-drawn font, or lines get cut off
-    const you = convertToExcalidrawElements([{ type: 'text', x, y, text: wrap('You: ' + question.trim(), 56).join('\n'), fontSize: 16, strokeColor: YOU_INK }] as never)
+    const you = fit(convertToExcalidrawElements([{ type: 'text', x, y, text: wrap('You: ' + question.trim(), 56).join('\n'), fontSize: 16, strokeColor: YOU_INK }] as never))
     a.updateScene({ elements: [...a.getSceneElements(), ...you] })
     motion.focus(a, you)
     y += you[0].height + 18
@@ -146,7 +160,7 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
           api.current = x
           if (firstAsk && !asked.current) { asked.current = true; setTimeout(() => void ask(firstAsk), 300) }
         }}
-        initialData={{ elements: initial.current, appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true }}
+        initialData={initial.current}
         UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false }, tools: { image: false } }}
         onChange={(elements, appState) => {
           setTool(appState.activeTool.type)
