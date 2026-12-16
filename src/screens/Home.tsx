@@ -13,6 +13,7 @@ import { Learn, Sources } from './SubjectPage'
 import { Subjects } from './Subjects'
 import { Journey } from './Journey'
 import { Work } from './Work'
+import { Progress } from './Progress'
 
 const Draw = lazy(() => import('./Draw'))
 
@@ -27,7 +28,7 @@ export function Home() {
   const [playing, setPlaying] = useState<{ chapter?: string } | null>(null)
   const [side, setSide] = useState(() => innerWidth > 700)
   const [custom, setCustom] = useState(false)
-  const [page, setPage] = useState<'subjects' | 'work'>('subjects')
+  const [page, setPage] = useState<'subjects' | 'work' | 'progress'>('subjects')
   const [tips, setTips] = useState(() => !localStorage.getItem('alar.tips.seen'))
   const [learn, setLearn] = useState(false) // false: Blob waits in the middle; true: the Learn path
   const [reading, setReading] = useState(false) // a dropped file is being read
@@ -55,6 +56,7 @@ export function Home() {
         <nav className="top-nav" aria-label="Main">
           <button className={page === 'subjects' ? 'on' : ''} aria-current={page === 'subjects'} onClick={() => setPage('subjects')}>My subjects</button>
           <button className={page === 'work' ? 'on' : ''} aria-current={page === 'work'} onClick={() => setPage('work')}>My work</button>
+          <button className={page === 'progress' ? 'on' : ''} aria-current={page === 'progress'} onClick={() => setPage('progress')}>Progress</button>
         </nav>
       </header>
       {tips && page === 'subjects' && (
@@ -65,7 +67,7 @@ export function Home() {
           <button className="bp-x" onClick={() => { localStorage.setItem('alar.tips.seen', '1'); setTips(false) }} aria-label="Hide tips"><Close /></button>
         </ol>
       )}
-      {page === 'work' ? <Work onOpenSubject={(id) => enter(id, null)} /> : <Subjects onOpen={enter} />}
+      {page === 'work' ? <Work onOpenSubject={(id) => enter(id, null)} /> : page === 'progress' ? <Progress /> : <Subjects onOpen={enter} />}
     </div>
   )
   if (!sub) return grid

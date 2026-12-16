@@ -145,3 +145,41 @@ export function predict(marks: number[]) {
   const step = (m[m.length - 1] - m[0]) / (m.length - 1)
   return Math.max(0, Math.min(100, Math.round(m[m.length - 1] + step)))
 }
+
+/** "Mock 72", "End of year: 81%" -> { label, percent }. Also takes "36/50". Null when there is no usable mark. */
+export function parseMark(text: string): { label: string; percent: number } | null {
+  const frac = text.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/)
+  const pct = text.match(/(\d+(?:\.\d+)?)\s*%?\s*$/)
+  const m = frac ?? pct
+  if (!m) return null
+  const percent = Math.round(frac ? (100 * +frac[1]) / +frac[2] : +pct![1])
+  if (!(percent >= 0 && percent <= 100)) return null
+  const label = text.replace(m[0], '').replace(/[\s:,-]+$/, '').trim() || 'Test'
+  return { label, percent }
+}
+
+export function addMark(subjectId: string, text: string) {
+  const p = parseMark(text)
+  if (!p) return false
+  setState((s) => ({ ...s, marks: [...s.marks, { id: uid(), subjectId, ...p, at: Date.now() }] }))
+  return true
+}
+
+export function removeMark(id: string) {
+  setState((s) => ({ ...s, marks: s.marks.filter((m) => m.id !== id) }))
+}
+
+/** One honest sentence on where to focus: the subject whose predicted mark is lowest, or falling. */
+export function gradeAdvice(s: AppState): string | null {
+  const rows = s.subjects
+    .map((sub) => {
+      const ms = s.marks.filter((m) => m.subjectId === sub.id).sort((a, b) => a.at - b.at).map((m) => m.percent)
+      return { name: sub.name, next: predict(ms), last: ms[ms.length - 1], first: ms[0], n: ms.length }
+    })
+    .filter((r) => r.next !== null)
+  if (!rows.length) return null
+  const falling = rows.filter((r) => r.n > 1 && r.last < r.first).sort((a, b) => a.last - a.first - (b.last - b.first))[0]
+  if (falling) return `${falling.name} has gone from ${falling.first}% to ${falling.last}%. Put it first this week.`
+  const low = [...rows].sort((a, b) => a.next! - b.next!)[0]
+  return `${low.name} is your lowest at about ${low.next}% next time. A little every day there helps most.`
+}

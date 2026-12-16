@@ -769,3 +769,29 @@ button.work-subj:hover { background: #f3f3f1; color: var(--ink); }
 .subject-home-more { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 label.chip { cursor: pointer; }
 label.chip:has(input:disabled) { cursor: progress; color: var(--muted); }
+
+/* ===== Progress: the game so far, and a grade tracker ===== */
+.progress h2 { font-size: 22px; font-weight: 500; letter-spacing: -0.03em; margin: 34px 0 12px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
+.stats div { border-radius: 20px; background: #f3f3f1; padding: 16px 18px; }
+.stats dt { font-size: 12px; color: var(--ink-2); }
+.stats dd { margin: 4px 0 0; font-size: 32px; font-weight: 500; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.advice { margin: 0 0 14px; padding: 14px 18px; border-radius: 18px; background: var(--accent-soft); font-size: 15px; line-height: 1.45; }
+.grades { display: grid; gap: 10px; }
+.grade-row { display: grid; grid-template-columns: 140px 1fr minmax(200px, 260px); align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.grade-row h3 { margin: 0; font-size: 16px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+.grade-row h3::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--sub); }
+.grade-row ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.grade-row li { display: flex; align-items: baseline; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 999px; background: #f3f3f1; font-size: 13px; }
+.grade-row li span { color: var(--ink-2); }
+.grade-row li.next { padding-right: 12px; background: none; box-shadow: inset 0 0 0 1.5px var(--sub); border: 0; }
+.grade-row li.next em { font-style: normal; font-weight: 600; color: var(--sub); }
+.mark-x { border: 0; background: none; color: var(--ink-3); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; }
+.mark-x:hover { color: var(--danger); }
+.grade-row form { display: flex; gap: 6px; }
+.grade-row input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; background: #fff; }
+.progress .warn { margin-top: 18px; }
+@media (max-width: 700px) { .grade-row { grid-template-columns: 1fr; gap: 8px; } }
+.top-nav button { white-space: nowrap; }
+@media (max-width: 440px) { .home-subjects .brand > span { display: none; } .top-nav button { padding: 8px 9px; font-size: 13px; } }
+.grade-row li.next em { font-family: inherit; }
