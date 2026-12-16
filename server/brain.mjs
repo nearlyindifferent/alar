@@ -29,6 +29,8 @@ const OR_KEY = ENV.ALAR_OPENROUTER === '0' ? '' : ENV.OPENROUTER_API_KEY || ''
 const OR_MODEL = ENV.ALAR_MODEL || 'deepseek/deepseek-v4.1-flash-1214'
 // Fallback chain across models (not across accounts): if one is down or rate-limited, try the next.
 const TEXT_MODELS = [OR_MODEL, 'google/gemma-4-31b-it:free']
+// Light jobs (the parent chat only reads a short list of facts): free models first, paid only if both are busy.
+const FREE_MODELS = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', OR_MODEL]
 // Drawings and scanned pages: cheap vision models, free Gemma first.
 const VISION_MODELS = (ENV.ALAR_VISION_MODELS || `${OR_MODEL},google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,google/gemma-3-12b-it`).split(',')
 // Blob's voice. ElevenLabs is paid per character, so it only voices the short lines of the Learn game (kind 'game').
@@ -152,7 +154,7 @@ function viaGeminiCli(prompt) {
 
 async function think(body) {
   const tried = []
-  const models = body.image ? VISION_MODELS : TEXT_MODELS
+  const models = body.image ? VISION_MODELS : body.free ? FREE_MODELS : TEXT_MODELS
   if (body.quiz && CODEX_QUIZ) {
     try { return { text: await viaCodex(body, 'medium', 180_000), brain: 'codex' } } catch (e) { tried.push(e) }
   }
@@ -253,10 +255,13 @@ http.createServer(async (req, res) => {
   let body
   try { body = JSON.parse(raw) } catch { return send(res, 400, { error: 'bad json' }) }
   if (typeof body.system !== 'string' || !Array.isArray(body.messages)) return send(res, 400, { error: 'need system + messages' })
+  if (body.system.length > 60_000) return send(res, 413, { error: 'too large' })
   if (body.image != null && !/^data:image\/(png|jpeg|webp);base64,/.test(body.image)) return send(res, 400, { error: 'bad image' })
   body.messages = body.messages
     .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
     .slice(-12)
+    .map((m) => ({ role: m.role, content: m.content.slice(0, 20_000) }))
+  body.free = body.free === true
   try {
     send(res, 200, await think(body))
   } catch (e) {
