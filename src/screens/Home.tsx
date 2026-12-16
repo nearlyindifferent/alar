@@ -2,7 +2,9 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 're
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { AnimatedLogo } from '../anim/AnimatedLogo'
 import { FileGlyph } from '../anim/FileGlyph'
-import { reduced } from '../anim/motion'
+import { flushSync } from 'react-dom'
+import { profileBloom, type Bloom } from '../anim/profileBloom'
+import { slidePage, slidePanel } from '../anim/startMotion'
 import { changeSubject, fitBoard, openSource } from '../anim/workspaceMotion'
 import { useAlar } from '../lib/store'
 import { addNote, addSource, updateNote } from '../lib/subjects'
@@ -33,17 +35,6 @@ function PanelShowIcon() {
   )
 }
 
-function profileBloomMetrics(stage: HTMLElement | null, trigger: HTMLElement | null) {
-  const sr = stage?.getBoundingClientRect()
-  const w = sr?.width ?? innerWidth
-  const h = sr?.height ?? innerHeight
-  const tr = trigger?.getBoundingClientRect()
-  const cx = sr && tr ? tr.left - sr.left + tr.width / 2 : w - 64
-  const cy = sr && tr ? tr.top - sr.top + tr.height / 2 : h - 54
-  const maxR = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) + 32
-  return { cx, cy, maxR }
-}
-
 /** Two levels, like NotebookLM. My subjects (and My work) is a page of its own. Opening a subject takes you inside it:
  * sources on the left, and in the middle either Blob waiting for a question, the Learn path, or an open board.
  * A board is a note and a chat at once: Blob answers on it. */
@@ -65,10 +56,8 @@ export function Home() {
   const [reading, setReading] = useState(false) // a dropped file is being read
   const [firstAsk, setFirstAsk] = useState<{ id: string; q: string } | null>(null) // a question asked before its board existed
   const [parentView, setParentView] = useState(() => location.hash === '#parent')
-  const stageRef = useRef<HTMLDivElement>(null)
-  const blobBtnRef = useRef<HTMLButtonElement>(null)
-  const profileSheetRef = useRef<HTMLDivElement>(null)
-  const profileAnimRef = useRef<Animation | null>(null)
+  const shellRef = useRef<HTMLDivElement>(null)
+  const bloom = useRef<Bloom | null>(null)
   const showBtnRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const onHash = () => setParentView(location.hash === '#parent')
@@ -78,38 +67,7 @@ export function Home() {
   useLayoutEffect(() => {
     if (open) document.querySelector('.ws .tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [open, side])
-  useLayoutEffect(() => {
-    if (page !== 'profile' || profileClosing) return
-    const sheet = profileSheetRef.current
-    if (!sheet || reduced() || !sheet.animate) return
-    profileAnimRef.current?.cancel()
-    const { cx, cy, maxR } = profileBloomMetrics(stageRef.current, blobBtnRef.current)
-    const anim = sheet.animate(
-      [
-        {
-          clipPath: `circle(28px at ${cx}px ${cy}px)`,
-          transform: 'scale(0.97)',
-          transformOrigin: `${cx}px ${cy}px`,
-        },
-        {
-          clipPath: `circle(${maxR}px at ${cx}px ${cy}px)`,
-          transform: 'scale(1)',
-          transformOrigin: `${cx}px ${cy}px`,
-        },
-      ],
-      { duration: 480, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' },
-    )
-    profileAnimRef.current = anim
-    anim.onfinish = () => {
-      if (profileAnimRef.current === anim) profileAnimRef.current = null
-    }
-    return () => {
-      if (profileAnimRef.current === anim) {
-        anim.cancel()
-        profileAnimRef.current = null
-      }
-    }
-  }, [page, profileClosing])
+  useLayoutEffect(() => () => bloom.current?.cancel(), [])
   useEffect(() => { // a source link in Blob's answer opens that source
     const on = (e: Event) => {
       const n = s.sources.find((x) => x.id === (e as CustomEvent<string>).detail)
@@ -130,63 +88,27 @@ export function Home() {
     )
   }
 
+  const changeProfile = (opening: boolean, target = lastMainPage) => {
+    flushSync(() => {
+      setLastMainPage(target)
+      setProfileClosing(!opening)
+      setPage(opening ? 'profile' : target)
+    })
+    if (bloom.current) return bloom.current.reverse()
+    bloom.current = profileBloom(shellRef.current!, opening, () => {
+      bloom.current = null
+      flushSync(() => setProfileClosing(false))
+    })
+    if (!bloom.current) setProfileClosing(false)
+  }
+
   const goPage = (target: 'subjects' | 'work') => {
-    setLastMainPage(target)
-    if (page !== 'profile') {
-      profileAnimRef.current?.cancel()
-      profileAnimRef.current = null
-      setProfileClosing(false)
+    if (page === 'profile') return changeProfile(false, target)
+    if (target === page) return
+    slidePage(shellRef.current!, target === 'work' ? 1 : -1, () => {
+      setLastMainPage(target)
       setPage(target)
-      return
-    }
-    const sheet = profileSheetRef.current
-    if (!sheet || reduced() || !sheet.animate) {
-      profileAnimRef.current?.cancel()
-      profileAnimRef.current = null
-      setProfileClosing(false)
-      setPage(target)
-      return
-    }
-    profileAnimRef.current?.cancel()
-    setProfileClosing(true)
-    setPage(target)
-    const { cx, cy, maxR } = profileBloomMetrics(stageRef.current, blobBtnRef.current)
-    const anim = sheet.animate(
-      [
-        {
-          clipPath: `circle(${maxR}px at ${cx}px ${cy}px)`,
-          opacity: 1,
-          transform: 'scale(1)',
-          transformOrigin: `${cx}px ${cy}px`,
-        },
-        {
-          clipPath: `circle(32px at ${cx}px ${cy}px)`,
-          opacity: 0,
-          transform: 'scale(0.95)',
-          transformOrigin: `${cx}px ${cy}px`,
-        },
-      ],
-      { duration: 300, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' },
-    )
-    profileAnimRef.current = anim
-    anim.onfinish = () => {
-      if (profileAnimRef.current === anim) {
-        profileAnimRef.current = null
-        setProfileClosing(false)
-      }
-    }
-  }
-
-  const openProfile = () => {
-    profileAnimRef.current?.cancel()
-    profileAnimRef.current = null
-    setProfileClosing(false)
-    setPage('profile')
-  }
-
-  const toggleProfile = () => {
-    if (page === 'profile') goPage(lastMainPage)
-    else openProfile()
+    })
   }
 
   const sub = s.subjects.find((x) => x.id === subId)
@@ -198,10 +120,10 @@ export function Home() {
     const openSide = innerWidth > 700
     setSubId(id); setTabs([]); setOpen(null); setLearn(true); setPlaying(chapter ? { chapter } : null); setSide(openSide); setSideMounted(openSide)
   })
-  const showPanel = () => { setSideMounted(true); setSide(true) }
+  const showPanel = () => slidePanel(() => { setSideMounted(true); setSide(true) })
   const hidePanel = () => {
     const insideSide = document.activeElement instanceof HTMLElement && !!document.activeElement.closest('.ws-side')
-    setSide(false)
+    slidePanel(() => setSide(false))
     if (insideSide) requestAnimationFrame(() => showBtnRef.current?.focus({ preventScroll: true }))
   }
   const overall = overallFromRating(s.rating)
@@ -209,7 +131,7 @@ export function Home() {
   const showProfile = page === 'profile' || profileClosing
   // Keep the grid and its scroll position underneath the workspace for the return trip.
   const grid = (
-    <div className="home-subjects home-shell" inert={!!sub}>
+    <div ref={shellRef} className="home-subjects home-shell" inert={!!sub}>
       <header className="topbar">
         <button type="button" className="topbar-brand" onClick={() => goPage('subjects')} aria-label="Alar home">
           <AnimatedLogo size={28} play="intro" />
@@ -224,6 +146,7 @@ export function Home() {
               aria-label="My subjects"
               onClick={() => goPage('subjects')}
             >
+              <span className="tab-fill" aria-hidden />
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z" />
               </svg>
@@ -236,6 +159,7 @@ export function Home() {
               aria-label="My work"
               onClick={() => goPage('work')}
             >
+              <span className="tab-fill" aria-hidden />
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <rect x="3" y="5" width="18" height="16" rx="3" />
                 <path d="M8 3v4M16 3v4M3 10h18" />
@@ -247,7 +171,7 @@ export function Home() {
         <div aria-hidden="true" />
       </header>
 
-      <div ref={stageRef} className="home-stage">
+      <div className="home-stage">
         <div className="home-stage-base" inert={page === 'profile'}>
           {tips && lastMainPage === 'subjects' && (
             <ol className="tips" aria-label="How Alar works">
@@ -264,7 +188,7 @@ export function Home() {
           )}
         </div>
         {showProfile && (
-          <div ref={profileSheetRef} className="profile-sheet">
+          <div className="profile-sheet" inert={profileClosing}>
             <Profile />
           </div>
         )}
@@ -272,7 +196,6 @@ export function Home() {
 
       <button
         id="rail-profile-btn"
-        ref={blobBtnRef}
         type="button"
         className={`corner-blob ${page === 'profile' ? 'on' : ''} tier-${tier}`}
         aria-current={page === 'profile' ? 'page' : undefined}
@@ -280,7 +203,10 @@ export function Home() {
         title={page === 'profile' ? 'Back' : 'Profile'}
         onPointerEnter={(e) => { if (e.pointerType === 'mouse') setBlobHover(true) }}
         onPointerLeave={() => setBlobHover(false)}
-        onClick={toggleProfile}
+        onAnimationEnd={e => {
+          if (e.animationName === 'corner-xp-pop') e.currentTarget.classList.remove('xp-hit')
+        }}
+        onClick={() => changeProfile(page !== 'profile')}
       >
         <span className="corner-blob-tip" aria-hidden="true">{page === 'profile' ? 'Back' : 'Profile'}</span>
         <span className="corner-blob-figure">

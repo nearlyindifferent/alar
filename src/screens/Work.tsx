@@ -9,6 +9,8 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
+import { completeRow, fold, still } from '../anim/startMotion'
+import { TodaySummary } from '../anim/TodaySummary'
 import { ArrowRight, Check, Close } from '../components/icons'
 import { addCalendarTask, addTask, parseTask, removeTask, setTaskBlob, toggleTask } from '../lib/actions'
 import {
@@ -260,6 +262,7 @@ export function Work({
 
   const [moreToday, setMoreToday] = useState(false)
   const [monthOpen, setMonthOpen] = useState<boolean>(readMonthViewOpen)
+  const [monthClosing, setMonthClosing] = useState(false)
   const [viewYear, setViewYear] = useState(() => nowDate.getFullYear())
   const [viewMonth, setViewMonth] = useState(() => nowDate.getMonth())
   const [monthDir, setMonthDir] = useState<-1 | 0 | 1>(0)
@@ -280,10 +283,8 @@ export function Work({
 
   const [showDoneToday, setShowDoneToday] = useState(false)
   const [doneSuggestions, setDoneSuggestions] = useState<Record<string, boolean>>({})
-  const [glidingDone, setGlidingDone] = useState<Record<string, number>>({})
   const [flyingXp, setFlyingXp] = useState<FlyingXp[]>([])
   const flySeq = useRef(0)
-  const timers = useRef<number[]>([])
 
   const addSheetTitleId = useId()
   const dayPanelTitleId = useId()
@@ -291,6 +292,7 @@ export function Work({
   const monthBodyId = useId()
 
   const toggleMonthOpen = () => {
+    setMonthClosing(monthOpen)
     setMonthOpen((prev) => {
       const next = !prev
       try {
@@ -302,12 +304,11 @@ export function Work({
     })
   }
 
-  useEffect(
-    () => () => {
-      for (const id of timers.current) window.clearTimeout(id)
-    },
-    [],
-  )
+  useEffect(() => {
+    const clear = () => { if (document.hidden) setFlyingXp([]) }
+    document.addEventListener('visibilitychange', clear)
+    return () => document.removeEventListener('visibilitychange', clear)
+  }, [])
 
   const subById = useMemo(() => new Map(s.subjects.map((x) => [x.id, x])), [s.subjects])
   const taskById = useMemo(() => new Map(s.tasks.map((x) => [x.id, x])), [s.tasks])
@@ -324,10 +325,9 @@ export function Work({
   )
 
   const planBlocks = useMemo(() => makePlan(s, nowMs), [s, nowMs])
-  const glidingSet = useMemo(() => new Set(Object.keys(glidingDone)), [glidingDone])
   const todayPlan = useMemo(
-    () => buildTodayPlan(s.tasks, planBlocks, nowMs, glidingSet, s.subjects),
-    [s.tasks, planBlocks, nowMs, glidingSet, s.subjects],
+    () => buildTodayPlan(s.tasks, planBlocks, nowMs, undefined, s.subjects),
+    [s.tasks, planBlocks, nowMs, s.subjects],
   )
   const upcoming = useMemo(() => upcomingDeadlines(s.tasks, nowMs, 4), [s.tasks, nowMs])
 
@@ -489,17 +489,6 @@ export function Work({
     const res = toggleTask(taskId)
     if (!res) return
     if (res.done && res.xpDelta > 0) {
-      setGlidingDone((prev) => ({ ...prev, [taskId]: res.xpDelta }))
-      const glideTimer = window.setTimeout(() => {
-        setGlidingDone((prev) => {
-          if (!(taskId in prev)) return prev
-          const next = { ...prev }
-          delete next[taskId]
-          return next
-        })
-      }, 900)
-      timers.current.push(glideTimer)
-
       const from = buttonEl.getBoundingClientRect()
       const target = document.getElementById('rail-profile-btn')?.getBoundingClientRect()
       const x = from.left + from.width / 2
@@ -508,26 +497,6 @@ export function Work({
       const dy = target ? target.top + target.height / 2 - y : 120
       const id = ++flySeq.current
       setFlyingXp((prev) => [...prev, { id, xp: res.xpDelta, x, y, dx, dy }])
-
-      const pulseTimer = window.setTimeout(() => {
-        const profileBtn = document.getElementById('rail-profile-btn')
-        if (profileBtn) {
-          profileBtn.classList.remove('xp-hit')
-          void profileBtn.offsetWidth
-          profileBtn.classList.add('xp-hit')
-        }
-      }, 540)
-      const clearTimer = window.setTimeout(() => {
-        setFlyingXp((prev) => prev.filter((item) => item.id !== id))
-      }, 820)
-      timers.current.push(pulseTimer, clearTimer)
-    } else {
-      setGlidingDone((prev) => {
-        if (!(taskId in prev)) return prev
-        const next = { ...prev }
-        delete next[taskId]
-        return next
-      })
     }
   }
 
@@ -701,7 +670,7 @@ export function Work({
         <div className="work-today">
           <div className="work-today-head">
             <h2>Today</h2>
-            <p className="work-today-summary">{todaySummary}</p>
+            <TodaySummary text={todaySummary} />
             {assessmentReason && <p className="work-today-reason">{assessmentReason}</p>}
           </div>
 
@@ -712,23 +681,21 @@ export function Work({
                   const sub = subById.get(item.subjectId)
                   const color = accent(sub?.color ?? 'blue')
                   const isDone = item.done || Boolean(doneSuggestions[item.id])
-                  const isGliding = Boolean(item.taskId && item.taskId in glidingDone)
                   const isFirstOpen = !isDone && todayPlan.findIndex((x) => !x.done && !doneSuggestions[x.id]) === idx
 
                   return (
                     <li
                       key={item.id}
-                      className={`work-plan-row ${isFirstOpen ? 'is-next' : ''} ${isDone ? 'is-done' : ''} ${isGliding ? 'gliding' : ''}`}
+                      className={`work-plan-row ${isFirstOpen ? 'is-next' : ''} ${isDone ? 'is-done' : ''}`}
                     >
                       <DoneButton
                         done={isDone}
                         label={item.title}
                         onToggle={(el) => {
-                          if (item.taskId) {
-                            handleToggleDone(item.taskId, el)
-                          } else {
-                            setDoneSuggestions((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
-                          }
+                          completeRow(el, () => {
+                            if (item.taskId) handleToggleDone(item.taskId, el)
+                            else setDoneSuggestions((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
+                          })
                         }}
                       />
 
@@ -875,15 +842,15 @@ export function Work({
             className="work-cal-toggle"
             aria-expanded={monthOpen}
             aria-controls={monthBodyId}
-            onClick={toggleMonthOpen}
+            onClick={e => fold(e.currentTarget.closest('.work-cal-section')!, !monthOpen, toggleMonthOpen, () => setMonthClosing(false))}
           >
             <span>{monthOpen ? 'Hide' : 'Show'}</span>
             <ChevronDown rotated={monthOpen} />
           </button>
         </div>
 
-        {monthOpen && (
-          <div id={monthBodyId} className="work-cal-body">
+        {(monthOpen || monthClosing) && (
+          <div id={monthBodyId} className="work-cal-body" inert={!monthOpen}>
             {/* Desktop calendar toolbar */}
             <div className="work-cal-bar">
               <div className="work-cal-nav">
@@ -1707,6 +1674,10 @@ export function Work({
           key={f.id}
           className="xp-fly"
           role="status"
+          onAnimationEnd={() => {
+            setFlyingXp(prev => prev.filter(item => item.id !== f.id))
+            if (!still()) document.getElementById('rail-profile-btn')?.classList.add('xp-hit')
+          }}
           style={
             {
               left: `${f.x}px`,

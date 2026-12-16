@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { reduced } from '../anim/motion'
+import { fold } from '../anim/startMotion'
 import { FileGlyph } from '../anim/FileGlyph'
 import { addTask, toggleTask } from '../lib/actions'
 import { normalizeTaskKind } from '../lib/calendar'
@@ -130,13 +131,15 @@ export function Sources({ subjectId, open, learning, reading = false, panelOpen 
     })
   }
 
-  const toggleChapter = (key: string, locked: boolean) => {
+  const toggleChapter = (button: HTMLButtonElement, key: string, locked: boolean) => {
     if (locked) return
-    updateFolded((next) => {
+    const change = () => updateFolded((next) => {
       if (next.has(key)) next.delete(key)
       else next.add(key)
       return true
     })
+    if (query) return change()
+    fold(button.closest('.src-group')!, folded.has(key), change)
   }
 
   const unfoldChapter = (key: string) => {
@@ -248,7 +251,7 @@ export function Sources({ subjectId, open, learning, reading = false, panelOpen 
                     aria-expanded={!isFolded}
                     aria-disabled={locked || undefined}
                     title={locked ? 'Open note is in this chapter' : isFolded ? `Unfold ${group.name}` : `Fold ${group.name}`}
-                    onClick={() => toggleChapter(group.name, locked)}
+                    onClick={e => toggleChapter(e.currentTarget, group.name, locked)}
                   >
                     <ChevronIcon />
                     <span className="src-group-name">{group.name}</span>
@@ -298,7 +301,7 @@ export function Sources({ subjectId, open, learning, reading = false, panelOpen 
                   aria-expanded={!otherFolded}
                   aria-disabled={otherLocked || undefined}
                   title={otherLocked ? 'Open note is in this chapter' : otherFolded ? 'Unfold Other notes' : 'Fold Other notes'}
-                  onClick={() => toggleChapter(OTHER_CHAPTER_KEY, otherLocked)}
+                  onClick={e => toggleChapter(e.currentTarget, OTHER_CHAPTER_KEY, otherLocked)}
                 >
                   <ChevronIcon />
                   <span className="src-group-name">Other notes</span>

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { liquidArm, smooth, spring, useMotionFrame } from './Gooey'
 import { DEFAULT_LOOK, halfBridge, halfLens, itemFor, sides, type BlobLook } from '../lib/blobLook'
 import { useAlar } from '../lib/store'
@@ -253,6 +253,7 @@ export function LiquidBlob({
   followPointer = false, lookAt, look,
 }: BlobProps) {
   const saved = useAlar(s => s.settings.look)
+  const bodyId = useId()
   const outfit = look ?? saved ?? DEFAULT_LOOK
   const svg = useRef<SVGSVGElement>(null)
   const body = useRef<SVGGElement>(null)
@@ -263,10 +264,13 @@ export function LiquidBlob({
   const motion = useRef(initialMotion(mood))
   const mass = useRef(dynamics())
   const pointer = useRef<{ x: number; y: number } | null>(null)
+  const pointerAge = useRef(0)
   const track = followPointer && !lookAt
   useEffect(() => {
     if (!track) return
     function move(e: PointerEvent) {
+      if (document.hidden) return
+      pointerAge.current = 0
       const { left, top, width, height } = svg.current!.getBoundingClientRect()
       const range = Math.max(96, width * .56)
       pointer.current = {
@@ -301,6 +305,11 @@ export function LiquidBlob({
     } else state.time += dt
     const p = state.pose = poseAt(state, reduced)
     const { sx, sy } = deform(mass.current, p, previous, dt, reduced)
+    // After a still pointer, let the corner Blob look around again.
+    if (compact && pointer.current && mood === 'idle') {
+      pointerAge.current += dt
+      if (pointerAge.current > 2.4) pointer.current = null
+    }
     const target = lookAt ?? (track && !reduced ? pointer.current : null)
     // Ease the turn at high pitch to keep the glasses inside the silhouette.
     const snap = reduced || (state.time === 0 && !state.changing)
@@ -349,7 +358,7 @@ export function LiquidBlob({
   return (
     <svg ref={svg} role="img" aria-label={`Blob, ${mood}`} width={size} height={compact ? size * 34 / 52 : size * .64}
       viewBox={compact ? '-69 -45 138 90' : '-80 -51.2 160 102.4'} style={{ overflow: 'visible' }}>
-      <g ref={body} fill="var(--accent, #1737E0)">
+      <g ref={body} id={bodyId} fill="var(--accent, #1737E0)">
         <g ref={network} display="none">
           <path fill="none" stroke="var(--accent, #1737E0)" strokeWidth={compact ? 2.8 : 1.6} />
           <g>{orbits.map((_, i) => <circle key={i} r="1" />)}</g>

@@ -209,6 +209,7 @@
 
 /* Today block (primary focus) */
 .work-today {
+  position: relative;
   background: var(--work-cool);
   border-radius: 24px;
   padding: 24px;
@@ -287,9 +288,40 @@
   color: var(--ink-2);
 }
 
-.work-plan-row.gliding {
-  transform: translateX(8px);
-  opacity: 0.45;
+.work-plan-row.checking {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  transition: none;
+}
+
+.work-number {
+  position: relative;
+  display: inline-block;
+  vertical-align: bottom;
+  overflow: clip;
+  font-variant-numeric: tabular-nums;
+}
+
+.work-number span { display: block; }
+.work-number i { position: absolute; inset: 0; font-style: normal; }
+.work-number i::before { content: attr(data-value); }
+
+/* Suggested quizzes stay reversible in place, without a calendar task. */
+.work-plan-list > .work-plan-row.is-done {
+  padding-block: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm]) .work-plan-row .done-ring.on svg {
+    animation: work-tick 230ms ease-out both;
+  }
+}
+
+@keyframes work-tick {
+  0% { clip-path: inset(0 100% 0 0); }
+  40% { clip-path: inset(0 58% 0 0); }
+  100% { clip-path: inset(0); }
 }
 
 .work-plan-body {
@@ -642,10 +674,6 @@
   border-radius: 20px;
   padding: 16px 24px;
   background: var(--paper);
-}
-
-.work-cal-section.is-open {
-  padding: 24px;
 }
 
 .work-cal-disclosure {
@@ -1497,7 +1525,8 @@
   opacity: 1;
 }
 
-.xp-fly {
+.work-page > .xp-fly {
+  width: max-content;
   position: fixed;
   z-index: 90;
   pointer-events: none;
@@ -1510,12 +1539,14 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   transform: translate(-50%, -50%);
-  animation: xp-fly-to-rail 740ms cubic-bezier(0.22, 0.82, 0.3, 1) forwards;
+  animation: xp-fly-to-rail 620ms cubic-bezier(0.22, 0.82, 0.3, 1) forwards;
 }
+
+html[data-calm] .work-page > .xp-fly { clip-path: inset(100%); }
 
 @keyframes xp-fly-to-rail {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(0.75); }
-  18% { opacity: 1; transform: translate(-50%, -78%) scale(1.06); }
+  18% { opacity: 1; transform: translate(-50%, -160%) scale(1); }
   85% { opacity: 1; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.92); }
   100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.65); }
 }
@@ -2196,8 +2227,7 @@
     min-height: 44px;
   }
 
-  .work-cal-section,
-  .work-cal-section.is-open {
+  .work-cal-section {
     padding: 16px;
     border-radius: 20px;
   }
@@ -2252,9 +2282,13 @@
   .work-weeks.slide-prev,
   .work-dialog::backdrop,
   .work-dialog-drawer[open],
-  .work-dialog-sheet[open],
-  .xp-fly {
+  .work-dialog-sheet[open] {
     animation: none;
+  }
+
+  .work-page > .xp-fly {
+    animation-duration: 0.01ms;
+    clip-path: inset(100%);
   }
 
   .done-ring-fill,

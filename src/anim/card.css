@@ -24,7 +24,9 @@
   padding-top: 40px;
 }
 
-.profile-hero[data-theme="blue"] { --accent: #1d3fe0; }
+.profile-sheet .profile-hero :is(.player-card-scene, .player-card, .player-card-art) {
+  animation: none;
+}
 .profile-hero[data-tier="silver"] { --field: #c4d5f5; }
 .profile-hero[data-tier="gold"] { --field: #ffda18; }
 
