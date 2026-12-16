@@ -1,3 +1,5 @@
+import type { BlobLook } from './blobLook'
+
 export type ThemeName = 'blue' | 'violet' | 'pink' | 'red' | 'orange' | 'green' | 'teal' | 'graphite'
 
 export interface Subject {
@@ -74,6 +76,7 @@ export interface Settings {
   voice: boolean
   minutesToday: number
   onboarded: boolean
+  look?: BlobLook // Blob's cosmetics; missing means DEFAULT_LOOK
 }
 
 export interface JourneyLevelProgress {
