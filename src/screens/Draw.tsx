@@ -9,6 +9,7 @@ import { askBoard, makePicture, type Diagram } from '../lib/blob'
 import { drawingSkeleton, INKS, type Drawing } from '../lib/sketch'
 import { uid, useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
+import { logFocus } from '../lib/actions'
 import { canListen, listen, say } from '../lib/voice'
 import { ArrowUp } from '../components/icons'
 import type { Source } from '../lib/types'
@@ -319,6 +320,45 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
 
   useEffect(() => { localStorage.setItem('alar.voice', voice ? '1' : '0') }, [voice])
 
+  // Focus mode: one board, everything else hidden, a line at the top that runs down. Only time with the board
+  // in front of you counts (the timer pauses when you switch tabs), and the minutes go to the focus log.
+  const [focus, setFocus] = useState<{ planned: number; studied: number; away: number } | null>(null)
+  const [picking, setPicking] = useState(false)
+  const [ending, setEnding] = useState(false)
+  const [focusNote, setFocusNote] = useState('')
+  const focusRef = useRef(focus)
+  focusRef.current = focus
+  const stopFocus = (done: boolean) => {
+    const f = focusRef.current
+    if (!f) return
+    const minutes = Math.floor(f.studied / 60)
+    logFocus(note.subjectId, done ? f.planned : minutes, f.planned)
+    setFocus(null); setEnding(false)
+    setFocusNote(done ? `Focus done: ${f.planned} minutes. +${f.planned} XP` : minutes ? `Focus ended early: ${minutes} of ${f.planned} minutes logged.` : '')
+    if (done) say(`Focus done. ${f.planned} minutes, great work.`, () => {}, () => {}, 'game')
+  }
+  useEffect(() => {
+    if (!focus) return
+    document.documentElement.dataset.focus = ''
+    let last = Date.now() // count real elapsed seconds: browsers slow down timers, so ticks alone drift
+    const tick = window.setInterval(() => {
+      const f = focusRef.current
+      if (!f) return
+      const now = Date.now(), dt = (now - last) / 1000
+      last = now
+      if (document.hidden) { setFocus({ ...f, away: f.away + dt }); return }
+      if (f.away >= 60) setFocusNote(`Paused while you were away (${Math.round(f.away / 60)} min).`)
+      const next = { ...f, studied: f.studied + dt, away: 0 }
+      if (next.studied >= next.planned * 60) { focusRef.current = next; stopFocus(true) } else setFocus(next)
+    }, 1000)
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setEnding(true) }
+    addEventListener('keydown', key)
+    return () => { clearInterval(tick); removeEventListener('keydown', key); delete document.documentElement.dataset.focus }
+  }, [!!focus]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (focusRef.current) stopFocus(false) }, []) // leaving the board ends focus and keeps the minutes
+  useEffect(() => { if (!focusNote) return; const t = setTimeout(() => setFocusNote(''), 6000); return () => clearTimeout(t) }, [focusNote])
+  const left = focus ? Math.max(0, Math.ceil(focus.planned * 60 - focus.studied)) : 0
+
   return (
     <div className="draw">
       <Excalidraw
@@ -404,6 +444,22 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
         </button>
       </div>
 
+      {focus && (
+        <div className={`focus-line ${left <= 300 ? 'late' : ''}`} style={{ ['--left' as string]: left / (focus.planned * 60) }}>
+          <button type="button" onClick={() => setEnding(true)} aria-label={`Focus: ${Math.ceil(left / 60)} minutes left. End focus`}>
+            <span>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')} left</span><b>End</b>
+          </button>
+        </div>
+      )}
+      {ending && focus && (
+        <div className="focus-end" role="alertdialog" aria-label="End focus early?">
+          <p><b>End focus early?</b> You've done {Math.floor(focus.studied / 60)} of {focus.planned} minutes.</p>
+          <button type="button" className="chip" onClick={() => setEnding(false)} autoFocus>Keep going</button>
+          <button type="button" className="chip" onClick={() => stopFocus(false)}>End</button>
+        </div>
+      )}
+      {focusNote && <div className="focus-note" role="status">{focusNote}</div>}
+
       <div className="board-ask">
         {!busy && (
           <div className="board-chips">
@@ -419,6 +475,19 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
             <button type="button" className={`board-voice board-mic ${hearing ? 'on' : ''}`} onClick={talk} disabled={busy} aria-pressed={!!hearing} aria-label={hearing ? 'Stop listening' : `Talk to ${blobName}`} title={hearing ? 'Listening... tap to stop' : `Talk to ${blobName}`}>
               {I('M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3')}
             </button>
+          )}
+          {!focus && (
+            <span className="focus-pick">
+              <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="Focus mode" title="Focus mode: one board, no distractions">
+                {I('M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z')}
+              </button>
+              {picking && (
+                <span className="focus-menu" role="menu">
+                  <small>Focus on this board for</small>
+                  {[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); setFocus({ planned: m, studied: 0, away: 0 }) }}>{m} min</button>)}
+                </span>
+              )}
+            </span>
           )}
           <button type="button" className={`board-voice ${voice ? 'on' : ''}`} onClick={() => setVoice(!voice)} aria-pressed={voice} aria-label="Read answers aloud" title="Read answers aloud">
             {I(voice ? 'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11' : 'M4 10v4h3l5 4V6L7 10zM17 10l4 4M21 10l-4 4')}
