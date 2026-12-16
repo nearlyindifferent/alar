@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, newElementWith } from '@excalidraw/excalidraw'
+import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, getCommonBounds, newElementWith } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import '@excalidraw/excalidraw/index.css'
 import { LiquidBlob } from '../anim/LiquidBlob'
@@ -14,6 +14,22 @@ import { ArrowUp } from '../components/icons'
 import type { Source } from '../lib/types'
 
 type El = { id: string; type: string; text?: string; x: number; y: number; width: number; height: number; isDeleted?: boolean }
+
+/** How far down a new block must go so it touches nothing already on the board (with a 40px gap). */
+function drop(block: readonly El[], board: readonly El[], gap = 40) {
+  const box = (els: readonly El[]) => getCommonBounds(els as never) // [x1, y1, x2, y2], right for arrows and lines too
+  const [bx1, by1, bx2, by2] = box(block)
+  const others = board.filter((e) => !e.isDeleted).map((e) => box([e]))
+  let dy = 0
+  for (let i = 0; i < 200; i++) {
+    const hits = others.filter(([x1, y1, x2, y2]) => x1 < bx2 + gap && x2 > bx1 - gap && y1 < by2 + dy + gap && y2 > by1 + dy - gap)
+    if (!hits.length) return dy
+    dy = Math.max(...hits.map((h) => h[3])) + gap - by1
+  }
+  return dy
+}
+/** Blob's own blocks arrive locked, so they can't be knocked about by accident. Right-click (long-press) to unlock. */
+const lock = <T extends object>(els: readonly T[]) => els.map((e) => newElementWith(e as never, { locked: true } as never) as unknown as T)
 
 /** Wrap long lines so text placed on the board stays readable. */
 const wrap = (t: string, w = 64) => t.split('\n').flatMap((line) => {
@@ -207,6 +223,7 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
   }
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
+  const running = useRef(false)
   const [picked, setPicked] = useState(0)
   const [voice, setVoice] = useState(() => localStorage.getItem('alar.voice') === '1')
   const [offline, setOffline] = useState(false)
@@ -240,7 +257,8 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
 
   const ask = async (question: string, spoken = false) => {
     const a = api.current
-    if (!a || !question.trim() || busy) return
+    if (!a || !question.trim() || running.current) return
+    running.current = true // a ref, not state, so a double tap can't start two answers on the same spot
     setQ(''); setBusy(true)
     const all = a.getSceneElements().filter((e) => !e.isDeleted)
     const sel = all.filter((e) => a.getAppState().selectedElementIds[e.id])
@@ -249,39 +267,54 @@ export default function Draw({ note, subjectName, firstAsk }: Props) {
     // Questions go under everything on the board, or beside the part the student selected.
     const left = all.length ? Math.min(...all.map((e) => e.x)) : 0
     const x = sel.length ? Math.max(...sel.map((e) => e.x + e.width)) + 80 : left
-    let y = sel.length ? Math.min(...sel.map((e) => e.y)) : all.length ? Math.max(...all.map((e) => e.y + e.height)) + 60 : 0
+    const y0 = sel.length ? Math.min(...sel.map((e) => e.y)) : all.length ? Math.max(...all.map((e) => e.y + e.height)) + 60 : 0
     await handFont(question) // text is measured when it is made: measure with the real hand-drawn font, or lines get cut off
-    const you = fit(convertToExcalidrawElements([{ type: 'text', x, y, text: wrap('You: ' + question.trim(), 56).join('\n'), fontSize: 16, strokeColor: YOU_INK }] as never))
+    let you = lock(fit(convertToExcalidrawElements([{ type: 'text', x, y: y0, text: wrap('You: ' + question.trim(), 56).join('\n'), fontSize: 16, strokeColor: YOU_INK }] as never)))
+    const dyYou = drop(you, a.getSceneElements())
+    if (dyYou) you = you.map((e) => newElementWith(e, { y: e.y + dyYou }))
     a.updateScene({ elements: [...a.getSceneElements(), ...you] })
     motion.focus(a, you)
-    y += you[0].height + 18
+    const y = you[0].y + you[0].height + 18
     motion.think(a, x, y)
-    const reply = await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus))
-    await handFont(plainMaths(reply.text) + JSON.stringify(reply.diagram ?? reply.drawing ?? ''))
-    const ans = answerElements(reply.text, reply.diagram, x, y, reply.drawing)
-    a.updateScene({ elements: [...a.getSceneElements(), ...ans], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
-    motion.focus(a, ans)
-    setOffline(reply.brain === 'rules')
-    if (voice || spoken) say(reply.text, () => {}, () => {})
-    await motion.write(ans)
-    setBusy(false)
-    if (reply.picture) void paint(a, reply.picture, ans)
+    try {
+      const reply = await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus))
+      await handFont(plainMaths(reply.text) + JSON.stringify(reply.diagram ?? reply.drawing ?? ''))
+      // The board may have changed while Blob thought (a picture landed, the student drew): place the answer
+      // where it is clear now, and take the question down with it.
+      const mine = new Set(you.map((e) => e.id))
+      const others = a.getSceneElements().filter((e) => !mine.has(e.id))
+      const dy = drop([...you, ...answerElements(reply.text, reply.diagram, x, y, reply.drawing)], others)
+      const ans = lock(answerElements(reply.text, reply.diagram, x, y + dy, reply.drawing))
+      const moved = a.getSceneElements().map((e) => (dy && mine.has(e.id) ? newElementWith(e, { y: e.y + dy }) : e))
+      a.updateScene({ elements: [...moved, ...ans], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
+      motion.focus(a, ans)
+      setOffline(reply.brain === 'rules')
+      if (voice || spoken) say(reply.text, () => {}, () => {})
+      if (reply.picture) void paint(a, reply.picture, ans) // reserves its space now, so the next answer goes around it
+      await motion.write(ans)
+    } finally {
+      running.current = false
+      setBusy(false)
+    }
   }
 
-  // A picture for the explanation goes to the right of the answer. A grey note holds its place while it is made.
-  const paint = async (a: ExcalidrawImperativeAPI, prompt: string, ans: readonly { x: number; y: number; width: number }[]) => {
+  // A picture for the explanation goes to the right of the answer. A grey frame holds its place while it is made.
+  const paint = async (a: ExcalidrawImperativeAPI, prompt: string, ans: readonly El[]) => {
     const px = Math.max(...ans.map((e) => e.x + e.width)) + 70
     const py = Math.min(...ans.map((e) => e.y))
-    const [hold] = convertToExcalidrawElements([{ type: 'text', x: px, y: py, text: `${blobName} is making a picture...`, fontSize: 16, strokeColor: YOU_INK }] as never)
-    a.updateScene({ elements: [...a.getSceneElements(), hold], captureUpdate: CaptureUpdateAction.NEVER })
+    let hold = convertToExcalidrawElements([{ type: 'rectangle', x: px, y: py, width: 480, height: 360, strokeColor: '#c9c9c4', strokeStyle: 'dashed', roundness: { type: 3 }, label: { text: `${blobName} is making a picture...`, fontSize: 16, strokeColor: YOU_INK } }] as never)
+    const dy = drop(hold, a.getSceneElements())
+    if (dy) hold = hold.map((e) => newElementWith(e, { y: e.y + dy }))
+    a.updateScene({ elements: [...a.getSceneElements(), ...hold], captureUpdate: CaptureUpdateAction.NEVER })
     const url = await makePicture(prompt).then((u) => (u ? jpeg(u) : null)).catch(() => null)
-    const rest = a.getSceneElements().filter((e) => e.id !== hold.id)
+    const ids = new Set(hold.map((e) => e.id))
+    const frame = a.getSceneElements().find((e) => e.id === hold[0].id) ?? hold[0] // the student may have moved it
+    const rest = a.getSceneElements().filter((e) => !ids.has(e.id))
     if (!url) return a.updateScene({ elements: rest, captureUpdate: CaptureUpdateAction.NEVER })
     const id = uid()
     a.addFiles([{ id, dataURL: url, mimeType: 'image/jpeg', created: Date.now() }] as never)
-    const pic = convertToExcalidrawElements([{ type: 'image', fileId: id, x: px, y: py, width: 480, height: 360 }] as never)
+    const pic = lock(convertToExcalidrawElements([{ type: 'image', fileId: id, x: frame.x, y: frame.y, width: 480, height: 360 }] as never))
     a.updateScene({ elements: [...rest, ...pic], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
-    motion.focus(a, pic)
   }
 
   useEffect(() => { localStorage.setItem('alar.voice', voice ? '1' : '0') }, [voice])
