@@ -1,7 +1,8 @@
 import { useContext, useEffect, useId, useLayoutEffect, useRef } from 'react'
 import { gestures } from './blobGestures'
 import { reduced as calm } from './motion'
-import { liquidArm, MotionPaused, smooth, spring, useMotionFrame } from './Gooey'
+import { arm, radius, restReach } from './liquidGeometry'
+import { MotionPaused, smooth, spring, useMotionFrame } from './Gooey'
 import { DEFAULT_LOOK, halfBridge, halfLens, itemFor, sides, type BlobLook } from '../lib/blobLook'
 import { useAlar } from '../lib/store'
 import { BlobOutfit } from './BlobOutfit'
@@ -22,28 +23,10 @@ type BlobProps = {
   lookAt?: { x: number; y: number }
 }
 const { sin, cos, PI, exp } = Math
-const radius = 34.3
-const restReach = 52.4
 const lensOffset = Math.asin((halfBridge + halfLens) / radius)
 // Project the bridge on a smaller sphere to leave room for the frame at full turn.
 const faceRadius = 23
 const clamp = (n: number) => Math.max(-1, Math.min(1, n))
-
-// Distances are in tenths of a pixel in the original Procreate drawing.
-// Below 44 the dot flows into the body. Above 54 the neck pinches to a
-// thread before release. The free drop rounds out as it takes up the neck.
-function arm(reach: number) {
-  if (reach <= radius) return ''
-  if (reach >= 60) {
-    const r = 8.6 + .65 * smooth((reach - 60) / 3)
-    return `M${reach - r} 0a${r} ${r} 0 1 1 ${2*r} 0a${r} ${r} 0 1 1 ${-2*r} 0`
-  }
-  const extension = Math.min(1, (reach - radius) / 18.1)
-  const pinch = 1 - smooth((reach - 54) / 6)
-  const r = 8.6 * extension * (1.85 - .85 * extension)
-  return liquidArm(radius, reach, r, .36 * Math.sqrt(extension) * pinch,
-    (.56 + .6 * (1 - extension)) * pinch, 5.6 * extension * pinch)
-}
 
 function rest() {
   return {

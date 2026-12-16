@@ -15,12 +15,79 @@ const STYLES: [Settings['answerStyle'], string][] = [
   ['friendly', 'Warm, with encouragement'],
   ['critique', 'Checks your work and points out mistakes'],
 ]
-type Tab = keyof BlobLook | 'about'
+export type Tab = keyof BlobLook | 'about'
 const tabs: [Tab, string][] = [
   ['eyes', 'Eyes'], ['glasses', 'Glasses'], ['hair', 'Hair'],
   ['hat', 'Hats'], ['extra', 'Extras'], ['about', 'About'],
 ]
 const themes = Object.keys(THEMES) as ThemeName[]
+
+export function BlobPalette({ theme, onPick }: {
+  theme: ThemeName
+  onPick: (theme: ThemeName, event: React.MouseEvent<HTMLButtonElement>) => void
+}) {
+  return (
+    <div className="bs-palette" role="group" aria-label="Colour">
+      {themes.map(t => (
+        <button type="button" key={t} className="bs-swatch" style={{ backgroundColor: accent(t) }}
+          onClick={e => onPick(t, e)}
+          aria-label={THEMES[t].label} title={THEMES[t].label} aria-pressed={theme === t}>
+          {theme === t && <Check size={19} />}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function BlobOptions({ look, onPick, tab, setTab, children }: {
+  look: BlobLook
+  onPick: (look: BlobLook) => void
+  tab: Tab
+  setTab: (tab: Tab) => void
+  children?: React.ReactNode
+}) {
+  const choices = children ? tabs : tabs.filter(([id]) => id !== 'about')
+  function switchTab(event: KeyboardEvent<HTMLButtonElement>, i: number) {
+    const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: choices.length - 1 }
+    if (!Object.hasOwn(next, event.key)) return
+    event.preventDefault()
+    const index = (next[event.key as keyof typeof next] + choices.length) % choices.length
+    setTab(choices[index][0])
+    event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index].focus()
+  }
+
+  return (
+    <>
+      <div className="bs-tabs" role="tablist" aria-label="Customise Blob">
+        {choices.map(([id, label], i) => (
+          <button type="button" key={id} id={`bs-${id}`} role="tab" aria-selected={tab === id} aria-controls="bs-panel"
+            tabIndex={tab === id ? 0 : -1} onKeyDown={e => switchTab(e, i)} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div role="tabpanel" id="bs-panel" aria-labelledby={`bs-${tab}`}>
+        {tab === 'about' ? children : (
+          <div className="bs-grid" key={tab}>
+            {COSMETICS[tab].map(item => {
+              const selected = item === itemFor(tab, look[tab])
+              const preview = { ...DEFAULT_LOOK, [tab]: item.id }
+              if (tab === 'eyes') preview.glasses = 'none'
+              return (
+                <button type="button" key={item.id} className={`bs-tile ${selected ? 'on' : ''}`} aria-pressed={selected}
+                  onClick={() => onPick({ ...look, [tab]: item.id })}>
+                  <BlobPreview look={preview} />
+                  <span>{item.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </>
+  )
+}
 
 export function BlobSettings({ onClose }: { onClose: () => void }) {
   const saved = useAlar(s => s.settings)
@@ -60,15 +127,6 @@ export function BlobSettings({ onClose }: { onClose: () => void }) {
     }
   }
 
-  function switchTab(event: KeyboardEvent<HTMLButtonElement>, i: number) {
-    const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }
-    if (!Object.hasOwn(next, event.key)) return
-    event.preventDefault()
-    const index = (next[event.key as keyof typeof next] + tabs.length) % tabs.length
-    setTab(tabs[index][0])
-    ref.current!.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index].focus()
-  }
-
   // The subject workspace and the navigation rail have separate stacking contexts.
   return createPortal(
     <div ref={ref} className="bs wardrobe" role="dialog" aria-modal="true" aria-label="Customise Blob"
@@ -90,63 +148,30 @@ export function BlobSettings({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="bs-opts">
-        <div className="bs-palette" role="group" aria-label="Colour">
-          {themes.map(t => (
-            <button key={t} className="bs-swatch" style={{ backgroundColor: accent(t) }}
-              onClick={e => { if (draft.theme !== t) fillColour(e, () => setDraft({ ...draft, theme: t })) }}
-              aria-label={THEMES[t].label} title={THEMES[t].label} aria-pressed={draft.theme === t}>
-              {draft.theme === t && <Check size={19} />}
-            </button>
-          ))}
-        </div>
-
-        <div className="bs-tabs" role="tablist" aria-label="Customise Blob">
-          {tabs.map(([id, label], i) => (
-            <button key={id} id={`bs-${id}`} role="tab" aria-selected={tab === id} aria-controls="bs-panel"
-              tabIndex={tab === id ? 0 : -1} onKeyDown={e => switchTab(e, i)} onClick={() => setTab(id)}>
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div role="tabpanel" id="bs-panel" aria-labelledby={`bs-${tab}`}>
-          {tab === 'about' ? (
-            <div className="bs-about">
-              <label>Name
-                <input ref={name} className="bs-name" value={draft.blobName} maxLength={20} placeholder="Blob"
-                  onChange={e => setDraft({ ...draft, blobName: e.target.value })} />
-              </label>
-              <h2>How {displayName} answers</h2>
-              <div className="bs-list">
-                {STYLES.map(([key, why]) => (
-                  <button key={key} className={`bs-row ${draft.answerStyle === key ? 'on' : ''}`}
-                    onClick={() => setDraft({ ...draft, answerStyle: key })} aria-pressed={draft.answerStyle === key}>
-                    <b>{key[0].toUpperCase() + key.slice(1)}</b><span>{why}</span>
-                  </button>
-                ))}
-              </div>
-              <h2>Voice</h2>
-              <button className={`bs-row ${draft.voice ? 'on' : ''}`} onClick={() => setDraft({ ...draft, voice: !draft.voice })} aria-pressed={draft.voice}>
-                <b>{draft.voice ? 'On' : 'Off'}</b><span>Reads answers out loud</span>
-              </button>
+        <BlobPalette theme={draft.theme} onPick={(theme, event) => {
+          if (draft.theme !== theme) fillColour(event, () => setDraft({ ...draft, theme }))
+        }} />
+        <BlobOptions tab={tab} setTab={setTab} look={draft.look} onPick={look => setDraft({ ...draft, look })}>
+          <div className="bs-about">
+            <label>Name
+              <input ref={name} className="bs-name" value={draft.blobName} maxLength={20} placeholder="Blob"
+                onChange={e => setDraft({ ...draft, blobName: e.target.value })} />
+            </label>
+            <h2>How {displayName} answers</h2>
+            <div className="bs-list">
+              {STYLES.map(([key, why]) => (
+                <button key={key} className={`bs-row ${draft.answerStyle === key ? 'on' : ''}`}
+                  onClick={() => setDraft({ ...draft, answerStyle: key })} aria-pressed={draft.answerStyle === key}>
+                  <b>{key[0].toUpperCase() + key.slice(1)}</b><span>{why}</span>
+                </button>
+              ))}
             </div>
-          ) : (
-            <div className="bs-grid" key={tab}>
-              {COSMETICS[tab].map(item => {
-                const selected = item === itemFor(tab, draft.look[tab])
-                const preview = { ...DEFAULT_LOOK, [tab]: item.id }
-                if (tab === 'eyes') preview.glasses = 'none'
-                return (
-                  <button key={item.id} className={`bs-tile ${selected ? 'on' : ''}`} aria-pressed={selected}
-                    onClick={() => setDraft({ ...draft, look: { ...draft.look, [tab]: item.id } })}>
-                    <BlobPreview look={preview} />
-                    <span>{item.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-        </div>
+            <h2>Voice</h2>
+            <button className={`bs-row ${draft.voice ? 'on' : ''}`} onClick={() => setDraft({ ...draft, voice: !draft.voice })} aria-pressed={draft.voice}>
+              <b>{draft.voice ? 'On' : 'Off'}</b><span>Reads answers out loud</span>
+            </button>
+          </div>
+        </BlobOptions>
       </div>
     </div>,
     document.body,

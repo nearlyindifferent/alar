@@ -1,119 +1,241 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { FileGlyph } from '../anim/FileGlyph'
 import { useFiling } from '../anim/Filing'
-import { setState, uid } from '../lib/store'
+import { Birth, Masthead } from '../anim/FirstMinute'
+import { changeScene, handOver } from '../anim/onboardingMotion'
+import { cue } from '../anim/onboardingSound'
+import { reduced } from '../anim/motion'
+import { BlobOptions, BlobPalette, type Tab } from './BlobSettings'
+import { DEFAULT_LOOK } from '../lib/blobLook'
+import { setState, uid, useAlar } from '../lib/store'
 import { emptyState, sampleState } from '../lib/sample'
 import { readFile } from '../lib/readFile'
-import { THEMES, accent } from '../lib/theme'
+import { accent } from '../lib/theme'
+import { setSoundOn, soundOn } from '../lib/sound'
 import type { Subject, ThemeName } from '../lib/types'
+import '../styles/onboarding.css'
 
 const SUBJECTS = sampleState(0).subjects
+const steps = ['hello', 'name', 'look', 'subject', 'notes', 'ready'] as const
+type Step = typeof steps[number] | 'paste'
 
-/** First run: meet Blob, name it, make your first subject, give it notes, learn the two moves. */
+function Arrow() {
+  return <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12H20M13 5L20 12L13 19" /></svg>
+}
+
+function OutfitScroll({ direction }: { direction: -1 | 1 }) {
+  return (
+    <button type="button" className="onb-scroll" aria-label={direction === 1 ? 'More styles' : 'Previous styles'}
+      onClick={event => {
+        const row = event.currentTarget.parentElement!.querySelector('.bs-grid')!
+        const end = row.scrollWidth - row.clientWidth
+        // Wrap at either end. The native row still accepts touch, trackpad and Tab.
+        const left = direction === 1 && row.scrollLeft >= end - 1 ? 0
+          : direction === -1 && row.scrollLeft <= 1 ? end
+          : row.scrollLeft + direction * row.clientWidth
+        row.scrollTo({ left, behavior: reduced() ? 'instant' : 'smooth' })
+        cue(direction === 1 ? 'tap' : 'back')
+      }}>
+      <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7"
+        strokeLinecap="round" strokeLinejoin="round"><path d={direction === 1 ? 'M6 3L11 8L6 13' : 'M10 3L5 8L10 13'} /></svg>
+    </button>
+  )
+}
+
+function SoundSwitch() {
+  const [on, setOn] = useState(soundOn)
+  return (
+    <button type="button" className="onb-sound" aria-label="Sound" aria-pressed={on} title={on ? 'Mute' : 'Turn sound on'}
+      onClick={() => { setSoundOn(!on); setOn(!on); if (!on) cue('pick') }}>
+      <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 9H7L12 5V19L7 15H3Z" />
+        <path d={on ? 'M16 8.5Q19 12 16 15.5M19 5.5Q24.5 12 19 18.5' : 'M16 10L21 15M21 10L16 15'} />
+      </svg>
+    </button>
+  )
+}
+
 export function Onboarding() {
-  const [step, setStep] = useState(0)
-  const [name, setName] = useState('Blob')
-  const [file, setFile] = useState<Awaited<ReturnType<typeof readFile>> | null>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const [opening, setOpening] = useState(() => !reduced())
+  const [skipped, setSkipped] = useState(false)
+  const arrive = useCallback((skipped: boolean) => {
+    if (skipped) setSkipped(true)
+    setOpening(false)
+  }, [])
+  const [step, setStep] = useState<Step>('hello')
+  const current = steps.indexOf(step === 'paste' ? 'notes' : step)
+  const settings = useAlar(s => s.settings)
+  const [name, setName] = useState(settings.blobName)
+  const [theme, setTheme] = useState(settings.theme)
+  const [look, setLook] = useState(() => ({ ...DEFAULT_LOOK, ...settings.look }))
+  const [tinted, setTinted] = useState(!!settings.look)
+  const [tab, setTab] = useState<Tab>('eyes')
   const [busy, setBusy] = useState(false)
-  const [paste, setPaste] = useState<string | null>(null)
+  const [filingNow, setFilingNow] = useState(false)
+  const [error, setError] = useState(false)
+  const [paste, setPaste] = useState('')
   const [subName, setSubName] = useState('')
   const [subColor, setSubColor] = useState<ThemeName>('blue')
   const blobName = name.trim() || 'Blob'
   const mine: Subject = { id: 'first', name: subName.trim() || 'My subject', color: subColor, mode: 'notes', chapters: [] }
-  const filing = useFiling([...SUBJECTS, mine], () => setStep(4))
-
-  const take = async (f?: File) => {
-    if (!f) return
-    filing.remember()
-    setBusy(true)
-    try { const got = await readFile(f); setFile(got); addFile(got) } catch { setFile(null) } finally { setBusy(false) }
+  const saved = { ...settings, blobName, theme, look }
+  const go = (next: Step, direction = 1) => {
+    if (!root.current) return
+    changeScene(root.current, () => {
+      setStep(next)
+      setFilingNow(false)
+      setError(false)
+    }, direction)
   }
-  const useSample = () => {
-    filing.remember()
-    setState((s) => ({ ...sampleState(Date.now()), settings: { ...s.settings, blobName } }))
-    filing.fileInto(SUBJECTS.map((x) => x.id))
-  }
-  const addFile = (f: NonNullable<typeof file>) => {
-    setState((s) => {
-      const e = emptyState(Date.now())
-      return { ...e, settings: { ...s.settings, blobName }, subjects: [mine], sources: [{ id: uid(), subjectId: mine.id, title: f.title, kind: f.kind, text: f.text, addedAt: Date.now() }] }
-    })
+  const filing = useFiling([...SUBJECTS, mine], () => go('ready'))
+  const addFile = (f: Awaited<ReturnType<typeof readFile>>) => {
+    setFilingNow(true)
+    setState(() => ({
+      ...emptyState(Date.now()), settings: saved, subjects: [mine],
+      sources: [{ id: uid(), subjectId: mine.id, title: f.title, kind: f.kind, text: f.text, addedAt: Date.now() }],
+    }))
     filing.fileInto(mine.id)
   }
-  const skip = () => {
-    setState((s) => ({ ...emptyState(Date.now()), settings: { ...s.settings, blobName }, subjects: [mine] }))
-    setStep(4)
+  const take = async (f?: File) => {
+    if (!f || busy || filingNow) return
+    cue('tap')
+    filing.remember()
+    setError(false)
+    setBusy(true)
+    try {
+      const source = await readFile(f)
+      if (root.current) addFile(source)
+    } catch { setError(true) } finally { setBusy(false) }
   }
-  const finish = () => setState((s) => ({ ...s, settings: { ...s.settings, onboarded: true } }))
+  const useSample = () => {
+    cue('tap')
+    filing.remember()
+    setFilingNow(true)
+    setState(() => ({ ...sampleState(Date.now()), settings: saved }))
+    filing.fileInto(SUBJECTS.map(x => x.id))
+  }
+  const skip = () => {
+    cue('tap')
+    setState(() => ({ ...emptyState(Date.now()), settings: saved, subjects: [mine] }))
+    go('ready')
+  }
+  const disabled = busy || filingNow || (step === 'subject' && !subName.trim()) || (step === 'paste' && !paste.trim())
+  function next() {
+    if (disabled || opening || step === 'notes') return
+    cue(step === 'ready' ? 'done' : 'tap')
+    if (step === 'ready') {
+      handOver(root.current!, () => setState(s => ({ ...s, settings: { ...s.settings, onboarded: true } })))
+    } else if (step === 'paste') {
+      filing.remember()
+      addFile({ title: paste.trim().split('\n')[0].slice(0, 40), kind: 'text', text: paste })
+    } else {
+      if (step === 'look') {
+        setTinted(true)
+        setState(s => ({ ...s, settings: saved }))
+      }
+      go(steps[current + 1])
+    }
+  }
 
   return (
-    <div className="onb">
-      <div className="onb-step" key={step}>
-        <LiquidBlob mood={step === 1 && name.trim() ? 'happy' : busy ? 'thinking' : 'idle'} size={step === 0 ? 260 : 150} />
+    <div ref={root} className={`onb${opening ? ' onb-opening' : skipped ? ' onb-skipped' : ''}${tinted ? ' onb-tinted' : ''}`}
+      style={{ '--accent': accent(theme) } as React.CSSProperties}>
+      <Masthead />
+      <SoundSwitch />
+      {step !== 'hello' && step !== 'ready' &&
+        <button type="button" className="onb-back" aria-label="Back" disabled={busy || filingNow}
+          onClick={() => { cue('back'); go(step === 'paste' ? 'notes' : steps[current - 1], -1) }}><Arrow /></button>}
+      <div className="onb-stage" data-step={step}>
+        <div className="onb-character">
+          {opening ? <Birth onEnd={arrive} /> :
+            <LiquidBlob expressive look={look} mood={busy ? 'thinking' : step === 'name' && name.trim() ? 'happy' : 'idle'} size={320} />}
+        </div>
+        <form key={step} className={`onb-form onb-screen-${step}`} inert={opening}
+          onSubmit={e => { e.preventDefault(); next() }}>
+          {step === 'hello' && <h1 tabIndex={-1}>Hi. I help you study.</h1>}
 
-        {step === 0 && <>
-          <h1>Hi. I help you study.</h1>
-          <button className="cap blue onb-go" onClick={() => setStep(1)}>Begin</button>
-          <button type="button" className="onb-link" onClick={() => { location.hash = 'parent=enter' }}>I'm a parent</button>
-        </>}
+          {step === 'name' && <>
+            <h1 tabIndex={-1}>First, give me a name.</h1>
+            <input className="onb-name" value={name} onChange={e => setName(e.target.value)}
+              maxLength={20} autoComplete="off" placeholder="Blob" aria-label="Tutor name" />
+          </>}
 
-        {step === 1 && <form onSubmit={(e) => { e.preventDefault(); setStep(2) }}>
-          <h1>First, give me a name.</h1>
-          <input className="onb-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} autoFocus aria-label="Tutor name" />
-          <button className="cap blue onb-go">Next</button>
-        </form>}
+          {step === 'look' && <>
+            <h1 tabIndex={-1}>Make me yours.</h1>
+            <BlobPalette theme={theme} onPick={t => { cue('pick'); setTheme(t); setTinted(true) }} />
+            <div className="onb-outfits">
+              <BlobOptions tab={tab} setTab={t => { cue('tap'); setTab(t) }} look={look}
+                onPick={value => {
+                  if (tab !== 'about') cue(value[tab] === DEFAULT_LOOK[tab] ? 'back' : 'pick')
+                  setLook(value)
+                }} />
+              <OutfitScroll direction={-1} />
+              <OutfitScroll direction={1} />
+            </div>
+          </>}
 
-        {step === 2 && <form onSubmit={(e) => { e.preventDefault(); if (subName.trim()) setStep(3) }}>
-          <h1>Make your first subject.</h1>
-          <span className="onb-folder" style={{ color: accent(subColor) }}><FileGlyph kind="folder" /></span>
-          <input className="onb-name" value={subName} onChange={(e) => setSubName(e.target.value)} maxLength={30} autoFocus placeholder="e.g. Physics" aria-label="Subject name" />
-          <div className="subj-colors onb-colors">
-            {(Object.keys(THEMES) as ThemeName[]).map((t) => (
-              <button type="button" key={t} aria-label={THEMES[t].label} aria-pressed={subColor === t} className={subColor === t ? 'on' : ''} style={{ background: accent(t) }} onClick={() => setSubColor(t)} />
-            ))}
-          </div>
-          <button className="cap blue onb-go" disabled={!subName.trim()}>Next</button>
-        </form>}
+          {step === 'subject' && <>
+            <h1 tabIndex={-1}>Make your first subject.</h1>
+            <div className="onb-subject-name">
+              <span className="onb-folder" style={{ color: accent(subColor) }}><FileGlyph kind="folder" /></span>
+              <input className="onb-name" value={subName} onChange={e => setSubName(e.target.value)}
+                maxLength={30} autoComplete="off" placeholder="e.g. Physics" aria-label="Subject name" />
+            </div>
+            <BlobPalette theme={subColor} onPick={t => { cue('pick'); setSubColor(t) }} />
+          </>}
 
-        {step === 3 && !file && paste === null && <>
-          <h1>Now give me something to study in {mine.name}.</h1>
-          <label className={`onb-drop ${busy ? 'busy' : ''}`}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); void take(e.dataTransfer.files[0]) }}>
-            <input type="file" accept=".pdf,.txt,.md" hidden onChange={(e) => void take(e.target.files?.[0])} />
-            <FileGlyph kind="file" height={40} />
-            <b>{busy ? `${blobName} is reading...` : 'Drop a file here'}</b>
-            <span>or click to choose</span>
-          </label>
-          <div className="onb-opts">
-            <span className="onb-opt"><b>PDF</b>textbook, worksheet</span>
-            <span className="onb-opt"><b>TXT / MD</b>typed notes</span>
-            <button className="onb-opt" onClick={() => setPaste('')}><b>Paste</b>copy from anywhere</button>
-          </div>
-          <button className="onb-link" onClick={skip}>Skip for now</button>
-          <button className="onb-link" onClick={useSample}>Use the sample student instead</button>
-        </>}
+          {step === 'notes' && <>
+            <h1 tabIndex={-1}>Now give me something to study in {mine.name}.</h1>
+            <label className="onb-drop" onDragOver={e => e.preventDefault()}
+              onDrop={e => { e.preventDefault(); void take(e.dataTransfer.files[0]) }}>
+              <input type="file" accept=".pdf,.txt,.md" disabled={disabled} aria-label="Choose notes file"
+                onChange={e => { void take(e.target.files?.[0]); e.target.value = '' }} />
+              <FileGlyph kind="file" height={38} />
+              <b>{busy ? `${blobName} is reading...` : 'Drop a file here'}</b>
+              <span>{error ? 'Couldn?t read that file. Try another.' : 'or click to choose'}</span>
+            </label>
+            <div className="onb-opts">
+              <span><b>PDF</b>textbook, worksheet</span>
+              <span><b>TXT / MD</b>typed notes</span>
+              <button type="button" disabled={disabled} onClick={() => { cue('tap'); go('paste') }}><b>Paste</b>copy from anywhere</button>
+            </div>
+            <button type="button" disabled={disabled} className="onb-link" onClick={skip}>Skip for now</button>
+            <button type="button" disabled={disabled} className="onb-link" onClick={useSample}>Use the sample student instead</button>
+          </>}
 
-        {step === 3 && !file && paste !== null && <form onSubmit={(e) => { e.preventDefault(); filing.remember(); if (paste.trim()) { const got = { title: paste.trim().split('\n')[0].slice(0, 40), kind: 'text' as const, text: paste }; setFile(got); addFile(got) } }}>
-          <h1>Paste your notes.</h1>
-          <textarea className="onb-paste" value={paste} onChange={(e) => setPaste(e.target.value)} autoFocus rows={7} aria-label="Notes" />
-          <button className="cap blue onb-go" disabled={!paste.trim()}>Next</button>
-        </form>}
+          {step === 'paste' && <>
+            <h1 tabIndex={-1}>Paste your notes.</h1>
+            <textarea className="onb-paste" value={paste} onChange={e => setPaste(e.target.value)} rows={7} aria-label="Notes" />
+          </>}
 
-        {step === 4 && <>
-          <h1>{blobName} is ready.</h1>
-          <ul className="onb-how">
-            <li><b>My subjects</b> holds your notes. Open a subject to study it.</li>
-            <li><b>My work</b> keeps homework and tests in one list, and I plan what to do first.</li>
-            <li>Inside a subject, <b>ask</b> me anything, or play the <b>Learn</b> levels.</li>
-            <li>I can make mistakes. Check important answers.</li>
-          </ul>
-          <button className="cap blue onb-go" onClick={finish}>Start studying</button>
-        </>}
+          {step === 'ready' && <>
+            <h1 tabIndex={-1}>{blobName} is ready.</h1>
+            <ul className="onb-how">
+              <li><b>My subjects</b> holds your notes. Open a subject to study it.</li>
+              <li><b>My work</b> keeps homework and tests in one list, and I plan what to do first.</li>
+              <li>Inside a subject, <b>ask</b> me anything, or play the <b>Learn</b> levels.</li>
+              <li>I can make mistakes. Check important answers.</li>
+            </ul>
+          </>}
+
+          {step !== 'notes' && <button className="onb-go" disabled={disabled}>
+            {step === 'hello' ? 'Begin' : step === 'ready' ? 'Start studying' : 'Next'}<Arrow />
+          </button>}
+          {step === 'hello' && <button type="button" className="onb-link" onClick={() => {
+            cue('tap')
+            location.hash = 'parent=enter'
+          }}>I'm a parent</button>}
+        </form>
+        {(step === 'notes' || step === 'paste') && filing.animation}
       </div>
-      {step === 3 && filing.animation}
-      <div className="onb-dots" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i === step ? 'on' : ''} />)}</div>
+      <div className="onb-dots" role="img" aria-label={`Step ${current + 1} of ${steps.length}`}>
+        {steps.map(id => <i key={id} />)}
+        <b style={{ transform: `translateX(${current * 15}px)` }} />
+      </div>
     </div>
   )
 }
