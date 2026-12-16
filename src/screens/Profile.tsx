@@ -1091,7 +1091,9 @@ function MoreOptions() {
         <h3>AI inside Alar</h3>
         <ul>
           <li>Blob's answers, drawings and plans: DeepSeek V4.1 Flash, with Google Gemma as backup, through OpenRouter. When the AI is offline, Blob uses simple rules that still react to what you type.</li>
-          <li>Pictures in explanations: Google Gemini 3.1 Flash Lite Image.</li>
+          <li>Hard quizzes for Learn: OpenAI Codex reads each source you add and writes the questions; DeepSeek takes over if Codex is busy.</li>
+          <li>Parent chat: free Google Gemma models through OpenRouter first, DeepSeek only if they are busy.</li>
+          <li>Pictures in explanations, only when you ask for one: Google Gemini 3.1 Flash Lite Image through the Gemini API command line.</li>
           <li>Blob's voice: Fish Audio S3 and Kokoro (board), ElevenLabs voice Jessica (game cheers). Listening uses your browser's speech recognition.</li>
           <li>AI can make mistakes. Check important answers.</li>
         </ul>

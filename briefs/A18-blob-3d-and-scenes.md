@@ -26,7 +26,7 @@ Read `BRAND.md` first. It is the design philosophy: calm like Apple Notes, lots 
 
 ## Files
 
-You may edit: `src/screens/BlobSettings.tsx`, `src/screens/Home.tsx`, `src/screens/SubjectPage.tsx`, `src/screens/Draw.tsx` (only the composer and board entry motion), `src/index.css`, `src/styles/*.css`, and any file in `src/anim/`. Do not touch `src/lib/`, `server/`, `src/audit/` or `attic/`. Another agent may be adding files in `src/audit/`; ignore them. Do not commit.
+You may edit: `src/screens/BlobSettings.tsx`, `src/screens/Home.tsx`, `src/screens/SubjectPage.tsx`, `src/screens/Draw.tsx` (only the composer and board entry motion), `src/index.css`, `src/styles/*.css`, and any file in `src/anim/`. Do not touch `src/lib/`, `server/`, `src/audit/`, `attic/`, `src/screens/Parent.tsx`, `src/screens/Profile.tsx` or `src/styles/parent.css` (Neon is rebuilding the parent view). Another agent may be adding files in `src/audit/`; ignore them. Do not commit.
 
 ## Check and report
 
