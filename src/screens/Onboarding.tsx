@@ -104,7 +104,7 @@ export function Onboarding() {
           <h1>{blobName} is ready.</h1>
           <ul className="onb-how">
             <li><b>Start</b> studies the next thing I pick for you.</li>
-            <li>The <b>folder</b> button, top left, opens your subjects.</li>
+            <li><b>My subjects</b> is your first tab. Open a subject to study it.</li>
             <li><b>Ask</b> me anything. Even “I don’t know how to study.”</li>
             <li>I can make mistakes. Check important answers.</li>
           </ul>

@@ -8,69 +8,73 @@ import { checkMaths } from '../lib/check'
 import { makePlan } from '../lib/planner'
 import { setFocus } from '../lib/nav'
 import { useAlar } from '../lib/store'
+import { updateNote } from '../lib/subjects'
+import { accent } from '../lib/theme'
 import { Rich } from '../components/Rich'
 import { ArrowUp, Close } from '../components/icons'
 import { BlobSettings } from './BlobSettings'
 import { SubjectPage } from './SubjectPage'
+import { Subjects } from './Subjects'
 import { Quiz } from './Quiz'
-import { addSubject, updateNote } from '../lib/subjects'
-import { THEMES, accent } from '../lib/theme'
-import type { ThemeName } from '../lib/types'
 import type { Source } from '../lib/types'
 
-/** Home. Subjects sit as pills at the top; a subject opens its own page (chapters, notes, work, quiz).
- * The stage shows the next thing, a subject, a quiz, the chat or an open note. Blob is always in the ask box and knows what is open. */
+/** Tabs. The first tab is always My subjects (organise first). A subject opens as its own tab; notes open as tabs too.
+ * Blob is in the ask box everywhere and only talks about what is open: the note, the subject, or its chapter. */
 export function Home() {
   const s = useAlar((x) => x)
   const b = useBlob()
   const [text, setText] = useState('')
   const [checks, setChecks] = useState<Record<string, string[]>>({})
   const [side, setSide] = useState(() => new URLSearchParams(location.search).has('side'))
-  const [subId, setSubId] = useState(() => s.subjects[0]?.id ?? '')
-  const sidebar = useSidebar(side, subId)
-  const [page, setPage] = useState<'home' | 'subjects' | 'subject' | 'quiz'>('home')
-  const [quizTopic, setQuizTopic] = useState<string | undefined>()
-  const [chapter, setChapter] = useState<string | null>(null)
-  const [newSub, setNewSub] = useState<{ name: string; color: ThemeName } | null>(null)
+  const [tabs, setTabs] = useState<string[]>([]) // 's:<subjectId>' or 'n:<noteId>'
+  const [active, setActive] = useState('home')
+  const [chapter, setChapter] = useState<Record<string, string | null>>({})
+  const [quiz, setQuiz] = useState<Record<string, string | true>>({}) // subjectId -> topic, or true for mixed
   const [editing, setEditing] = useState<string | null>(null)
+  const [custom, setCustom] = useState(false)
+  const [split, setSplit] = useState<string | null | 'pick'>(null)
   const [q, setQ] = useState('')
-  const [tabs, setTabs] = useState<string[]>([])
-  const [noteId, setNoteId] = useState<string | null>(null)
+  const [lastScope, setLastScope] = useState<{ sub?: string; chapter?: string }>({}) // the chat keeps the scope it was started in
+  const end = useRef<HTMLDivElement>(null)
+
+  const note = active.startsWith('n:') ? s.sources.find((x) => x.id === active.slice(2)) : undefined
+  const subId = active.startsWith('s:') ? active.slice(2) : note?.subjectId ?? tabs.find((t) => t.startsWith('s:'))?.slice(2) ?? s.subjects[0]?.id ?? ''
   const sub = s.subjects.find((x) => x.id === subId)
+  const sidebar = useSidebar(side, subId)
   const subjectNotes = s.sources.filter((x) => x.subjectId === subId)
   const newest = subjectNotes.reduce<Source | undefined>((last, n) => !last || n.addedAt > last.addedAt ? n : last, undefined)
   const notes = subjectNotes.filter((x) => x.title.toLowerCase().includes(q.toLowerCase()))
-  const openSubject = (id: string) => { setSubId(id); setPage('subject'); setChapter(null); setNoteId(null); setBlob({ msgs: [] }) }
-  const openSubjects = () => { setPage('subjects'); setChapter(null); setNoteId(null); setBlob({ msgs: [] }) }
-  const goHome = () => { setPage('home'); setChapter(null); setNoteId(null); setBlob({ msgs: [] }) }
-  const openNote = (id: string) => { setNoteId(id); setTabs((t) => (t.includes(id) ? t : [...t, id])); if (innerWidth < 700) setSide(false) }
-  const closeTab = (id: string) => { setTabs((t) => t.filter((x) => x !== id)); if (noteId === id) setNoteId(null) }
-  const note = s.sources.find((x) => x.id === noteId)
-  const [custom, setCustom] = useState(false)
-  const [split, setSplit] = useState<string | null | 'pick'>(null)
   const splitNote = s.sources.find((x) => x.id === split)
-  const end = useRef<HTMLDivElement>(null)
   const next = useMemo(() => makePlan(s, Date.now())[0], [s])
-  const chatting = b.msgs.length > 0
-  // Nothing planned yet (no tasks or quiz scores): learn from the newest note instead.
   const fresh = next ? undefined : s.sources.reduce<Source | undefined>((l, n) => !l || n.addedAt > l.addedAt ? n : l, undefined)
+  const chatting = active === 'chat'
   const name = s.settings.blobName
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth' }) }, [b.msgs.length, b.mood])
 
-  // What Blob may talk about: the open note's subject and chapter, else the open subject (and chapter), else everything.
-  const scopeSub = note?.subjectId ?? (page === 'subject' || page === 'quiz' ? subId : undefined)
-  const scopeChapter = note ? note.chapter : chapter ?? undefined
-  const scopeName = scopeChapter ?? (note ? 'this note' : scopeSub ? sub?.name : undefined)
-  const send = (t: string) => { if (t.trim()) { void askBlob(t.trim(), scopeSub, scopeChapter); setText(''); setNoteId(null) } }
-  const start = () => {
-    if (!next) return
-    if (next.kind === 'task') setFocus({ taskTitle: next.title, subjectId: next.subjectId, startedAt: Date.now() })
-    else { setSubId(next.subjectId); setQuizTopic(next.topic); setPage('quiz') }
+  const open = (key: string) => { setTabs((t) => (t.includes(key) ? t : [...t, key])); setActive(key); if (innerWidth < 700) setSide(false) }
+  const openSubject = (id: string) => open('s:' + id)
+  const openNote = (id: string) => open('n:' + id)
+  const closeTab = (key: string) => {
+    const rest = tabs.filter((x) => x !== key)
+    setTabs(rest)
+    if (active === key) setActive(rest[tabs.indexOf(key) - 1] ?? 'home')
   }
-  const blob = (
+  const startQuiz = (subjectId: string, topic?: string) => { setQuiz((m) => ({ ...m, [subjectId]: topic ?? true })); openSubject(subjectId) }
+
+  // What Blob may talk about: the open note (its subject and chapter), else the open subject and chapter, else everything.
+  const scopeSub = active === 'home' ? undefined : active === 'chat' ? lastScope.sub : subId
+  const scopeChapter = active === 'chat' ? lastScope.chapter : note ? note.chapter : active.startsWith('s:') ? chapter[subId] ?? undefined : undefined
+  const scopeName = scopeChapter ?? (note ? 'this note' : scopeSub ? s.subjects.find((x) => x.id === scopeSub)?.name : undefined)
+  const send = (t: string) => { if (t.trim()) { setLastScope({ sub: scopeSub, chapter: scopeChapter }); void askBlob(t.trim(), scopeSub, scopeChapter); setText(''); open('chat') } }
+  const start = () => {
+    if (next?.kind === 'task') setFocus({ taskTitle: next.title, subjectId: next.subjectId, startedAt: Date.now() })
+    else if (next) startQuiz(next.subjectId, next.topic)
+    else if (fresh) startQuiz(fresh.subjectId)
+  }
+  const blob = (size: number) => (
     <button className="blob-btn" onClick={() => setCustom(true)} aria-label={`Customise ${name}`}>
-      <LiquidBlob mood={b.status ? 'thinking' : b.mood} size={chatting ? 64 : 180} />
+      <LiquidBlob mood={b.status ? 'thinking' : b.mood} size={size} />
     </button>
   )
   const noteBody = (n: Source) => editing === n.id ? (
@@ -86,6 +90,16 @@ export function Home() {
       {n.text.split('\n').filter(Boolean).map((l, i) => <div key={i} className="note-p"><Rich text={l} subjectId={n.subjectId} /></div>)}
     </>
   )
+  const nextUp = (
+    <div className="next-strip">
+      {blob(76)}
+      <div className="grow">
+        <span>Next up</span>
+        <b>{next ? next.title : fresh ? `Learn: ${fresh.title}` : 'All caught up.'}</b>
+      </div>
+      {(next || fresh) && <button className="cap blue home-go" onClick={start}>Start</button>}
+    </div>
+  )
 
   return (
     <MotionHome side={side} split={!!note && !!split} tabs={tabs} subject={subId} pick={false}>
@@ -93,10 +107,10 @@ export function Home() {
       {sidebar.mounted && (
         <nav ref={sidebar.ref} inert={!side} className="sidebar" aria-label="Notes">
           <input className="sb-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes" aria-label="Search notes" />
-          <button className="sb-row sb-new" onClick={() => { setBlob({ msgs: [] }); setNoteId(null) }}>New chat</button>
+          <button className="sb-row sb-new" onClick={() => { setBlob({ msgs: [] }); setLastScope({}); open('chat') }}>New chat</button>
           <div className="sb-list" key={subId}>
             {notes.map((n) => (
-              <button key={n.id} data-newest={n === newest || undefined} className={`sb-row ${noteId === n.id ? 'on' : ''}`} onClick={() => openNote(n.id)}>
+              <button key={n.id} data-newest={n === newest || undefined} className={`sb-row ${note?.id === n.id ? 'on' : ''}`} onClick={() => openNote(n.id)}>
                 <FileGlyph kind="file" />
                 <span className="grow">{n.title}</span>
               </button>
@@ -106,110 +120,82 @@ export function Home() {
           <div className="sb-foot">{sub?.name ?? 'No subjects'}</div>
         </nav>
       )}
-      <main className={`stage ${chatting || note || page !== 'home' ? 'chatting' : ''}`}>
-      <button className={`subjects-btn ${page === 'subjects' ? 'on' : ''}`} onClick={() => (page === 'subjects' ? goHome() : openSubjects())} aria-label="My subjects" title="My subjects">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l2.1 2.2h7.7A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" /></svg>
-      </button>
-      {tabs.length > 0 && (
+      <main className="stage chatting">
         <div className="tabs" role="tablist">
-          <button role="tab" aria-selected={!note} className={`tab ${!note ? 'on' : ''}`} onClick={() => setNoteId(null)}>{name}</button>
-          {tabs.map((id) => {
-            const t = s.sources.find((x) => x.id === id)
-            return t && (
-              <div key={id} role="tab" aria-selected={noteId === id} className={`tab ${noteId === id ? 'on' : ''}`}>
-                <button onClick={() => setNoteId(id)}><FileGlyph kind="file" height={17} />{t.title}</button>
-                <button className="tab-x" onClick={() => closeTab(id)} aria-label={`Close ${t.title}`}>×</button>
+          <button role="tab" aria-selected={active === 'home'} className={`tab ${active === 'home' ? 'on' : ''}`} onClick={() => setActive('home')}>
+            <span className="tab-home"><FileGlyph kind="folder" /></span>My subjects
+          </button>
+          {tabs.map((key) => {
+            if (key === 'chat') return (
+              <div key={key} role="tab" aria-selected={active === key} className={`tab ${active === key ? 'on' : ''}`}>
+                <button onClick={() => setActive(key)}><i className="tab-dot" style={{ background: 'var(--accent)' }} />{name}</button>
+                <button className="tab-x" onClick={() => { closeTab(key); setBlob({ msgs: [] }) }} aria-label="Close chat">×</button>
+              </div>
+            )
+            const isNote = key.startsWith('n:')
+            const item = isNote ? s.sources.find((x) => x.id === key.slice(2)) : s.subjects.find((x) => x.id === key.slice(2))
+            if (!item) return null
+            const label = 'title' in item ? item.title : item.name
+            return (
+              <div key={key} role="tab" aria-selected={active === key} className={`tab ${active === key ? 'on' : ''}`}>
+                <button onClick={() => setActive(key)}>
+                  {isNote ? <FileGlyph kind="file" height={17} /> : <i className="tab-dot" style={{ background: accent((item as { color: Parameters<typeof accent>[0] }).color) }} />}
+                  {label}
+                </button>
+                <button className="tab-x" onClick={() => closeTab(key)} aria-label={`Close ${label}`}>×</button>
               </div>
             )
           })}
         </div>
-      )}
-      {note ? (
-        <>
-          {!split && (
-            <button className="split-btn" onClick={() => setSplit('pick')} aria-label="Open a note side by side" title="Side by side">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M12 4v16" /></svg>
-            </button>
-          )}
-          <article className="note">{noteBody(note)}</article>
-        </>
-      ) : chatting ? (
-        <>
-          <header className="chat-top">{blob}<span className="chat-name">{name}</span></header>
-          <div className="chat">
-            {b.msgs.map((m, i) => m.role === 'user'
-              ? <div key={m.id} className="msg-user">{m.content}</div>
-              : <div key={m.id} className="msg-ai">
-                  <Rich text={m.content} subjectId={m.subjectId} />
-                  <div className="msg-meta">
-                    <button onClick={() => setChecks((c) => ({ ...c, [m.id]: checkMaths(b.msgs.slice(0, i).reverse().find((x) => x.role === 'user' && x.content.includes('='))?.content ?? '', m.content) }))}>Check maths</button>
-                    <button onClick={() => send('show me the full working')}>Show me</button>
-                    {m.brain === 'rules' && <span>Offline mode</span>}
-                  </div>
-                  {checks[m.id] && <div className="msg-meta">{checks[m.id].length ? `Calculator check: ${checks[m.id].join('; ')}` : 'Nothing numeric to check.'}</div>}
-                </div>)}
-            {b.mood === 'thinking' && <div className="msg-ai muted">{name} is thinking...</div>}
-            <div ref={end} />
-          </div>
-        </>
-      ) : page === 'quiz' ? (
-        <Quiz subjectId={subId} topic={quizTopic} onClose={() => { setPage('subject'); setQuizTopic(undefined) }} />
-      ) : page === 'subjects' ? (
-        <div className="subjects">
-          <button className="quiz-x" onClick={goHome}>Home</button>
-          <h1>My subjects</h1>
-          <div className="subjects-grid">
-            {s.subjects.map((x) => {
-              const due = s.tasks.filter((t) => t.subjectId === x.id && !t.done).sort((a, b) => a.due - b.due)[0]
-              const n = s.sources.filter((y) => y.subjectId === x.id).length
-              return (
-                <button key={x.id} className="subject-card" onClick={() => openSubject(x.id)}>
-                  <span className="subject-icon" style={{ color: accent(x.color) }}><FileGlyph kind="folder" /></span>
-                  <b>{x.name}</b>
-                  <span>{n} note{n === 1 ? '' : 's'}{due ? ` · ${due.title}` : ''}</span>
-                </button>
-              )
-            })}
-            {newSub ? (
-              <form className="subject-card subject-make" onSubmit={(e) => { e.preventDefault(); if (newSub.name.trim()) { openSubject(addSubject(newSub.name, newSub.color)); setNewSub(null) } }}>
-                <span className="subject-icon" style={{ color: accent(newSub.color) }}><FileGlyph kind="folder" /></span>
-                <input autoFocus value={newSub.name} onChange={(e) => setNewSub({ ...newSub, name: e.target.value })} placeholder="Subject name" aria-label="Subject name" maxLength={30} />
-                <div className="subj-colors">
-                  {(Object.keys(THEMES) as ThemeName[]).map((t) => (
-                    <button type="button" key={t} aria-label={THEMES[t].label} aria-pressed={newSub.color === t} className={newSub.color === t ? 'on' : ''} style={{ background: accent(t) }} onClick={() => setNewSub({ ...newSub, color: t })} />
-                  ))}
-                </div>
-                <div className="subj-new-actions">
-                  <button type="button" className="chip" onClick={() => setNewSub(null)}>Cancel</button>
-                  <button className="chip on" disabled={!newSub.name.trim()}>Create</button>
-                </div>
-              </form>
-            ) : (
-              <button className="subject-card subject-add" onClick={() => setNewSub({ name: '', color: 'blue' })}>
-                <span className="subject-plus">+</span><b>New subject</b>
+
+        {note ? (
+          <>
+            {!split && (
+              <button className="split-btn" onClick={() => setSplit('pick')} aria-label="Open a note side by side" title="Side by side">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M12 4v16" /></svg>
               </button>
             )}
-          </div>
-        </div>
-      ) : page === 'subject' ? (
-        <SubjectPage subjectId={subId} onBack={openSubjects} chapter={chapter} onChapter={setChapter} onQuiz={() => setPage('quiz')}
-          onOpen={(id) => { if (!s.sources.find((x) => x.id === id)?.text) setEditing(id); openNote(id) }} />
-      ) : (
-        <div className="home-center">
-          {blob}
-          <h1 className="home-line">{next ? next.title : fresh ? `Learn: ${fresh.title}` : 'All caught up.'}</h1>
-          {next ? <button className="cap blue home-go" onClick={start}>Start</button>
-            : fresh && <button className="cap blue home-go" onClick={() => { setSubId(fresh.subjectId); setPage('quiz') }}>Start</button>}
-        </div>
-      )}
+            <article className="note">{noteBody(note)}</article>
+          </>
+        ) : active.startsWith('s:') && sub ? (
+          quiz[subId] ? (
+            <Quiz key={subId} subjectId={subId} topic={quiz[subId] === true ? undefined : (quiz[subId] as string)} onClose={() => setQuiz((m) => ({ ...m, [subId]: '' }))} />
+          ) : (
+            <SubjectPage subjectId={subId} chapter={chapter[subId] ?? null} onChapter={(c) => setChapter((m) => ({ ...m, [subId]: c }))}
+              onQuiz={() => setQuiz((m) => ({ ...m, [subId]: true }))} onBack={() => setActive('home')}
+              onOpen={(id) => { if (!s.sources.find((x) => x.id === id)?.text) setEditing(id); openNote(id) }} />
+          )
+        ) : chatting ? (
+          <>
+            <header className="chat-top">{blob(64)}<span className="chat-name">{name}</span>
+            </header>
+            <div className="chat">
+              {b.msgs.map((m, i) => m.role === 'user'
+                ? <div key={m.id} className="msg-user">{m.content}</div>
+                : <div key={m.id} className="msg-ai">
+                    <Rich text={m.content} subjectId={m.subjectId} />
+                    <div className="msg-meta">
+                      <button onClick={() => setChecks((c) => ({ ...c, [m.id]: checkMaths(b.msgs.slice(0, i).reverse().find((x) => x.role === 'user' && x.content.includes('='))?.content ?? '', m.content) }))}>Check maths</button>
+                      <button onClick={() => send('show me the full working')}>Show me</button>
+                      {m.brain === 'rules' && <span>Offline mode</span>}
+                    </div>
+                    {checks[m.id] && <div className="msg-meta">{checks[m.id].length ? `Calculator check: ${checks[m.id].join('; ')}` : 'Nothing numeric to check.'}</div>}
+                  </div>)}
+              {b.mood === 'thinking' && <div className="msg-ai muted">{name} is thinking...</div>}
+              <div ref={end} />
+            </div>
+          </>
+        ) : (
+          <Subjects top={nextUp} onOpen={openSubject} />
+        )}
 
-      <div className="composer-wrap">
-        <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text) }}>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={scopeName ? `Ask ${name} about ${scopeName}` : `Ask ${name}`} aria-label={`Ask ${name}`} />
-          <button className="round-send" disabled={!text.trim()} aria-label="Send"><ArrowUp /></button>
-        </form>
-        {chatting && <div className="warn">{name} can make mistakes. Check important answers.</div>}
-      </div>
+        <div className="composer-wrap">
+          <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text) }}>
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder={scopeName ? `Ask ${name} about ${scopeName}` : `Ask ${name}`} aria-label={`Ask ${name}`} />
+            <button className="round-send" disabled={!text.trim()} aria-label="Send"><ArrowUp /></button>
+          </form>
+          {chatting && <div className="warn">{name} can make mistakes. Check important answers.</div>}
+        </div>
       </main>
       {note && split && (
         <section className="stage side-card" aria-label="Side by side">
