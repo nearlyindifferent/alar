@@ -5,11 +5,12 @@ import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import { centre, play, reduced } from './motion'
 import { smooth, useMotionFrame } from './Gooey'
 import { drawWithPen } from './boardPen'
+import { margin, returnToIdle } from './boardHand'
 
-type Flight = { api: ExcalidrawImperativeAPI; x: number; y: number; start: number }
+type Flight = { api: ExcalidrawImperativeAPI; x: number; y: number; start: number; animations?: Animation[] }
 const padding = 8
 
-function reveal(svg: SVGSVGElement, delay: number) {
+function reveal(svg: SVGSVGElement, blob: SVGSVGElement, anchor: DOMPoint, delay: number) {
   const groups = Array.from(svg.querySelectorAll<SVGGElement>(':scope > g'))
   const lines = Array.from(groups[0].querySelectorAll('text'))
   const widths = lines.map(line => Math.max(24, line.getComputedTextLength()))
@@ -24,7 +25,7 @@ function reveal(svg: SVGSVGElement, delay: number) {
     delay += time
   })
 
-  return drawWithPen(svg, groups.slice(1), delay)
+  drawWithPen(svg, groups.slice(1), delay, blob, anchor)
 }
 
 export function useBoardMotion() {
@@ -60,37 +61,40 @@ export function useBoardMotion() {
     const from = centre(home.current.getBoundingClientRect())
     const board = layer.current.getBoundingClientRect()
     const p = smooth((performance.now() - trip.start) / 900)
-    const dx = board.left + (trip.x + scrollX) * zoom.value - 30 - from.x
-    const dy = board.top + (trip.y + scrollY) * zoom.value + 12 - from.y
+    const dx = board.left + (trip.x + scrollX) * zoom.value + margin.x - from.x
+    const dy = board.top + (trip.y + scrollY) * zoom.value + margin.y - from.y
     const blob = home.current.firstElementChild as SVGElement
     blob.style.transform = `translate(${dx * p}px, ${dy * p - 32 * Math.sin(Math.PI * p)}px)`
   }, null)
 
   function think(api: ExcalidrawImperativeAPI, x: number, y: number) {
     if (reduced() || !home.current) return
-    home.current.firstElementChild?.getAnimations().forEach(a => a.cancel())
+    home.current.firstElementChild?.getAnimations({ subtree: true }).forEach(a => a.cancel())
     flight.current = { api, x, y, start: performance.now() }
     wake.current()
   }
 
-  function finish() {
+  function finish(instant = false) {
+    flight.current?.animations?.forEach(a => a.cancel())
     flight.current = null
-    const blob = home.current?.firstElementChild as SVGElement | null
+    const blob = home.current?.firstElementChild as SVGSVGElement | null
     if (blob?.style.transform) {
       const transform = blob.style.transform
       blob.style.removeProperty('transform')
-      if (!reduced()) play(blob, [{ transform }, { transform: 'none' }], 760)
+      if (!instant && !reduced()) {
+        if (layer.current?.querySelector('.board-pen')) returnToIdle(blob)
+        play(blob, [{ transform }, { transform: 'none' }], 760)
+      }
     }
     layer.current?.replaceChildren()
   }
 
   useLayoutEffect(() => {
-    const ink = layer.current
     const blob = home.current?.firstElementChild
     return () => {
+      flight.current?.animations?.forEach(a => a.cancel())
       flight.current = null
-      ink?.getAnimations({ subtree: true }).forEach(a => a.cancel())
-      blob?.getAnimations().forEach(a => a.cancel())
+      blob?.getAnimations({ subtree: true }).forEach(a => a.cancel())
     }
   }, [])
 
@@ -101,13 +105,22 @@ export function useBoardMotion() {
     if (!trip || reduced()) return finish()
     const events = new AbortController()
     let unsubscribe: (() => void) | undefined
+    const skip = () => finish(true)
+    const { signal } = events
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', skip, { signal })
+    window.addEventListener('pointerdown', skip, { signal, capture: true })
+    window.addEventListener('keydown', skip, { signal, capture: true })
     try {
       const svg = await exportToSvg({
         elements: answer, files: null, exportPadding: padding, skipInliningFonts: true,
-        appState: { exportBackground: true, viewBackgroundColor: '#fff' },
+        // Keep SVG units in scene pixels even on a high-DPI display.
+        appState: { exportScale: 1, exportBackground: true, viewBackgroundColor: '#fff' },
       })
       if (!layer.current || !home.current || reduced() || trip !== flight.current) return
       const [left, top] = getCommonBounds(answer)
+      trip.x = answer[0].x
+      trip.y = answer[0].y
+      const anchor = new DOMPoint(trip.x - left + padding, trip.y - top + padding)
       const position = () => {
         const { scrollX, scrollY, zoom } = trip.api.getAppState()
         svg.style.setProperty('--pen-scale', String(1 / zoom.value))
@@ -117,26 +130,16 @@ export function useBoardMotion() {
       unsubscribe = trip.api.onScrollChange(position)
       layer.current.append(svg)
       // Even an instant offline reply gives Blob time to arrive and settle.
-      const penUp = reveal(svg, Math.max(380, trip.start + 1120 - performance.now()))
-      const animations: Animation[] = svg.getAnimations({ subtree: true })
-      if (penUp) {
-        animations.push(home.current.firstElementChild!.animate([
-          { translate: '0 0', easing: 'ease-out' }, { translate: '3px -8px', easing: 'ease-in' },
-          { translate: '0 1px', easing: 'ease-out' }, { translate: '0 0' },
-        ], { duration: 360, delay: penUp }))
-      }
-      const skip = () => animations.forEach(a => a.finish())
-      const { signal } = events
-      matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', skip, { signal })
-      layer.current.parentElement?.addEventListener('pointerdown', skip, { signal })
-      window.addEventListener('keydown', skip, { signal })
-      await Promise.allSettled(animations.map(a => a.finished))
+      const blob = home.current.firstElementChild as SVGSVGElement
+      reveal(svg, blob, anchor, Math.max(380, trip.start + 1120 - performance.now()))
+      trip.animations = [...svg.getAnimations({ subtree: true }), ...blob.getAnimations({ subtree: true })]
+      await Promise.allSettled(trip.animations.map(a => a.finished))
     } catch {
       // If SVG export or animation isn't available, show the real canvas immediately.
     } finally {
       events.abort()
       unsubscribe?.()
-      finish()
+      if (flight.current === trip) finish()
     }
   }
 

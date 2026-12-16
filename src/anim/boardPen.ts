@@ -1,4 +1,5 @@
 import { play } from './motion'
+import { boardHand } from './boardHand'
 
 type Stroke = {
   from: DOMPoint
@@ -40,10 +41,9 @@ function outline(path: SVGPathElement, matrix: DOMMatrix, reverse: boolean): Str
     draw(timing) {
       for (const { p, length } of ink) {
         // Leave a little air around the hidden dash for the round caps.
-        const dash = length + 2
         p.animate({
-          strokeDasharray: [`${dash} ${dash + 4}`, `${dash} ${dash + 4}`],
-          strokeDashoffset: [reverse ? -dash - 2 : dash + 2, 0],
+          strokeDasharray: [`${length} ${length + 4}`, `${length} ${length + 4}`],
+          strokeDashoffset: [reverse ? -length : length, 0],
         }, timing)
       }
     },
@@ -88,18 +88,11 @@ const pose = ({ x, y }: DOMPoint, lift = 0) => ({
 
 // All motion lives on the temporary export, so A9 can finish or cancel
 // the whole sequence together, including a hop already in flight.
-export function drawWithPen(svg: SVGSVGElement, groups: SVGGElement[], delay: number) {
+export function drawWithPen(svg: SVGSVGElement, groups: SVGGElement[], delay: number,
+  blob: SVGSVGElement, anchor: DOMPoint) {
   if (!groups.length) return
   const strokes = strokesOf(svg, groups)
   if (!strokes.length) return
-  const pen = document.createElementNS('http://www.w3.org/2000/svg', 'g')
-  pen.classList.add('board-pen')
-  pen.innerHTML = `<g>
-    <path d="M0 0L2 -9L16 -23A5 5 0 0 1 23 -16L9 -2Z" fill="currentColor" stroke="white" stroke-width="2" stroke-linejoin="round"/>
-    <path d="M3 -9L9 -3M14 -20L20 -14" fill="none" stroke="white" stroke-width="2"/>
-    <path d="M0 0L1 -5L5 -1Z" fill="black"/>
-  </g>`
-  svg.append(pen)
 
   const first = strokes[0].from, last = strokes.at(-1)!.to
   const moves = strokes.map((stroke, i) => {
@@ -110,8 +103,8 @@ export function drawWithPen(svg: SVGSVGElement, groups: SVGGElement[], delay: nu
   })
   const total = moves.reduce((ms, m) => ms + m.hop + m.stroke.time, 0)
   const pace = Math.min(1, 3700 / total)
-  play(pen, [{ ...pose(first, 8), opacity: 0 }, { ...pose(first), opacity: 1 }], 120, delay)
-  delay += 120
+  const { pen, start } = boardHand(svg, blob, anchor, first, last, delay, total * pace)
+  delay = start
   for (const { stroke, from, to, hop } of moves) {
     if (hop) {
       const mid = new DOMPoint((from.x + to.x) / 2, (from.y + to.y) / 2)
@@ -125,6 +118,4 @@ export function drawWithPen(svg: SVGSVGElement, groups: SVGGElement[], delay: nu
     delay += timing.duration
     if (stroke.fill) play(stroke.fill, [{ opacity: 0 }, { opacity: 1 }], 140, delay)
   }
-  play(pen, [{ ...pose(last), opacity: 1 }, { ...pose(last, 10), opacity: 0 }], 180, delay, 'forwards')
-  return delay
 }
