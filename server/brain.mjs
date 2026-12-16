@@ -48,7 +48,9 @@ async function viaOpenRouter({ system, messages, json, image }, model) {
     headers: { Authorization: `Bearer ${OR_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Alar' },
     body: JSON.stringify({
       model,
-      max_tokens: json ? 1600 : MAX_TOKENS, // board replies can carry a drawing: room for its points (about $0.002 at most)
+      // Board replies can carry a drawing, and DeepSeek thinks first: leave room for both. A board answer costs about $0.0002.
+      max_tokens: json ? 4000 : MAX_TOKENS,
+      reasoning: { effort: 'low' },
       messages: [{ role: 'system', content: system }, ...messages],
       ...(json ? { response_format: { type: 'json_object' } } : {}),
     }),
@@ -59,7 +61,9 @@ async function viaOpenRouter({ system, messages, json, image }, model) {
     const msg = j.error?.message || `HTTP ${r.status}`
     throw Object.assign(new Error(msg), { limit: r.status === 402 || r.status === 429 })
   }
-  return j.choices[0].message.content
+  const text = j.choices[0].message.content
+  if (!text) throw new Error(`empty reply (${j.choices[0].finish_reason})`) // all thinking, no answer: try the next model
+  return text
 }
 
 function viaCodex({ system, messages, json, image }) {
