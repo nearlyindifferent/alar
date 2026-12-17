@@ -1,0 +1,1671 @@
+/* =====================================================================
+   G17: Dark mode
+   Soft near-black, flat surfaces, no shadows/gradients/glow.
+   Every rule starts with html[data-dark].
+   ===================================================================== */
+
+html[data-dark] {
+  color-scheme: dark;
+  --paper: #121212;
+  --paper-2: #1c1c1c;
+  --ink: #f2f2f2;
+  --ink-2: #9e9e9e;
+  --ink-3: #858585;
+  --line: #2c2c2c;
+  --danger: #ff6b57;
+  --rule-ink: #242424;
+  /* applyTheme() sets --accent, --accent-strong, and --accent-soft inline on <html>.
+     Keep --accent untouched so Blob stays the exact same blue glasses Blob,
+     and derive dark-readable soft/strong tokens from it. */
+  --accent-soft: color-mix(in oklch, var(--accent) 22%, #1c1c1c) !important;
+  --accent-strong: oklch(from var(--accent) 0.78 min(c, 0.16) h) !important;
+  --accent-hover: oklch(from var(--accent) 0.56 min(c, 0.24) h);
+  scrollbar-color: #3a3a3a transparent;
+}
+
+html[data-dark] input::placeholder,
+html[data-dark] textarea::placeholder {
+  color: var(--ink-3);
+}
+
+html[data-dark] :focus-visible {
+  outline-color: var(--accent-strong);
+}
+
+/* ---------- Logos & file glyphs ---------- */
+
+html[data-dark] .topbar-brand svg,
+html[data-dark] .subject-brand svg,
+html[data-dark] .parent-brand svg {
+  fill: currentColor;
+}
+
+html[data-dark] .file-glyph {
+  fill: var(--paper-2);
+  stroke: currentColor;
+}
+
+html[data-dark] .tab.on .file-glyph,
+html[data-dark] .src-group .sb-row.on .file-glyph {
+  fill: var(--paper);
+}
+
+/* ---------- Lift accent text on dark surfaces (4.5:1+) ---------- */
+
+html[data-dark] .chip:hover,
+html[data-dark] .tag.ai,
+html[data-dark] .block:first-child .n,
+html[data-dark] .countdown.soon,
+html[data-dark] .tick:hover,
+html[data-dark] .note-sub,
+html[data-dark] .subj-task em,
+html[data-dark] .journey-pill .journey-star.on,
+html[data-dark] .journey-star.on,
+html[data-dark] .journey-node.open .journey-badge,
+html[data-dark] .journey-xp,
+html[data-dark] .journey-unlock-note,
+html[data-dark] .journey-timer-head,
+html[data-dark] .board-hint,
+html[data-dark] .board-voice.on,
+html[data-dark] .more-toggle em,
+html[data-dark] .focus-menu button:hover,
+html[data-dark] .bs-caption:hover svg,
+html[data-dark] .onb-tinted .onb-brand svg,
+html[data-dark] .work-more-options:hover:not(:disabled),
+html[data-dark] .work-link-btn,
+html[data-dark] .work-today-jump:hover,
+html[data-dark] .work-today-tag,
+html[data-dark] .work-cell-more,
+html[data-dark] .work-range-toggle:hover,
+html[data-dark] .work-more-btn,
+html[data-dark] .parent-bar-col.is-today .parent-bar-val,
+html[data-dark] .parent-bar-col.is-today .parent-bar-day {
+  color: var(--accent-strong);
+}
+
+html[data-dark] .input:focus,
+html[data-dark] .chip:hover,
+html[data-dark] .chip.on,
+html[data-dark] .tag.ai,
+html[data-dark] .tick:hover,
+html[data-dark] .journey-node-btn:hover:not(:disabled),
+html[data-dark] .journey-node.current .journey-node-btn,
+html[data-dark] .journey-node.destination.open .journey-node-btn,
+html[data-dark] .journey-node.destination.done .journey-node-btn,
+html[data-dark] .journey-node.open .journey-badge,
+html[data-dark] .journey-combo.hot,
+html[data-dark] .journey-opt:hover:not(:disabled),
+html[data-dark] .journey-hard-row.on,
+html[data-dark] .learn-stage .journey-opt[data-locked],
+html[data-dark] .name-form input,
+html[data-dark] .onb-name:focus,
+html[data-dark] .onb-subject-name:focus-within,
+html[data-dark] .work-quick:focus-within,
+html[data-dark] .work-today-jump:hover,
+html[data-dark] .work-input:focus,
+html[data-dark] .work-range-toggle:hover {
+  border-color: var(--accent-strong);
+}
+
+html[data-dark] .cap.blue:hover,
+html[data-dark] .work-quick-submit:hover:not(:disabled),
+html[data-dark] .work-add-btn:hover:not(:disabled),
+html[data-dark] .work-start-btn.primary:hover,
+html[data-dark] .work-ev.kind-test:hover,
+html[data-dark] .work-chapter-btn:hover,
+html[data-dark] .work-submit-btn:hover:not(:disabled),
+html[data-dark] .parent-bar-col:hover .parent-bar-fill,
+html[data-dark] .parent-bar-col:focus-visible .parent-bar-fill {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+html[data-dark] .cap.white {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+/* ---------- Core controls & house black -> near-white ---------- */
+
+html[data-dark] .cap {
+  background: var(--paper-2);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-dark] .cap.blue {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+html[data-dark] .pill {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: none;
+}
+
+html[data-dark] .panel {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-dark] .panel-head {
+  border-bottom-color: var(--line);
+}
+
+html[data-dark] .panel .ask {
+  background: var(--paper);
+  border-color: var(--line);
+}
+
+html[data-dark] .round-send {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+html[data-dark] .round-send:hover:not(:disabled) {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+html[data-dark] .round-send.call-end {
+  background: #282828;
+  color: var(--ink);
+}
+
+html[data-dark] .round-send.call-end:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+html[data-dark] .tick {
+  background: var(--paper-2);
+  border-color: #555552;
+}
+
+html[data-dark] .bp-x {
+  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+}
+
+html[data-dark] .bp-x:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+
+html[data-dark] .opt.right {
+  border-color: #4dc47c;
+  background: #152b1e;
+}
+
+html[data-dark] .opt.wrong {
+  border-color: var(--danger);
+  background: #301715;
+}
+
+/* ---------- Shell: top bar & corner Blob ---------- */
+
+html[data-dark] .topbar-pills {
+  background: var(--paper-2);
+  border-color: var(--line);
+}
+
+html[data-dark] .topbar-pill:hover:not(.on) {
+  background: rgb(255 255 255 / 0.08);
+  color: var(--ink);
+}
+
+html[data-dark] .topbar-pill.on {
+  color: var(--paper);
+}
+
+html[data-dark] .corner-blob-badge {
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+html[data-dark] .corner-blob-badge.tier-special {
+  background: #0b0b0c;
+  color: #e0ff56;
+  box-shadow: 0 0 0 2px var(--paper), inset 0 0 0 1px #3a3a3a;
+}
+
+html[data-dark] .corner-blob.on .corner-blob-badge {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent-strong);
+}
+
+/* ---------- My subjects & widgets ---------- */
+
+html[data-dark] .home-subjects {
+  background: var(--paper);
+}
+
+html[data-dark] .subject-card {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+html[data-dark] .subject-card:hover {
+  background: #242424;
+  border-color: #3a3a3a;
+}
+
+html[data-dark] .subject-icon,
+html[data-dark] .ws-subj svg,
+html[data-dark] .chapter-mark,
+html[data-dark] .chapter-colour,
+html[data-dark] .subj-colors button {
+  filter: brightness(1.22) saturate(1.06);
+}
+
+html[data-dark] .subject-add {
+  background: transparent;
+  border: 0;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+html[data-dark] .subject-add:hover {
+  background: var(--paper-2);
+  box-shadow: inset 0 0 0 1.5px #444444;
+}
+
+html[data-dark] .subject-make input {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+html[data-dark] .subj-colors button.on {
+  box-shadow: 0 0 0 2px var(--paper-2), 0 0 0 4px var(--ink);
+}
+
+html[data-dark] .widgets-picker {
+  background: #1a1a1a;
+  border-color: #3a3a3a;
+}
+
+html[data-dark] .widgets-pick-item:hover,
+html[data-dark] .widgets-pick-item.is-on {
+  background: #262626;
+}
+
+html[data-dark] .widgets-add-btn:hover,
+html[data-dark] .widgets-add-btn[aria-expanded='true'] {
+  background: #262626;
+}
+
+html[data-dark] .widget-card.is-dragging {
+  background: #242424;
+  border-color: var(--ink);
+}
+
+/* ---------- Workspace, side panel, chapters & tabs ---------- */
+
+html[data-dark] .home,
+html[data-dark] .stage,
+html[data-dark] .ws,
+html[data-dark] .ws-main {
+  background: var(--paper);
+}
+
+html[data-dark] .home.side-open,
+html[data-dark] .ws.side-open {
+  background: #161616;
+}
+
+html[data-dark] .side-open .stage,
+html[data-dark] .ws.side-open .ws-main {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+html[data-dark] .ws-side {
+  background: #161616;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-dark] .ws-scrim {
+  background: rgb(0 0 0 / 0.58);
+}
+
+html[data-dark] .ws-side .ws-back {
+  color: var(--ink-2);
+}
+
+html[data-dark] .ws-side .ws-back:hover {
+  background: #242424;
+  color: var(--ink);
+}
+
+html[data-dark] .side-btn,
+html[data-dark] .side-hide-btn,
+html[data-dark] .ws .side-btn.side-show-btn {
+  background: var(--paper-2);
+  border-color: var(--line);
+  color: var(--ink);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-dark] .side-hide-btn:hover,
+html[data-dark] .ws .side-btn.side-show-btn:hover {
+  background: #262626;
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+}
+
+html[data-dark] .side-hide-btn::after,
+html[data-dark] .ws .side-btn.side-show-btn::after {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+html[data-dark] .ws-side .ws-learn {
+  background: #1e1e1e;
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-dark] .ws-side .ws-learn:hover {
+  background: #262626;
+  border-color: #3c3c3c;
+}
+
+html[data-dark] .ws-side .ws-learn.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+html[data-dark] .ws-side .ws-learn.on:hover {
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+html[data-dark] .src-head-label,
+html[data-dark] .src-head-count,
+html[data-dark] .src-search-icon {
+  color: var(--ink-2);
+}
+
+html[data-dark] .src-btn {
+  background: #1e1e1e;
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-dark] .src-btn:hover:not(:disabled),
+html[data-dark] .src-btn:disabled {
+  background: var(--accent-soft);
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+}
+
+html[data-dark] .sb-search,
+html[data-dark] .ws-side .src-search-wrap .sb-search,
+html[data-dark] .ws-due-add input,
+html[data-dark] .ws-side .ws-due-add input {
+  background: #222222;
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-dark] .sb-search:focus,
+html[data-dark] .ws-side .src-search-wrap .sb-search:focus,
+html[data-dark] .ws-due-add input:focus,
+html[data-dark] .ws-side .ws-due-add input:focus {
+  background: var(--paper);
+  border-color: var(--accent-strong);
+  box-shadow: none;
+}
+
+html[data-dark] .src-search-clear:hover {
+  background: #2e2e2e;
+  color: var(--ink);
+}
+
+html[data-dark] .src-group,
+html[data-dark] .src-due-block,
+html[data-dark] .src-library {
+  background: #1e1e1e;
+  border-color: var(--line);
+}
+
+html[data-dark] .src-group.has-open {
+  border-color: #363636;
+}
+
+html[data-dark] .src-group-toggle:where(:not([aria-disabled="true"])):hover,
+html[data-dark] .src-group .sb-row:hover,
+html[data-dark] .sb-row:hover,
+html[data-dark] .ws-side .src-due-item:hover,
+html[data-dark] .src-library button:hover,
+html[data-dark] .subj-task:hover {
+  background: #282828;
+}
+
+html[data-dark] .sb-row.on {
+  background: #262626;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+html[data-dark] .src-group .sb-row.on {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--accent-strong) 40%, transparent);
+}
+
+html[data-dark] .src-group-count,
+html[data-dark] .src-group-add,
+html[data-dark] .src-kind-pill,
+html[data-dark] .src-reading,
+html[data-dark] .src-due-kind.tone-study,
+html[data-dark] .src-due-kind.tone-work {
+  background: #282828;
+  color: var(--ink-2);
+}
+
+html[data-dark] .src-group .sb-row.on .src-kind-pill {
+  background: color-mix(in oklch, var(--accent) 34%, #1c1c1c);
+  color: var(--accent-strong);
+}
+
+html[data-dark] .src-group-add:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+html[data-dark] .src-due-kind.tone-test {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+html[data-dark] .ws-side .src-due-item.done .src-due-kind {
+  background: #242424;
+  color: var(--ink-3);
+}
+
+html[data-dark] .ws-side .sb-empty {
+  background: #1c1c1c;
+  border-color: var(--line);
+  color: var(--ink-2);
+}
+
+html[data-dark] .src-new-chapter {
+  background: transparent;
+  border-color: #383838;
+  color: var(--ink-2);
+}
+
+html[data-dark] .src-new-chapter:hover {
+  background: #1e1e1e;
+  border-color: var(--accent-strong);
+  color: var(--ink);
+}
+
+html[data-dark] .src-chapter-form {
+  background: #1e1e1e;
+  border-color: var(--accent-strong);
+}
+
+html[data-dark] .src-library-toggle {
+  color: var(--ink-2);
+  text-decoration-color: #4a4a4a;
+}
+
+html[data-dark] .src-library-toggle:hover {
+  color: var(--ink);
+}
+
+html[data-dark] .src-library span,
+html[data-dark] .src-library-empty {
+  color: var(--ink-2);
+}
+
+html[data-dark] .chapter-edit {
+  background: #181818;
+  border-color: var(--line);
+}
+
+html[data-dark] .chapter-edit input {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-dark] .chapter-symbol {
+  background: #262626;
+  color: var(--ink-2);
+}
+
+html[data-dark] .chapter-symbol[aria-pressed="true"] {
+  background: var(--paper);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+html[data-dark] .sb-row-delete:hover {
+  background: #333333;
+  color: var(--ink);
+}
+
+/* Tabs & combine */
+
+html[data-dark] .tab.on {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+html[data-dark] .ws .tab.lifting {
+  background: #242424;
+  color: var(--ink);
+}
+
+html[data-dark] .ws .tab.receiving {
+  background: #2c2c2c;
+  color: var(--ink);
+  outline-color: var(--ink-2);
+}
+
+html[data-dark] .note-original,
+html[data-dark] .note-split-close {
+  background: var(--paper-2);
+  border-color: #383838;
+  color: var(--ink);
+}
+
+html[data-dark] .note-original:hover,
+html[data-dark] .note-split-close:hover {
+  border-color: var(--ink);
+}
+
+html[data-dark] .note-doc {
+  border-top-color: var(--line);
+}
+
+html[data-dark] .combine-menu {
+  background: var(--paper-2);
+  border-color: #3a3a3a;
+}
+
+html[data-dark] .combine-menu button:hover,
+html[data-dark] .combine-menu button:focus-visible {
+  background: #2a2a2a;
+}
+
+html[data-dark] .combine-menu .combine-cancel {
+  color: var(--ink-2);
+}
+
+/* ---------- Board chrome around Excalidraw ---------- */
+
+html[data-dark] .draw {
+  background: var(--paper);
+  border-color: var(--line);
+}
+
+html[data-dark] .composer {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-dark] .board-chips .chip {
+  background: var(--paper-2);
+  border-color: var(--line);
+  color: var(--ink-2);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-dark] .board-chips .chip:hover {
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+}
+
+html[data-dark] .draw .toolbox,
+html[data-dark] .toolbox.open {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-dark] .toolbox button:hover {
+  background: #282828;
+  color: var(--ink);
+}
+
+html[data-dark] .toolbox .toolbox-btn {
+  background: var(--paper-2);
+  color: var(--ink);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-dark] .draw .toolbox .toolbox-btn {
+  background: transparent;
+}
+
+html[data-dark] .toolbox.open .toolbox-btn,
+html[data-dark] .draw .toolbox.open .toolbox-btn {
+  background: #2a2a2a;
+  color: var(--ink);
+}
+
+html[data-dark] .ink {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-dark] .ink-row button:hover {
+  background: #282828;
+}
+
+html[data-dark] .ink-fill {
+  background: #262626;
+  color: var(--ink-2);
+}
+
+html[data-dark] .ink-fill.on {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+html[data-dark] .hand-btn {
+  background: var(--paper-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-dark] .hand-btn:hover {
+  border-color: var(--ink);
+  box-shadow: none;
+}
+
+html[data-dark] .hand-btn.on {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+  box-shadow: none;
+}
+
+html[data-dark] .quiz-lock {
+  background: var(--paper-2);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-dark] .quiz-lock:hover {
+  border-color: var(--ink);
+}
+
+html[data-dark] .job-actions button {
+  background: var(--paper-2);
+  border-color: #3a3a3a;
+  color: var(--ink);
+}
+
+html[data-dark] .job-actions button:hover {
+  border-color: var(--ink);
+}
+
+html[data-dark] .job-actions .job-go {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+/* + menu, voice call captions, focus mode */
+
+html[data-dark] .plus-menu {
+  background: var(--paper-2);
+  border-color: #3a3a3a;
+}
+
+html[data-dark] .plus-menu button {
+  background: #282828;
+  color: var(--ink);
+}
+
+html[data-dark] .plus-menu button:hover {
+  background: #333333;
+}
+
+html[data-dark] .plus-pick .board-voice.on,
+html[data-dark] .call-mute.on {
+  background: #282828;
+  color: var(--ink);
+}
+
+html[data-dark] .call-lines .you {
+  color: var(--ink-2);
+}
+
+html[data-dark] .call-lines .blob {
+  color: var(--ink);
+}
+
+html[data-dark][data-focus] .ws {
+  background: var(--paper);
+}
+
+html[data-dark] .focus-line button,
+html[data-dark] .focus-end,
+html[data-dark] .focus-note,
+html[data-dark] .focus-menu {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+html[data-dark] .focus-line button {
+  color: var(--ink-2);
+}
+
+html[data-dark] .focus-line button:hover {
+  border-color: var(--ink);
+  box-shadow: none;
+}
+
+html[data-dark] .focus-line button b,
+html[data-dark] .focus-menu button {
+  background: #282828;
+  color: var(--ink);
+}
+
+html[data-dark] .focus-menu button:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+/* ---------- Learn game, quizzes & StudyPanel ---------- */
+
+html[data-dark] .unit {
+  box-shadow: 0 4px 0 color-mix(in oklch, var(--unit) 55%, #000000);
+}
+
+html[data-dark] .unit:is(:active, .pressed) {
+  box-shadow: 0 1px 0 color-mix(in oklch, var(--unit) 55%, #000000);
+}
+
+html[data-dark] .unit-test {
+  background: rgb(0 0 0 / 0.28);
+}
+
+html[data-dark] .journey-hard-switch {
+  background: #2c2c2c;
+  border-color: #3c3c3c;
+}
+
+html[data-dark] .journey-hard-switch.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+html[data-dark] .journey-hard-knob {
+  background: #f2f2f2;
+  box-shadow: none;
+}
+
+html[data-dark] .journey-star,
+html[data-dark] .journey-heart.lost {
+  color: #383838;
+}
+
+html[data-dark] .quiz-opt {
+  background: var(--paper-2);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+html[data-dark] .quiz-opt:hover:not(:disabled) {
+  box-shadow: 0 0 0 1.5px var(--accent-strong);
+}
+
+html[data-dark] .quiz-opt.right {
+  background: #152b1e;
+  box-shadow: 0 0 0 2px #4dc47c;
+}
+
+html[data-dark] .quiz-opt.wrong {
+  background: #301715;
+  box-shadow: 0 0 0 2px var(--danger);
+}
+
+html[data-dark] .journey-opt,
+html[data-dark] .journey-opt:hover:not(:disabled),
+html[data-dark] .journey-opt.right,
+html[data-dark] .journey-opt.wrong {
+  box-shadow: none;
+}
+
+html[data-dark] .journey-opt.right,
+html[data-dark] .journey-feedback.right {
+  background: #152b1e;
+  border-color: #4dc47c;
+}
+
+html[data-dark] .journey-opt.wrong,
+html[data-dark] .journey-feedback.wrong {
+  background: #301715;
+  border-color: var(--danger);
+}
+
+html[data-dark] .journey-delta.up {
+  color: #5fd38d;
+}
+
+/* StudyPanel (flashcards & board quiz modal) */
+
+html[data-dark] .study-panel {
+  background: #181818;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-dark] .study-panel::backdrop {
+  background: rgb(0 0 0 / 0.72);
+}
+
+html[data-dark] .study-panel button {
+  background: var(--paper-2);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-dark] .study-panel button:focus-visible {
+  outline-color: var(--ink);
+}
+
+html[data-dark] .study-flip:focus-visible .study-face {
+  border-color: var(--ink);
+}
+
+html[data-dark] .study-panel .study-primary {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+html[data-dark] .study-choices b {
+  background: #2a2a2a;
+  color: var(--ink);
+}
+
+html[data-dark] .study-choices [data-mark="right"] {
+  --mark: #5fd38d;
+  background: #152b1e;
+  color: var(--ink);
+  border-color: var(--mark);
+}
+
+html[data-dark] .study-choices [data-mark="wrong"] {
+  --mark: #ff6b57;
+  background: #301715;
+  color: var(--ink);
+  border-color: var(--mark);
+}
+
+html[data-dark] .study-choices [data-mark] b {
+  color: #121212;
+  background: var(--mark);
+}
+
+html[data-dark] .study-stack:not([data-layers="1"])::after,
+html[data-dark] .study-stack[data-layers="3"]::before,
+html[data-dark] .study-face {
+  background: var(--paper-2);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  html[data-dark] .study-panel button:enabled:not(.study-primary, .study-flip):hover {
+    background: #282828;
+  }
+
+  html[data-dark] .study-choices button:enabled:hover,
+  html[data-dark] .study-flip:hover .study-face {
+    border-color: var(--ink-2);
+  }
+}
+
+/* ---------- Task tick marks & strikethrough ink ---------- */
+
+html[data-dark] body span.task-ink {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 7' preserveAspectRatio='none'%3E%3Cpath d='M1 4.9 Q40 2 68 3 T119 2.1' stroke='%23f2f2f2' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+@media (forced-colors: none) {
+  html[data-dark] .ws-side .src-due-item input[type="checkbox"] {
+    border-color: #666662;
+  }
+
+  html[data-dark] .ws-side .src-due-item input:checked {
+    border-color: var(--ink);
+  }
+
+  html[data-dark] .src-due-item input::before {
+    background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M4 9l3 3 6-7' fill='none' stroke='%23121212' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}
+
+html[data-dark] .work-page .done-ring {
+  border-color: #555552;
+  background: #1c1c1c;
+}
+
+html[data-dark] .work-page .done-ring.on,
+html[data-dark] .work-page .done-ring:hover {
+  border-color: var(--ink);
+}
+
+html[data-dark] .work-page .done-ring-fill {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ---------- My work & calendar ---------- */
+
+html[data-dark] .work-page {
+  --work-ink: var(--ink);
+  --work-blue: var(--accent);
+  --work-stone: #1c1c1c;
+  --work-cool: color-mix(in oklch, var(--accent) 11%, #1a1a1a);
+  --work-cool-ink: color-mix(in oklch, var(--accent-strong) 50%, var(--ink-2));
+}
+
+html[data-dark] .work-quick-submit:disabled {
+  background: #3a3a3a;
+  color: var(--ink-2);
+  opacity: 0.7;
+}
+
+html[data-dark] .work-today {
+  border: 1px solid color-mix(in oklch, var(--accent) 22%, #2c2c2c);
+}
+
+html[data-dark] .work-plan-row,
+html[data-dark] .work-today-empty,
+html[data-dark] .work-more-btn {
+  background: #23252f;
+  border: 1px solid #303340;
+  box-shadow: none;
+}
+
+html[data-dark] .work-plan-row:hover,
+html[data-dark] .work-plan-row.is-next,
+html[data-dark] .work-up-row:hover {
+  box-shadow: none;
+}
+
+html[data-dark] .work-plan-row.is-next {
+  border-color: color-mix(in oklch, var(--accent-strong) 45%, #303340);
+}
+
+html[data-dark] .work-start-btn {
+  background: #1c1e26;
+  border-color: #363946;
+  color: var(--ink);
+}
+
+html[data-dark] .work-start-btn:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+html[data-dark] .work-start-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+html[data-dark] .work-done-list li {
+  background: #1f222b;
+}
+
+html[data-dark] .work-upcoming {
+  border: 1px solid var(--line);
+}
+
+html[data-dark] .work-up-row {
+  background: #242424;
+  border: 1px solid #2f2f2f;
+}
+
+html[data-dark] .work-date-block {
+  background: #1a1a1a;
+}
+
+html[data-dark] .work-date-block.late {
+  background: #331917;
+  color: var(--danger);
+}
+
+html[data-dark] .work-kind-pill {
+  background: #1a1a1a;
+  color: var(--ink);
+}
+
+html[data-dark] .work-kind-pill.kind-test {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+html[data-dark] .work-kind-pill.kind-exam,
+html[data-dark] .work-kind-pill.kind-halfyearly {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+html[data-dark] .work-cal-section {
+  background: #181818;
+  border-color: var(--line);
+}
+
+html[data-dark] .work-cal-toggle {
+  background: #242424;
+  border-color: #343434;
+}
+
+html[data-dark] .work-cal-toggle:hover {
+  background: #2c2c2c;
+  border-color: var(--ink);
+}
+
+html[data-dark] .work-icon-btn,
+html[data-dark] .work-today-jump {
+  background: #222222;
+  border-color: #343434;
+}
+
+html[data-dark] .work-icon-btn:hover {
+  background: #2c2c2c;
+}
+
+html[data-dark] .work-weekdays {
+  border-bottom-color: #383838;
+}
+
+html[data-dark] .work-day {
+  background: #181818;
+  border-right-color: var(--line);
+}
+
+html[data-dark] .work-day:hover {
+  background: #202020;
+}
+
+html[data-dark] .work-day.outside {
+  background: #141414;
+}
+
+html[data-dark] .work-day.outside .work-day-num {
+  color: #5a5a56;
+}
+
+html[data-dark] .work-day.is-today {
+  background: color-mix(in oklch, var(--accent) 14%, #181818);
+  box-shadow: inset 0 3px 0 var(--accent-strong);
+}
+
+html[data-dark] .work-day.is-today:hover {
+  background: color-mix(in oklch, var(--accent) 20%, #181818);
+}
+
+html[data-dark] .work-study-dot,
+html[data-dark] .work-legend-study,
+html[data-dark] .work-strip-dots .dot-study {
+  background: var(--accent-strong);
+}
+
+html[data-dark] .work-study-dot.done {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--accent-strong);
+}
+
+html[data-dark] .work-ev {
+  background: #252525;
+  color: var(--ink);
+}
+
+html[data-dark] .work-ev:hover {
+  background: #303030;
+}
+
+html[data-dark] .work-ev.kind-test {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+html[data-dark] .work-ev.kind-exam,
+html[data-dark] .work-ev.kind-halfyearly {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+html[data-dark] .work-ev.kind-exam:hover,
+html[data-dark] .work-ev.kind-halfyearly:hover {
+  background: #d8d8d8;
+}
+
+html[data-dark] .work-span-bar {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+html[data-dark] .work-span-bar.kind-test {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+html[data-dark] .work-span-bar.kind-homework,
+html[data-dark] .work-span-bar.kind-custom {
+  background: #2a2a2a;
+  color: var(--ink);
+}
+
+html[data-dark] .work-agenda-row {
+  background: #242424;
+}
+
+html[data-dark] .work-agenda-row.is-study {
+  background: #1f1f1f;
+}
+
+html[data-dark] .work-other-row {
+  background: #242424;
+}
+
+html[data-dark] .work-dialog::backdrop {
+  background: rgb(0 0 0 / 0.62);
+}
+
+html[data-dark] .work-drawer-inner,
+html[data-dark] .work-sheet-inner {
+  background: #181818;
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+html[data-dark] .work-drawer-card,
+html[data-dark] .work-study-row,
+html[data-dark] .work-drawer-empty,
+html[data-dark] .work-blob-toggle {
+  background: #222222;
+}
+
+html[data-dark] .work-drawer-card.is-focused,
+html[data-dark] .work-blob-toggle.on {
+  background: var(--work-cool);
+  box-shadow: inset 0 0 0 1.5px var(--accent-strong);
+}
+
+html[data-dark] .work-drawer-blob {
+  background: #181818;
+}
+
+html[data-dark] .work-close-btn,
+html[data-dark] .work-cancel-btn {
+  background: #282828;
+  color: var(--ink);
+}
+
+html[data-dark] .work-close-btn:hover,
+html[data-dark] .work-cancel-btn:hover {
+  background: #343434;
+}
+
+html[data-dark] .work-tiny-del:hover {
+  background: #323232;
+}
+
+html[data-dark] .work-pick-chip {
+  background: #242424;
+  color: var(--ink);
+}
+
+html[data-dark] .work-pick-chip.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+html[data-dark] .work-input {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+/* ---------- Profile (player card keeps its own colours) ---------- */
+
+html[data-dark] .profile .profile-hero[data-card="ink"] .player-card {
+  outline: 1px solid #333333;
+}
+
+html[data-dark] .card-swatch {
+  background: var(--paper-2);
+  border-color: var(--line);
+  color: var(--ink-2);
+}
+
+html[data-dark] .card-swatch:hover,
+html[data-dark] .card-swatch[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+html[data-dark] .card-swatch[aria-pressed="true"] {
+  border-color: var(--ink);
+}
+
+html[data-dark] .card-swatch span {
+  border-color: rgb(255 255 255 / 0.18);
+}
+
+html[data-dark] .card-ink span {
+  outline-color: #555555;
+}
+
+html[data-dark] .stats div {
+  background: var(--paper-2);
+}
+
+html[data-dark] .rating-ink.tier-bronze {
+  color: #e69b63;
+}
+
+html[data-dark] .rating-ink.tier-silver {
+  color: #b8c4d9;
+}
+
+html[data-dark] .rating-ink.tier-gold {
+  color: #ffd43b;
+}
+
+html[data-dark] .rating-ink.tier-special {
+  color: #c8f042;
+}
+
+html[data-dark] .profile-delta {
+  background: #2a2a2a;
+  color: var(--ink-2);
+}
+
+html[data-dark] .profile-delta.up {
+  background: #172e20;
+  color: #6be09a;
+}
+
+html[data-dark] .profile-delta.down {
+  background: #331917;
+  color: var(--danger);
+}
+
+html[data-dark] .grade-row li {
+  background: var(--paper-2);
+}
+
+html[data-dark] .grade-row li.next {
+  background: none;
+}
+
+html[data-dark] .grade-row li.next em {
+  color: oklch(from var(--sub) 0.78 min(c, 0.16) h);
+}
+
+html[data-dark] .grade-row input {
+  background: var(--paper-2);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-dark] .grade-dot {
+  stroke: var(--paper);
+}
+
+html[data-dark] .grade-dot.guess {
+  fill: var(--paper);
+}
+
+html[data-dark] .more-toggle i {
+  background: #3a3a3a;
+}
+
+html[data-dark] .more-toggle i::after {
+  background: #f2f2f2;
+}
+
+/* ---------- Customise Blob (wardrobe) ---------- */
+
+html[data-dark] .bs::before {
+  background: var(--paper);
+}
+
+html[data-dark] .bs-btn {
+  background: var(--paper-2);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-dark] .bs-ok {
+  background: var(--ink);
+  color: var(--paper);
+  border: 0;
+}
+
+html[data-dark] .bs-name,
+html[data-dark] .bs-tile,
+html[data-dark] .bs-row {
+  background: var(--paper-2);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+html[data-dark] .bs-name:focus {
+  box-shadow: 0 0 0 2px var(--accent-strong);
+}
+
+html[data-dark] .bs-tabs {
+  border-bottom-color: var(--line);
+}
+
+html[data-dark] .bs-tabs button {
+  color: var(--ink-2);
+}
+
+html[data-dark] .bs-tabs button[aria-selected=true] {
+  color: var(--ink);
+}
+
+html[data-dark] .bs-swatch[aria-pressed=true]::before {
+  border-color: var(--ink);
+}
+
+@media (hover: hover) {
+  html[data-dark] .wardrobe .bs-tile:hover {
+    background: #262626;
+  }
+}
+
+/* ---------- Onboarding ---------- */
+
+html[data-dark] .onb {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+html[data-dark] .onb-name {
+  background: transparent;
+  border-bottom-color: #3a3a3a;
+  color: var(--ink);
+}
+
+html[data-dark] .onb-name::selection {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+html[data-dark] .onb .onb-link {
+  color: var(--ink-2);
+}
+
+html[data-dark] .onb-screen-notes .onb-link:first-of-type {
+  color: var(--ink);
+}
+
+html[data-dark] .onb-dots i {
+  background: #3a3a3a;
+}
+
+html[data-dark] .onb-dots b {
+  background: var(--accent-strong);
+}
+
+html[data-dark] .onb .bs-swatch[aria-pressed=true]::before {
+  border-color: var(--ink);
+}
+
+html[data-dark] .onb .bs-tabs button[aria-selected=true] {
+  border-color: var(--ink);
+}
+
+html[data-dark] .onb .bs-tile {
+  background: var(--paper-2);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+html[data-dark] .onb .bs-tile.on::after {
+  border-color: var(--ink);
+}
+
+html[data-dark] .onb-drop {
+  border-color: #444444;
+  color: var(--ink-2);
+}
+
+html[data-dark] .onb-drop b,
+html[data-dark] .onb-opts b,
+html[data-dark] .onb-how b,
+html[data-dark] .onb .filing b {
+  color: var(--ink);
+}
+
+html[data-dark] .onb-opts > * {
+  color: var(--ink-2);
+}
+
+html[data-dark] .onb-opts button {
+  background: var(--paper-2);
+  color: var(--ink-2);
+}
+
+html[data-dark] .onb-paste {
+  background: var(--paper-2);
+  color: var(--ink);
+  border-color: #3a3a3a;
+}
+
+html[data-dark] .onb-how {
+  color: var(--ink-2);
+}
+
+html[data-dark] .onb-how li:last-child {
+  color: var(--ink-3);
+}
+
+@media (hover: hover) {
+  html[data-dark] .onb-sound:hover,
+  html[data-dark] .onb-back:hover,
+  html[data-dark] .onb .bs-tile:hover,
+  html[data-dark] .onb-opts button:hover,
+  html[data-dark] .onb-drop:hover {
+    background: #242424;
+  }
+
+  html[data-dark] .onb-link:hover {
+    color: var(--ink);
+  }
+}
+
+/* ---------- Parent view & Link a parent ---------- */
+
+html[data-dark] .parent-page {
+  background: var(--paper);
+  color: var(--ink);
+  --parent-ink: var(--ink);
+  --parent-blue: var(--accent);
+  --parent-stone: #1c1c1c;
+  --parent-cool: color-mix(in oklch, var(--accent) 14%, #1c1c1c);
+}
+
+html[data-dark] .parent-bar {
+  background: var(--paper);
+  border-bottom-color: var(--line);
+}
+
+html[data-dark] .parent-brand,
+html[data-dark] .parent-head h1,
+html[data-dark] .parent-section h2,
+html[data-dark] .parent-chat-log p,
+html[data-dark] .parent-week dd,
+html[data-dark] .parent-cal-month,
+html[data-dark] .parent-cal-clear,
+html[data-dark] .parent-cal-title,
+html[data-dark] .parent-enter h1,
+html[data-dark] .parent-code-input,
+html[data-dark] .parent-link-head h3,
+html[data-dark] .parent-link-code,
+html[data-dark] .parent-link-addr strong {
+  color: var(--ink);
+}
+
+html[data-dark] .parent-btn,
+html[data-dark] .parent-idea,
+html[data-dark] .parent-ask,
+html[data-dark] .parent-cal-step,
+html[data-dark] .parent-cal-cell,
+html[data-dark] .parent-link-btn.ghost,
+html[data-dark] .parent-link-btn.danger {
+  background: var(--paper-2);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-dark] .parent-link-btn.danger {
+  color: var(--danger);
+}
+
+html[data-dark] .parent-btn:hover,
+html[data-dark] .parent-ask button,
+html[data-dark] .parent-code-go,
+html[data-dark] .parent-link-btn,
+html[data-dark] .parent-cal-cell.is-selected,
+html[data-dark] .parent-bar-tooltip {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+html[data-dark] .parent-idea:hover,
+html[data-dark] .parent-ask:focus-within,
+html[data-dark] .parent-cal-step:hover,
+html[data-dark] .parent-cal-cell.is-today,
+html[data-dark] .parent-link-btn.ghost:hover {
+  border-color: var(--ink);
+}
+
+html[data-dark] .parent-ask input {
+  color: var(--ink);
+}
+
+html[data-dark] .parent-code-input {
+  border-bottom-color: var(--ink);
+}
+
+html[data-dark] .parent-cal-marks i.is-deadline,
+html[data-dark] .parent-cal-dot.is-deadline {
+  background: var(--ink);
+}
+
+html[data-dark] .parent-cal-marks i.is-study,
+html[data-dark] .parent-cal-dot.is-study {
+  border-color: var(--ink);
+  background: var(--paper-2);
+}
+
+html[data-dark] .parent-cal-cell.is-selected .parent-cal-marks i.is-deadline {
+  background: var(--paper);
+}
+
+html[data-dark] .parent-cal-cell.is-selected .parent-cal-marks i.is-study {
+  border-color: var(--paper);
+  background: var(--ink);
+}
+
+html[data-dark] .parent-link-block {
+  background: var(--paper-2);
+  border-color: var(--line);
+}
+
+html[data-dark] .parent-bar-col:hover,
+html[data-dark] .parent-bar-col:focus-visible {
+  background: color-mix(in oklch, var(--accent) 18%, #1c1c1c);
+}
+
+html[data-dark] .parent-grade-stat.is-next .parent-grade-num em {
+  background: color-mix(in oklch, var(--sub) 22%, #1c1c1c);
+  color: oklch(from var(--sub) 0.78 min(c, 0.16) h);
+}
+
+html[data-dark] .parent-trend.trend-up {
+  background: #172e20;
+  color: #6be09a;
+}
+
+html[data-dark] .parent-trend.trend-down {
+  background: #331917;
+  color: var(--danger);
+}
+
+html[data-dark] .parent-grade-dot {
+  stroke: var(--paper);
+}
+
+html[data-dark] .parent-grade-dot.guess {
+  fill: var(--paper);
+}
+
+/* ---------- Dark + High contrast combo ---------- */
+
+html[data-dark][data-contrast] {
+  --ink: #ffffff;
+  --ink-2: #d4d4d4;
+  --ink-3: #b0b0b0;
+  --line: #5c5c5c;
+}
+
+html[data-dark][data-contrast] .topbar {
+  border-bottom-color: #707070;
+}
+
+html[data-dark][data-contrast] .topbar-pills {
+  background: #1c1c1c;
+  border-color: #707070;
+}
+
+html[data-dark][data-contrast] .corner-blob-badge {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px #ffffff;
+}
+
+html[data-dark][data-contrast] .ws-side {
+  background: #161616;
+  box-shadow: 0 0 0 1.5px #707070;
+}
+
+html[data-dark][data-contrast] .chip,
+html[data-dark][data-contrast] .composer,
+html[data-dark][data-contrast] .more-toggle {
+  box-shadow: inset 0 0 0 1px #707070;
+}

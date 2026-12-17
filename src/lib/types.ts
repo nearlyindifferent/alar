@@ -101,6 +101,7 @@ export interface Settings {
   onboarded: boolean
   look?: BlobLook // Blob's cosmetics; missing means DEFAULT_LOOK
   a11y?: { large?: boolean; contrast?: boolean; calm?: boolean } // Profile, More options: large text, high contrast, reduce motion
+  dark?: boolean
   card?: CardStyle // player card look; missing means the tier colour
 }
 
