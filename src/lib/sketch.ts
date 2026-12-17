@@ -1,3 +1,5 @@
+import { plainMaths } from '../anim/boardHand'
+import type { Diagram } from './blob'
 /** Blob drawing by hand: the AI describes a picture in a 0-100 box (x right, y down), and we turn it into
  * hand-drawn board elements. Pictures are for things boxes and arrows cannot show: a graph of y = x^2, a
  * triangle with its angles, a cell, a circuit, a heart. */
@@ -53,7 +55,7 @@ export function drawingSkeleton(d: Drawing, x: number, y: number, size = 380): R
   const ink = (c?: string) => INKS[c ?? 'blue']
   const base = (c?: string) => ({ strokeColor: ink(c), strokeWidth: 2, roughness: 1 })
   return d.parts.map((p) => {
-    if (p.kind === 'text') return { type: 'text', x: X(p.x) - (p.anchor ? p.text.length * (p.anchor === 'end' ? 8.6 : 4.3) : 0), y: Y(p.y) - 10, text: p.text, fontSize: 16, strokeColor: ink(p.color) }
+    if (p.kind === 'text') { const t = plainMaths(p.text); return { type: 'text', x: X(p.x) - (p.anchor ? t.length * (p.anchor === 'end' ? 8.6 : 4.3) : 0), y: Y(p.y) - 10, text: t, fontSize: 16, strokeColor: ink(p.color) } }
     if (p.kind === 'circle') { const ry = p.ry ?? p.r; return { type: 'ellipse', x: X(p.x - p.r), y: Y(p.y - ry), width: 2 * p.r * s, height: 2 * ry * s, ...base(p.color) } }
     if (p.kind === 'rect') return { type: 'rectangle', x: X(p.x), y: Y(p.y), width: p.w * s, height: p.h * s, ...base(p.color) }
     const pts = p.closed ? [...p.points, p.points[0]] : p.points
@@ -153,4 +155,18 @@ export function svgDrawing(source: string): Drawing | undefined {
   } finally {
     svg.remove()
   }
+}
+
+/** Each box's row in a top-to-bottom flow: one below the lowest box pointing at it. Null if the arrows loop. */
+export function flowLevels(d: Diagram): number[] | null {
+  const idx = new Map(d.nodes.map((n, i) => [n.id, i]))
+  const into = d.nodes.map(() => 0), level = d.nodes.map(() => 0)
+  const edges = d.edges.map((e) => [idx.get(e.from)!, idx.get(e.to)!]).filter(([a, b]) => a !== undefined && b !== undefined && a !== b)
+  edges.forEach(([, b]) => into[b]++)
+  const queue = into.flatMap((n, i) => (n ? [] : [i]))
+  for (let done = 0; done < queue.length; done++) {
+    const a = queue[done]
+    for (const [f, b] of edges) if (f === a) { level[b] = Math.max(level[b], level[a] + 1); if (--into[b] === 0) queue.push(b) }
+  }
+  return queue.length === d.nodes.length ? level : null
 }

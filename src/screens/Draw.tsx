@@ -9,7 +9,7 @@ import { BLOB_INK, fit, handFont, plainMaths, YOU_INK } from '../anim/boardHand'
 import { currentQuiz, markElements, markingRequest, quizButtons, quizElements, quizzesOn, readMarks } from '../anim/boardQuiz'
 import '../anim/board.css'
 import { askBoard, makePicture, type Card, type Diagram } from '../lib/blob'
-import { drawingSkeleton, INKS, type Drawing } from '../lib/sketch'
+import { drawingSkeleton, flowLevels, INKS, type Drawing } from '../lib/sketch'
 import { setState, uid, useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
 import { logFocus } from '../lib/actions'
@@ -93,11 +93,20 @@ export function answerElements(text: string, diagram: Diagram | undefined, x: nu
     const index = (nid: string) => diagram.nodes.findIndex((n) => n.id === nid)
     const degree = diagram.nodes.map((n) => diagram.edges.filter((e) => e.from === n.id || e.to === n.id).length)
     const hub = degree.indexOf(Math.max(...degree))
-    // One box linked to three or more (a cell and its parts): the hub sits in the middle with the rest in a ring.
-    // Otherwise rows of 3 that snake (the second row runs right to left), so a chain of steps wraps straight down.
-    const ring = degree[hub] >= 3 && diagram.nodes.length <= 9
+    // One box linked to all the others (a cell and its parts): the hub sits in the middle with the rest in a ring.
+    // A flow (links all one way, like split -> parts -> answer): top to bottom, each step on its own row, so no
+    // arrow runs through a box. Anything else: rows of 3 that snake, so a chain of steps wraps straight down.
+    const ring = degree[hub] >= 3 && diagram.nodes.length <= 9 && degree[hub] === diagram.edges.length
+    const level = !ring ? flowLevels(diagram) : null
+    const rows = level && Math.max(...level) > 0 ? level.reduce<number[][]>((r, l, i) => ((r[l] ??= []).push(i), r), []) : null
+    const flow = rows && rows.every((r) => r.length <= 4) ? rows : null
+    const widest = flow ? Math.max(...flow.map((r) => r.length)) : 0
     const others = diagram.nodes.map((_, i) => i).filter((i) => i !== hub)
     const at = (i: number) => {
+      if (flow) {
+        const r = level![i], row = flow[r], FG = 70
+        return { x: x + ((widest - row.length) * (W + FG)) / 2 + row.indexOf(i) * (W + FG), y: top + r * (H + 110) }
+      }
       if (ring) {
         const cx = x + RX + W / 2, cy = top + RY + H / 2
         if (i === hub) return { x: cx - W / 2, y: cy - H / 2 }
@@ -107,7 +116,7 @@ export function answerElements(text: string, diagram: Diagram | undefined, x: nu
       const row = Math.floor(i / PER_ROW), col = row % 2 ? PER_ROW - 1 - (i % PER_ROW) : i % PER_ROW
       return { x: x + col * (W + GAP), y: top + row * (H + ROW_GAP) }
     }
-    diagram.nodes.forEach((n, i) => sk.push({ type: 'rectangle', id: id(n.id), ...at(i), width: W, height: H, strokeColor: BLOB_INK, backgroundColor: '#eef1ff', fillStyle: 'solid', roundness: { type: 3 }, label: { text: n.label, fontSize: 18, strokeColor: BLOB_INK } }))
+    diagram.nodes.forEach((n, i) => sk.push({ type: 'rectangle', id: id(n.id), ...at(i), width: W, height: H, strokeColor: BLOB_INK, backgroundColor: '#eef1ff', fillStyle: 'solid', roundness: { type: 3 }, label: { text: plainMaths(n.label), fontSize: 18, strokeColor: BLOB_INK } }))
     diagram.edges.forEach((e) => {
       // Each arrow runs along the line between the two box centres, from one box's edge to the other's,
       // with a little air at both ends, so it never crosses a box.
@@ -117,7 +126,7 @@ export function answerElements(text: string, diagram: Diagram | undefined, x: nu
       const ux = dx / len, uy = dy / len
       const from = { x: a.x + W / 2 + ux * edge, y: a.y + H / 2 + uy * edge }
       const span = len - 2 * edge
-      sk.push({ type: 'arrow', x: from.x, y: from.y, width: ux * span, height: uy * span, strokeColor: BLOB_INK, start: { id: id(e.from) }, end: { id: id(e.to) }, ...(e.label ? { label: { text: e.label, fontSize: 14 } } : {}) })
+      sk.push({ type: 'arrow', x: from.x, y: from.y, width: ux * span, height: uy * span, strokeColor: BLOB_INK, start: { id: id(e.from) }, end: { id: id(e.to) }, ...(e.label ? { label: { text: plainMaths(e.label), fontSize: 14 } } : {}) })
     })
   }
   return fit(convertToExcalidrawElements(sk as never))
