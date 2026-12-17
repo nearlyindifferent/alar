@@ -630,3 +630,38 @@ html[data-dark] .widgets { --w-accent: var(--accent-strong); }
 .widget-spark-dot.is-last { fill: var(--w-accent); }
 .widget-check.on { background: var(--w-accent); border-color: var(--w-accent); }
 .widget-num { font-size: clamp(42px, 2vw + 18px, 52px); }
+
+/* ---------- Bold widgets (18 Dec 2026): house-black cards, one huge number, Blob's colour as the only bright accent ----------
+   The card redefines the ink tokens so every existing rule inside it reads light-on-black in both themes. */
+.widget-card {
+  --ink: #f4f4f2; --ink-2: #a7a7a2; --ink-3: #6b6b67; --line: #2a2a28; --paper: #111; --paper-2: #1b1b1a;
+  --w-accent: oklch(from var(--accent) max(l, 0.66) c h);
+  background: #111; color: var(--ink); border: 0; border-radius: 28px; padding: 20px 22px 22px; min-height: 196px;
+}
+html[data-dark] .widget-card { background: #1b1b1a; --paper-2: #242423; }
+.widget-card.is-dragging { background: #000; outline: 2px solid var(--w-accent); }
+.widget-title { color: var(--ink-2); }
+.widget-num { font-size: clamp(52px, 2.6vw + 22px, 68px); font-weight: 600; letter-spacing: -0.06em; color: var(--ink); }
+.widget-stat[data-soon] .widget-num { color: var(--w-accent); }
+.widget-unit, .widget-caption { color: var(--ink-2); }
+.widget-remove:hover { background: #2a2a28; }
+
+/* This week: one segment per task, lit when done */
+.widget-progress { display: flex; gap: 4px; margin: 10px 0 12px; }
+.widget-progress i { flex: 1; height: 6px; border-radius: 99px; background: #2e2e2c; }
+.widget-progress i.on { background: var(--w-accent); }
+.widget-check { border-color: #4a4a47; }
+
+/* Study time: tall pill bars on a dim track, today lit */
+.widget-bars { gap: 8px; }
+.widget-bar-track { width: min(100%, 22px); height: 84px; border: 0; border-radius: 99px; background: #262624; }
+.widget-bar-fill { border-radius: 99px; background: color-mix(in oklch, var(--w-accent) 45%, #262624); }
+.widget-bar-col.is-today .widget-bar-fill { background: var(--w-accent); }
+.widget-bar-day { color: var(--ink-3); }
+.widget-bar-col.is-today .widget-bar-day { color: var(--ink); }
+
+/* Marks: a bolder line */
+.widget-spark-line { stroke-width: 2.6; }
+.widget-spark-axis { stroke: #2e2e2c; }
+.widget-spark-dot { fill: #111; }
+html[data-dark] .widget-spark-dot { fill: #1b1b1a; }

@@ -432,3 +432,9 @@ html[data-calm] .corner-blob:hover,
 html[data-calm] .corner-blob:active {
   transform: none;
 }
+
+/* Keep page content clear of the big corner Blob (about 210px wide) on desktop: the right gutter never drops below it. */
+@media (min-width: 721px) {
+  .home-shell .subjects { padding-right: max(24px, 8.333%, calc((100% - 1200px) / 2), 230px); }
+  .home-shell .tips { right: max(24px, 8.333%, calc((100% - 1200px) / 2), 230px); }
+}

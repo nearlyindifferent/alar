@@ -905,3 +905,15 @@ html[data-call] .tabs, html[data-call] .rail, html[data-call] .board-chips { dis
 .dict-stop { color: var(--ink); background: var(--paper-2); }
 .dict-cancel { color: var(--ink-2); }
 @media (prefers-reduced-motion: reduce) { .waveform i { transition: none; } }
+
+/* Subject cards wear their folder colour: a soft tint of it, picked automatically from the subject's colour. */
+.subject-card[data-subject], .subjects-grid .subject-make { background: color-mix(in oklch, var(--subj) 11%, #fff); }
+.subject-card[data-subject]:hover { background: color-mix(in oklch, var(--subj) 16%, #fff); }
+html[data-dark] .subject-card[data-subject], html[data-dark] .subject-make { background: color-mix(in oklch, var(--subj) 20%, #191919); }
+html[data-dark] .subject-card[data-subject]:hover { background: color-mix(in oklch, var(--subj) 27%, #191919); }
+
+/* New subject form: natural height (not the 4:3 card box, which cut off Cancel and Create), small folder, colours in an even 4 x 2 grid. */
+.subjects-grid .subject-make { aspect-ratio: auto; }
+.subject-make .subject-icon { width: 56px; }
+.subject-make .subj-colors { display: grid; grid-template-columns: repeat(4, 28px); justify-content: space-between; gap: 10px; width: 100%; }
+.subject-make .subj-colors button { width: 28px; height: 28px; }

@@ -328,6 +328,9 @@ function WeekBody({ state, now }: { state: AppState; now: number }) {
         <strong className="widget-num" data-count="">{open}</strong>
         <span className="widget-unit">{open === 1 ? 'task' : 'tasks'} left</span>
       </div>
+      <div className="widget-progress" role="img" aria-label={`${items.length - open} of ${items.length} done`}>
+        {items.map((t) => <i key={t.id} className={t.done ? 'on' : ''} />)}
+      </div>
       <ul className="widget-list">
         {shown.map((t) => (
           <li key={t.id} className={`widget-row widget-week-row${t.done ? ' is-done' : ''}`}>

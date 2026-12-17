@@ -17,14 +17,14 @@ export function Subjects({ onOpen }: { onOpen: (id: string, card: HTMLElement) =
       <div className="subjects-grid">
         {s.subjects.map((x) => {
           return (
-            <button key={x.id} data-subject={x.id} className="subject-card" onClick={(e) => onOpen(x.id, e.currentTarget)}>
+            <button key={x.id} data-subject={x.id} className="subject-card" style={{ ["--subj" as string]: accent(x.color) }} onClick={(e) => onOpen(x.id, e.currentTarget)}>
               <span className="subject-icon" style={{ color: accent(x.color) }}><FileGlyph kind="folder" /></span>
               <b>{x.name}</b>
             </button>
           )
         })}
         {make ? (
-          <form className="subject-card subject-make" onSubmit={(e) => { e.preventDefault(); if (make.name.trim()) { onOpen(addSubject(make.name, make.color), e.currentTarget); setMake(null) } }}>
+          <form className="subject-card subject-make" style={{ ["--subj" as string]: accent(make.color) }} onSubmit={(e) => { e.preventDefault(); if (make.name.trim()) { onOpen(addSubject(make.name, make.color), e.currentTarget); setMake(null) } }}>
             <span className="subject-icon" style={{ color: accent(make.color) }}><FileGlyph kind="folder" /></span>
             <input autoFocus value={make.name} onChange={(e) => setMake({ ...make, name: e.target.value })} placeholder="Subject name" aria-label="Subject name" maxLength={30} />
             <div className="subj-colors">
