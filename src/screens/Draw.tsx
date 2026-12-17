@@ -20,6 +20,8 @@ import { logFocus } from '../lib/actions'
 import { answerXp } from '../lib/journey'
 import { canListen, listen, say } from '../lib/voice'
 import { ArrowUp } from '../components/icons'
+import { VoiceMode } from '../components/VoiceMode'
+import { pitchCommand } from '../lib/live'
 import type { Source } from '../lib/types'
 
 type El = { id: string; type: string; text?: string; x: number; y: number; width: number; height: number; isDeleted?: boolean }
@@ -265,6 +267,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   // Talking to Blob: speak, the words appear in the box, then Blob answers on the board and out loud.
   const [hearing, setHearing] = useState<(() => void) | null>(null)
   const [micError, setMicError] = useState('')
+  const [calling, setCalling] = useState(false) // talking with Blob out loud
   const talk = () => {
     if (hearing) return hearing()
     setMicError('')
@@ -647,32 +650,40 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
             {locks.length > 0 && <button className="chip" onClick={() => void markQuiz()}>Mark my quiz</button>}
           </div>
         )}
-        <form className="composer" onSubmit={(e) => { e.preventDefault(); void ask(q) }}>
+        <form className="composer" onSubmit={(e) => {
+          e.preventDefault()
+          const pitch = pitchCommand(q)
+          if (pitch) { setMicError(pitch); setQ(''); return }
+          void ask(q)
+        }}>
           <span className="board-blob" ref={motion.home}><LiquidBlob mood={busy ? 'thinking' : 'idle'} size={44} compact expressive longQuestion={q.length >= 72} /></span>
+          <span className="focus-pick plus-pick">
+            <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="More" title="Focus mode and sound">
+              {I('M12 5v14M5 12h14')}
+            </button>
+            {picking && (
+              <span className="plus-menu" role="menu">
+                {!focus && <>
+                  <small>Focus on this board for</small>
+                  <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); setFocus({ planned: m, studied: 0, away: 0 }) }}>{m} min</button>)}</span>
+                </>}
+                <button type="button" role="menuitemcheckbox" aria-checked={voice} className="plus-toggle" onClick={() => setVoice(!voice)}>Read answers aloud<span>{voice ? 'On' : 'Off'}</span></button>
+              </span>
+            )}
+          </span>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={hearing ? 'Listening...' : busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy} />
           {canListen && (
             <button type="button" className={`board-voice board-mic ${hearing ? 'on' : ''}`} onClick={talk} disabled={busy} aria-pressed={!!hearing} aria-label={hearing ? 'Stop listening' : `Talk to ${blobName}`} title={hearing ? 'Listening... tap to stop' : `Talk to ${blobName}`}>
               {I('M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3')}
             </button>
           )}
-          {!focus && (
-            <span className="focus-pick">
-              <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="Focus mode" title="Focus mode: one board, no distractions">
-                {I('M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z')}
-              </button>
-              {picking && (
-                <span className="focus-menu" role="menu">
-                  <small>Focus on this board for</small>
-                  {[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); setFocus({ planned: m, studied: 0, away: 0 }) }}>{m} min</button>)}
-                </span>
-              )}
-            </span>
-          )}
-          <button type="button" className={`board-voice ${voice ? 'on' : ''}`} onClick={() => setVoice(!voice)} aria-pressed={voice} aria-label="Read answers aloud" title="Read answers aloud">
-            {I(voice ? 'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11' : 'M4 10v4h3l5 4V6L7 10zM17 10l4 4M21 10l-4 4')}
-          </button>
-          <button className="round-send" disabled={!q.trim() || busy} aria-label="Send"><ArrowUp /></button>
+          {q.trim() || busy
+            ? <button className="round-send" disabled={!q.trim() || busy} aria-label="Send"><ArrowUp /></button>
+            : <button type="button" className="round-send voice-call" onClick={() => setCalling(true)} aria-label={`Talk with ${blobName}`} title={`Talk with ${blobName}`}>
+                {I('M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4')}
+              </button>}
         </form>
+        {calling && <VoiceMode subjectId={note.subjectId} onClose={() => setCalling(false)} />}
         <div className="warn" role="status">{markError || <>{micError && <b className="mic-error">{micError} </b>}AI can make mistakes. Check important answers.{offline && ' Last answer: offline mode.'}</>}</div>
       </div>
       {study && (
