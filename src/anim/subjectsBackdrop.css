@@ -1,0 +1,57 @@
+.subjects-backdrop {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: clip;
+  fill: color-mix(in oklch, var(--accent) 7%, var(--paper));
+}
+
+html[data-dark] .subjects-backdrop {
+  fill: color-mix(in oklch, var(--accent-strong) 7%, var(--paper));
+}
+
+@media (min-width: 1100px) {
+  .subjects-backdrop {
+    display: block;
+    /* Match .home-shell .subjects padding, including the 1200px content cap. */
+    --gutter: max(8.333%, (100% - 1200px) / 2);
+  }
+
+  .subjects-backdrop svg {
+    position: absolute;
+    left: calc(var(--gutter) / 2);
+    top: 33%;
+    transform: translate(-50%, -50%);
+    width: min(var(--gutter), 230px, 23vh);
+  }
+
+  .subjects-backdrop svg + svg {
+    left: auto;
+    right: calc(var(--gutter) / 2);
+    top: 59%;
+    transform: translate(50%, -50%);
+    width: min(var(--gutter) * .84, 170px, 15vh);
+  }
+}
+
+/* Leave room for the corner Blob on short screens. */
+@media (max-height: 800px) {
+  .subjects-backdrop svg + svg { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(html:not([data-calm])) .subjects-backdrop circle {
+    animation: subjects-drift 16s ease-in-out infinite alternate;
+  }
+
+  [inert] .subjects-backdrop circle,
+  .subjects-backdrop[data-paused] circle {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes subjects-drift {
+  to { transform: var(--drift); }
+}
