@@ -13,6 +13,8 @@ import { setState, useAlar } from '../lib/store'
 import { addNote, addSource, updateNote } from '../lib/subjects'
 import { keepFile, openFile } from '../lib/files'
 import { mergeNotes } from '../lib/combine'
+import { pitchCommand } from '../lib/live'
+import { VoiceMode } from '../components/VoiceMode'
 import { dragKey } from '../lib/nav'
 import type { Source } from '../lib/types'
 import { readFile } from '../lib/readFile'
@@ -366,7 +368,7 @@ export function Home() {
           <Learn subjectId={sub.id} onPlay={(c) => setPlaying({ chapter: c })} />
         ) : (
           <MotionPaused value={custom}>
-            <SubjectHome name={sub.name} onAsk={newBoard} onCustomise={() => setCustom(true)} />
+            <SubjectHome name={sub.name} subjectId={sub.id} onAsk={newBoard} onCustomise={() => setCustom(true)} />
           </MotionPaused>
         )}
       </main>
@@ -396,7 +398,7 @@ export function Home() {
 
 /** Opening a subject: Blob waits in the middle. Asking starts a new board with Blob's answer written on it. */
 /** The same ask bar as a board: talk to Blob, start focus, read answers aloud. Anything started here opens a new board. */
-function SubjectHome({ name, onAsk, onCustomise }: { name: string; onAsk: (t: string, spoken?: boolean, focus?: number) => void; onCustomise: () => void }) {
+function SubjectHome({ name, subjectId, onAsk, onCustomise }: { name: string; subjectId: string; onAsk: (t: string, spoken?: boolean, focus?: number) => void; onCustomise: () => void }) {
   const blobName = useAlar((s) => s.settings.blobName)
   const [text, setText] = useState('')
   const [docked, setDocked] = useState(false)
@@ -409,6 +411,8 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; onAsk: (t: st
   const [hearing, setHearing] = useState<(() => void) | null>(null)
   const [micError, setMicError] = useState('')
   const [picking, setPicking] = useState(false)
+  const [calling, setCalling] = useState(false) // talking with Blob out loud
+  const [note, setNote] = useState('')
   const toggleVoice = () => ((v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } })))(!voice)
   const talk = () => {
     if (hearing) return hearing()
@@ -430,7 +434,25 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; onAsk: (t: st
         <LiquidBlob mood="idle" size={120} expressive longQuestion={text.length >= 72} />
       </button>
       <h1>What shall we study in {name}?</h1>
-      <form className="composer" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { onAsk(text.trim()); setText('') } }}>
+      <form className="composer" onSubmit={(e) => {
+        e.preventDefault()
+        if (!text.trim()) return
+        const pitch = pitchCommand(text)
+        if (pitch) { setNote(pitch); setText(''); return }
+        onAsk(text.trim()); setText('')
+      }}>
+        <span className="focus-pick plus-pick">
+          <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="More" title="Focus mode and sound">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+          {picking && (
+            <span className="plus-menu" role="menu">
+              <small>Focus on a new board for</small>
+              <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); onAsk(text.trim(), false, m) }}>{m} min</button>)}</span>
+              <button type="button" role="menuitemcheckbox" aria-checked={voice} className="plus-toggle" onClick={toggleVoice}>Read answers aloud<span>{voice ? 'On' : 'Off'}</span></button>
+            </span>
+          )}
+        </span>
         <span className="ask-seat" aria-hidden />
         <input autoFocus value={text} onChange={(e) => type(e.target.value)} onBlur={() => { if (!text.trim()) setDocked(false) }}
           placeholder={hearing ? 'Listening...' : `Ask ${blobName} about ${name}`} aria-label={`Ask ${blobName}`} />
@@ -439,23 +461,14 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; onAsk: (t: st
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3" /></svg>
           </button>
         )}
-        <span className="focus-pick">
-          <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="Focus mode" title="Focus mode: one board, no distractions">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z" /></svg>
-          </button>
-          {picking && (
-            <span className="focus-menu" role="menu">
-              <small>Focus on a new board for</small>
-              {[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); onAsk(text.trim(), false, m) }}>{m} min</button>)}
-            </span>
-          )}
-        </span>
-        <button type="button" className={`board-voice ${voice ? 'on' : ''}`} onClick={toggleVoice} aria-pressed={voice} aria-label="Read answers aloud" title="Read answers aloud">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={voice ? 'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11' : 'M4 10v4h3l5 4V6L7 10zM17 10l4 4M21 10l-4 4'} /></svg>
-        </button>
-        <button className="round-send" disabled={!text.trim()} aria-label="Send"><ArrowUp /></button>
+        {text.trim()
+          ? <button className="round-send" aria-label="Send"><ArrowUp /></button>
+          : <button type="button" className="round-send voice-call" onClick={() => setCalling(true)} aria-label={`Talk with ${blobName}`} title={`Talk with ${blobName}`}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" /></svg>
+            </button>}
       </form>
-      <div className="warn">{micError && <b className="mic-error">{micError} </b>}{blobName} answers on a new board you can draw on.</div>
+      {calling && <VoiceMode subjectId={subjectId} onClose={() => setCalling(false)} />}
+      <div className="warn">{note && <b className="mic-error">{note} </b>}{micError && <b className="mic-error">{micError} </b>}{blobName} answers on a new board you can draw on.</div>
     </div>
   )
 }

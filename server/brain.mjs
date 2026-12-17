@@ -80,6 +80,52 @@ function overLimit(req) {
   return false
 }
 
+// Voice conversation with Blob (Gemini Live). The browser never sees the key: it gets a one-use token that only
+// opens one short session, with the model, voice and Blob's instructions locked in. Talking costs money, so a
+// session is short and rare unless the pitch code is given (ALAR_PITCH_CODE, typed as "/pitch <code>" in Alar).
+const LIVE_MODEL = ENV.ALAR_LIVE_MODEL || 'gemini-3.1-flash-live-preview'
+const LIVE_VOICE = ENV.ALAR_LIVE_VOICE || 'Puck'
+const LIVE_SECONDS = +(ENV.ALAR_LIVE_SECONDS || 120), PITCH_SECONDS = +(ENV.ALAR_PITCH_SECONDS || 900)
+const LIVE_PER_IP_DAY = +(ENV.ALAR_LIVE_PER_IP_DAY || 3), LIVE_PER_DAY = +(ENV.ALAR_LIVE_PER_DAY || 30)
+const live = { day: '', total: 0, ips: new Map() }
+const sameSecret = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y) }
+async function liveToken(req, res) {
+  if (!GM_KEY) return send(res, 503, { error: 'voice conversation is off' })
+  const raw = await readBody(req, res, 12000)
+  if (raw === null) return
+  let context = '', code = ''
+  try { const b = JSON.parse(raw); context = String(b.context || '').slice(0, 4000); code = String(b.code || '').slice(0, 100) } catch { return send(res, 400, { error: 'bad json' }) }
+  const pitch = !!ENV.ALAR_PITCH_CODE && !!code && sameSecret(code, ENV.ALAR_PITCH_CODE)
+  const today = new Date().toDateString()
+  if (live.day !== today) Object.assign(live, { day: today, total: 0, ips: new Map() })
+  const ip = clientIp(req)
+  const mine = live.ips.get(ip) || 0
+  if (live.total >= LIVE_PER_DAY * (pitch ? 2 : 1) || (!pitch && mine >= LIVE_PER_IP_DAY)) return send(res, 429, { error: 'Talking with Blob is used up for today. Type instead, or try tomorrow.', limit: true })
+  const seconds = pitch ? PITCH_SECONDS : LIVE_SECONDS
+  const now = Date.now()
+  const system = `You are Blob, the friendly study buddy inside Alar, talking out loud with a school student (about 11 to 16, Cambridge O Level / IGCSE). Speak like a warm, clever older friend: short natural sentences, one idea at a time, and often ask them a quick question back to check they follow. Use British English. No long lists, no reading out symbols: say "x squared", not "x caret 2". If something needs a drawing, say you will put it on their board. Keep each turn under about 20 seconds.\n${context}`
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/auth_tokens', {
+      method: 'POST', headers: { 'x-goog-api-key': GM_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        uses: 1,
+        expireTime: new Date(now + (seconds + 20) * 1000).toISOString(), // Google rejects the session after this: the hard cap
+        newSessionExpireTime: new Date(now + 60_000).toISOString(),
+        bidiGenerateContentSetup: {
+          model: `models/${LIVE_MODEL}`,
+          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: LIVE_VOICE } } } },
+          systemInstruction: { parts: [{ text: system }] },
+          inputAudioTranscription: {}, outputAudioTranscription: {},
+        },
+      }),
+    })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok || !j.name) return send(res, 503, { error: `voice HTTP ${r.status}`, limit: r.status === 429 })
+    live.total++; live.ips.set(ip, mine + 1)
+    return send(res, 200, { token: j.name, model: LIVE_MODEL, seconds, pitch })
+  } catch { return send(res, 503, { error: 'voice offline' }) }
+}
+
 async function viaOpenRouter({ system, messages, json, image, ocr }, model) {
   const gm = model.startsWith('gm:')
   const nv = model.startsWith('nv:') || gm // both: OpenAI-style APIs without OpenRouter's extra fields
@@ -643,6 +689,7 @@ async function handle(req, res) {
   const pathname = (req.url || '/').split('?')[0]
   if (pathname === '/api/parent' || pathname.startsWith('/api/parent/')) return handleParentApi(req, res, pathname)
   if (req.method === 'GET' && !req.url.startsWith('/api/') && fs.existsSync(DIST)) return serveApp(req, res)
+  if (req.method === 'POST' && req.url === '/api/live') return liveToken(req, res)
   if (req.method === 'POST' && req.url === '/api/speak') {
     const raw = await readBody(req, res, 8000)
     if (raw === null) return

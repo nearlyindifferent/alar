@@ -871,3 +871,25 @@ html[data-focus] .ws-main { margin: 0; border-radius: 0; box-shadow: none; }
 .hand-btn:hover { box-shadow: 0 0 0 1px var(--ink); }
 .hand-btn.on { background: var(--ink); color: #fff; box-shadow: none; }
 @container (max-width: 730px) { .draw:has(.quiz-lock) .hand-btn { bottom: 248px; } }
+
+/* The + menu in the ask bar: focus mode and read-aloud live here, like a chat app's tools menu. */
+.plus-pick { position: relative; display: inline-flex; }
+.plus-menu { position: absolute; bottom: calc(100% + 12px); left: -6px; z-index: 20; display: grid; gap: 8px; min-width: 250px; padding: 12px; border-radius: 18px; background: #fff; border: 1px solid rgb(0 0 0 / 0.1); text-align: left; }
+.plus-menu small { color: var(--ink-2); font-size: 12px; }
+.plus-row { display: flex; gap: 6px; }
+.plus-menu button { border: 0; border-radius: 999px; padding: 7px 12px; background: var(--paper-2); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.plus-menu button:hover { background: rgb(0 0 0 / 0.08); }
+.plus-toggle { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-radius: 12px !important; }
+.plus-toggle span { color: var(--ink-2); font-weight: 500; }
+
+/* Talking with Blob: a calm full-screen call. Neutral page, Blob in the middle, the words underneath. */
+.voice-mode { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px; background: var(--paper); }
+.voice-state { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -0.02em; color: var(--ink); }
+.voice-lines { width: min(560px, 100%); min-height: 120px; max-height: 32vh; overflow-y: auto; display: grid; gap: 8px; align-content: end; }
+.voice-lines p { margin: 0; font-size: 16px; line-height: 1.5; }
+.voice-lines .you { color: var(--ink-2); text-align: right; }
+.voice-lines .blob { color: var(--ink); }
+.voice-foot { display: flex; align-items: center; gap: 16px; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.voice-foot button { padding: 10px 22px; border-radius: 999px; border: 1px solid rgb(0 0 0 / 0.14); background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.voice-foot .voice-end { background: var(--ink); color: #fff; border-color: var(--ink); }
+.plus-pick .board-voice { color: var(--ink-2); } .plus-pick .board-voice.on { color: var(--ink); background: var(--paper-2); }
