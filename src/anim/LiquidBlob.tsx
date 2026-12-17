@@ -287,8 +287,15 @@ export function LiquidBlob({
   useEffect(() => {
     const el = svg.current!
     function nod() { if (!calm() && !paused && mood === 'idle') gesture.current.cue('nod') }
+    function job(e: Event) {
+      if (!calm() && !paused) gesture.current.job((e as CustomEvent).detail)
+    }
     el.addEventListener('alar:nod', nod)
-    return () => el.removeEventListener('alar:nod', nod)
+    el.addEventListener('alar:job', job)
+    return () => {
+      el.removeEventListener('alar:nod', nod)
+      el.removeEventListener('alar:job', job)
+    }
   }, [paused, mood])
   useEffect(() => {
     if (!track) return

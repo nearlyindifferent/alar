@@ -59,8 +59,10 @@ export function jobButtons(board: readonly ExcalidrawElement[], st: AppState) {
   return board.flatMap((box) => {
     const data = box.customData as JobData | undefined
     if (box.isDeleted || box.type !== 'rectangle' || !data?.jobId) return []
-    const [left, , , bottom] = getCommonBounds([box])
-    return [{ id: box.id, data, x: (left + PAD + st.scrollX) * st.zoom.value, y: (bottom - ROOM + 14 + st.scrollY) * st.zoom.value }]
+    const [left, top, , bottom] = getCommonBounds([box])
+    const edge = (left + st.scrollX) * st.zoom.value
+    return [{ id: box.id, data, edge, top: (top + st.scrollY) * st.zoom.value,
+      x: edge + PAD * st.zoom.value, y: (bottom - ROOM + 14 + st.scrollY) * st.zoom.value }]
   })
 }
 

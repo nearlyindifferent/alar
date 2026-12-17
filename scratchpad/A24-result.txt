@@ -1,0 +1,16 @@
+A24 — Blob on the board
+
+The same live Blob moves from thinking to waiting beside the latest pending card. Blob blinks, looks around, nods for Not now and raises both hands for Undo. Approval unfolds a flat calendar with the proposed dates circled in turn, or sends one ball per chapter to the sidebar. Headers open from the landing points and notes slide in. The status fades in as Blob returns. Approvals take about 1.8–2.9 seconds.
+
+The existing job, task, XP and title updates still happen immediately. The board remains usable and Undo can interrupt the motion. Coming up retains its existing five-row limit. The animation follows the visible list, including revision sessions. A checked task leaving that list gets a temporary inert copy so the strike can finish. The same drawn stroke and pop work in My work, with a reverse on uncheck.
+
+The first automatic name change writes into the header and matching tab together. Focusing the title clears the animated letters immediately. No new sound. Both motion preferences skip the effects.
+
+Verification
+- npx tsc -b passed.
+- npx vitest run passed 90 tests in 21 files.
+- Oxlint reported only warnings on existing screen code. No warnings in the motion files.
+- Playwright with Chrome on localhost port 5192, with mocked /api/blob replies and no live AI. Checked two dates, three chapters, both job undos, Not now, rapid Undo, the sidebar cutoff, checking and unchecking in the sidebar and calendar drawer, Today and its completed list, system reduced motion and html[data-calm]. Checked 1440 x 920 and 1070 x 760.
+
+Chrome captures in scratchpad
+A24-name.png, A24-waiting.png, A24-calendar.png, A24-arrivals.png, A24-compact-working.png, A24-flight.png, A24-sorting.png, A24-undo.png, A24-nod.png, A24-check.png, A24-work.png.

@@ -5,8 +5,9 @@ import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import { centre, play, reduced } from './motion'
 import { smooth, useMotionFrame } from './Gooey'
 import { writeInk } from './boardPen'
+import { jobMargin, jobScale } from './jobMotion'
 
-type Flight = { api: ExcalidrawImperativeAPI; x: number; y: number; start: number; ink?: ReturnType<typeof writeInk> }
+type Flight = { api: ExcalidrawImperativeAPI; x: number; y: number; start: number; planAt?: number; ink?: ReturnType<typeof writeInk> }
 const padding = 8
 const margin = { x: -30, y: 12 }
 
@@ -69,10 +70,13 @@ export function useBoardMotion() {
     const from = centre(home.current.getBoundingClientRect())
     const board = layer.current.getBoundingClientRect()
     const p = smooth((performance.now() - trip.start) / 520)
-    const dx = board.left + (trip.x + scrollX) * zoom.value + margin.x - from.x
-    const dy = board.top + (trip.y + scrollY) * zoom.value + margin.y - from.y
+    const edge = (trip.x + scrollX) * zoom.value
+    const settle = trip.planAt ? smooth((performance.now() - trip.planAt) / 550) : 0
+    const target = jobMargin(edge)
+    const dx = board.left + edge + margin.x - from.x + settle * (target.x - margin.x)
+    const dy = board.top + (trip.y + scrollY) * zoom.value + margin.y - from.y + settle * (target.y - margin.y)
     const blob = home.current.firstElementChild as SVGElement
-    blob.style.transform = `translate(${dx * p}px, ${dy * p - 32 * Math.sin(Math.PI * p)}px)`
+    blob.style.transform = `translate(${dx * p}px, ${dy * p - 32 * Math.sin(Math.PI * p)}px) scale(${1 + (jobScale - 1) * settle})`
   }, null)
 
   function think(api: ExcalidrawImperativeAPI, x: number, y: number) {
@@ -83,6 +87,7 @@ export function useBoardMotion() {
   }
 
   function finish(instant = false) {
+    const waiting = flight.current?.planAt
     flight.current?.ink?.stop?.()
     flight.current?.ink?.animations.forEach(a => a.cancel())
     flight.current = null
@@ -90,7 +95,7 @@ export function useBoardMotion() {
     if (blob?.style.transform) {
       const transform = blob.style.transform
       blob.style.removeProperty('transform')
-      if (!instant && !reduced()) {
+      if (!instant && !waiting && !reduced()) {
         play(blob, [{ transform }, { transform: 'none' }], 760)
       }
     }
@@ -112,6 +117,7 @@ export function useBoardMotion() {
   async function write(answer: readonly ExcalidrawElement[]) {
     const trip = flight.current
     if (!trip || reduced()) return finish()
+    if (answer[0].customData?.jobId) trip.planAt = performance.now()
     const events = new AbortController()
     let unsubscribe: (() => void) | undefined
     const skip = () => finish(true)
