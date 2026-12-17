@@ -1326,7 +1326,7 @@ export function Work({
                               <span>
                                 {t.blob
                                   ? `${children.length} study session${children.length === 1 ? '' : 's'} scheduled before this day`
-                                  : 'Off — turn on to space out revision'}
+                                  : 'Off. Turn on to space out revision'}
                               </span>
                             </div>
                             <button
@@ -1633,7 +1633,7 @@ export function Work({
                         ? draftBlobPreviewCount > 0
                           ? `Schedules ${draftBlobPreviewCount} spaced study session${draftBlobPreviewCount === 1 ? '' : 's'} before this day.`
                           : 'No earlier days left to schedule study sessions.'
-                        : 'Off — only adds this item to the calendar.'}
+                        : 'Off. Only adds this item to the calendar.'}
                     </span>
                   </div>
                   <button

@@ -10,7 +10,9 @@ import type { TaskKind } from './types'
 
 export interface Plan { chapters: { name: string; ids: string[] }[] }
 export interface CalEvent { subjectId: string; title: string; kind: TaskKind; due: number; chapters?: string[] }
-export type Proposal = { what: 'chapters'; plan: Plan } | { what: 'calendar'; events: CalEvent[] }
+export type Proposal = ({ what: 'chapters'; plan: Plan } | { what: 'calendar'; events: CalEvent[] }) & { note?: string }
+/** Blob's one line on what it assumed ("I took the 28th as 28 December"), if the model gave one. */
+const noteOf = (raw: unknown) => { const n = (raw as { note?: unknown })?.note; return typeof n === 'string' && n.trim() ? { note: n.trim().replace(/\s*\u2014\s*/g, ', ').slice(0, 140) } : {} }
 export type ChapterUndo = { chapters: string[]; was: Record<string, string | null> }
 
 /** "sort my notes into chapters", "organise my resources", "group these sources by topic" */
@@ -71,10 +73,11 @@ export async function proposeChapters(subjectId: string): Promise<Proposal | str
   const list = notes.map((n) => `id ${n.id}: ${n.title}\n${n.text.replace(/\s+/g, ' ').slice(0, 300)}`).join('\n\n')
   try {
     const r = await callBrain(
-      'You sort a student\'s notes into chapters, like a textbook\'s table of contents. Group notes on the same topic; use 2 to 8 chapters with short school-style names (e.g. "Algebra", "Forces and motion"), in the order they are usually taught. Every note goes in exactly one chapter. Reply with ONLY JSON: {"chapters": [{"name": string, "ids": [note ids]}]}',
+      'You sort a student\'s notes into chapters, like a textbook\'s table of contents. Group notes on the same topic; use 2 to 8 chapters with short school-style names (e.g. "Algebra", "Forces and motion"), in the order they are usually taught. Every note goes in exactly one chapter. Reply with ONLY JSON: {"chapters": [{"name": string, "ids": [note ids]}], "note": one short sentence on how you grouped them or anything you assumed, in your own voice ("I put the vectors notes with geometry.")}',
       [{ role: 'user', content: `Subject: ${subject}\n\nNotes:\n${list}` }], true)
-    const plan = cleanPlan(aiJson(r.text), notes.map((n) => n.id))
-    return plan.chapters.length ? { what: 'chapters', plan } : 'I could not find a good way to sort these. Ask me again in a moment.'
+    const j = aiJson(r.text)
+    const plan = cleanPlan(j, notes.map((n) => n.id))
+    return plan.chapters.length ? { what: 'chapters', plan, ...noteOf(j) } : 'I could not find a good way to sort these. Ask me again in a moment.'
   } catch { return 'I need the internet to read your notes for this. Ask me again when you are online.' }
 }
 
@@ -113,13 +116,16 @@ export async function proposeCalendar(ask: string, subjectId: string): Promise<P
   const subjects = s.subjects.map((x) => ({ id: x.id, name: x.name, chapters: chaptersOf(x.id, s) }))
   const today = new Date()
   let events: CalEvent[]
+  let note = {}
   try {
     const r = await callBrain(
-      `You put a student's exams, tests and homework on their calendar. Today is ${today.toDateString()} (${today.toISOString().slice(0, 10)}). Work out each real date ("next Monday", "the 22nd", "in two weeks"). Their subjects (id: name, chapters): ${subjects.map((x) => `${x.id}: ${x.name}${x.chapters.length ? ` (${x.chapters.join(', ')})` : ''}`).join('; ')}. The subject they are in now is ${subjectId}. Reply with ONLY JSON: {"events": [{"subjectId": one of the ids, "title": short, e.g. "Maths exam", "kind": "test" | "exam" | "halfyearly" | "homework", "date": "YYYY-MM-DD", "chapters": [chapter names from the list it covers, or []]}]}. Only what they said; no made-up events. [] if there is no date.`,
+      `You put a student's exams, tests and homework on their calendar. Today is ${today.toDateString()} (${today.toISOString().slice(0, 10)}). Work out each real date ("next Monday", "the 22nd", "in two weeks"). Their subjects (id: name, chapters): ${subjects.map((x) => `${x.id}: ${x.name}${x.chapters.length ? ` (${x.chapters.join(', ')})` : ''}`).join('; ')}. The subject they are in now is ${subjectId}. Reply with ONLY JSON: {"events": [{"subjectId": one of the ids, "title": short, e.g. "Maths exam", "kind": "test" | "exam" | "halfyearly" | "homework", "date": "YYYY-MM-DD", "chapters": [chapter names from the list it covers, or []]}]}. Only what they said; no made-up events. [] if there is no date. Also "note": one short sentence on anything you assumed, in your own voice ("I took the 28th as 28 December."), or "".`,
       [{ role: 'user', content: ask }], true)
-    events = cleanEvents(aiJson(r.text), subjects, subjectId)
+    const j = aiJson(r.text)
+    events = cleanEvents(j, subjects, subjectId)
+    note = noteOf(j)
   } catch { events = eventsByRules(ask, subjectId) }
-  return events.length ? { what: 'calendar', events } : 'I could not find a date in that. Try "my maths exam is on Monday the 22nd".'
+  return events.length ? { what: 'calendar', events, ...note } : 'I could not find a date in that. Try "my maths exam is on Monday the 22nd".'
 }
 
 /** Adds the events (with Blob's study sessions before exams) and returns their ids, for undo. */

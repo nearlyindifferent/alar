@@ -73,7 +73,7 @@ Answers
     text: `Simultaneous equations share unknowns satisfied at the same time. Cambridge IGCSE (0580) and O Level (4024) test linear pairs and systems with one linear and one non-linear equation (quadratic, circle, or hyperbola).
 
 Key ideas and definitions
-- Solution: ordered pair (x, y) — or two pairs for non-linear systems — satisfying all equations simultaneously.
+- Solution: ordered pair (x, y), or two pairs for non-linear systems, satisfying all equations simultaneously.
 - Graphical meaning: solutions are the exact coordinates of intersection points between lines or curves.
 - Parallel lines give no solution; a tangent line touches a curve at one repeated point.
 
@@ -666,7 +666,7 @@ Formulas and units
 - Cable heating power loss: Ploss = I²R (W, A, Ω)
 
 Motors, generators, transformers and transmission
-- Fleming's left-hand rule (motors): mutually perpendicular left-hand fingers — Thumb = Motion/Force, First finger = Field (N→S), seCond finger = conventional Current (+→−).
+- Fleming's left-hand rule (motors): mutually perpendicular left-hand fingers: Thumb = Motion/Force, First finger = Field (N→S), seCond finger = conventional Current (+→−).
 - DC motor: opposite forces on opposite sides of a coil produce a turning moment. A split-ring commutator reverses coil current every half turn (when vertical) so rotation continues one way. Turning force rises with higher current, stronger magnet, more turns, or a soft-iron core.
 - Induced e.m.f. rises with faster relative motion, stronger magnet, or more coil turns.
 - AC generator: rotating coil connects via slip rings and carbon brushes, producing alternating e.m.f. (maximum when coil is horizontal cutting lines fastest; zero when vertical). Doubling rotation speed doubles both peak e.m.f. and frequency.
@@ -1437,7 +1437,7 @@ Answers
     text: `Mammals rely on a double circulatory system powered by a four-chambered heart, while flowering plants transport water, mineral ions, and organic nutrients through xylem and phloem.
 
 Key ideas and definitions
-- Double circulation: blood passes through the heart twice per circuit — a lower-pressure pulmonary circuit to the lungs and a higher-pressure systemic circuit to the body, preventing mixing of oxygenated and deoxygenated blood and maintaining high pressure to body tissues.
+- Double circulation: blood passes through the heart twice per circuit: a lower-pressure pulmonary circuit to the lungs and a higher-pressure systemic circuit to the body, preventing mixing of oxygenated and deoxygenated blood and maintaining high pressure to body tissues.
 - Coronary heart disease (CHD): blockage of coronary arteries by fatty deposits/plaques restricting O₂ to heart muscle; risk factors include saturated fat diet, smoking, stress, lack of exercise, and genetics.
 - Transpiration: loss of water vapour from leaves by evaporation from mesophyll cell surfaces and diffusion out through stomata.
 - Translocation: movement of sucrose and amino acids in phloem from sources (leaves) to sinks (roots, fruits, growing points).

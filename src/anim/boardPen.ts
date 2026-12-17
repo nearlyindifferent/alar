@@ -1,9 +1,6 @@
-import { soundOn } from '../lib/sound'
-import { getState } from '../lib/store'
 
 const ns = 'http://www.w3.org/2000/svg'
 let serial = 0
-let audio: AudioContext | undefined
 
 // The typeface supplies the ink. Trace a narrow, slanted up/down stroke
 // through it, so even half-written letters keep their original outlines.
@@ -65,62 +62,6 @@ function strokes(svg: SVGSVGElement) {
     })
 }
 
-function audible() {
-  return !document.hidden && getState().settings.voice && soundOn()
-}
-
-// Schedule quiet, band-limited noise against the very same intervals as
-// the ink. Short envelopes leave gaps for lifting between words and lines.
-function paper(times: { delay: number; duration: number }[]) {
-  if (!audible() || typeof AudioContext === 'undefined') return
-  try {
-    audio ??= new AudioContext()
-    const ctx = audio
-    if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
-    const noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .34), ctx.sampleRate)
-    const data = noise.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-    const source = ctx.createBufferSource()
-    source.buffer = noise
-    source.loop = true
-    const filter = ctx.createBiquadFilter()
-    filter.type = 'bandpass'
-    filter.frequency.value = 1150
-    filter.Q.value = .85
-    const level = ctx.createGain()
-    const gain = level.gain
-    gain.value = 0
-    source.connect(filter).connect(level).connect(ctx.destination)
-    const start = ctx.currentTime
-    for (const { delay, duration } of times) {
-      const n = Math.ceil(duration / 95)
-      const span = duration / n / 1000
-      for (let i = 0; i < n; i++) {
-        const t = start + delay / 1000 + i * span
-        filter.frequency.linearRampToValueAtTime(850 + Math.random() * 650, t + span * .4)
-        gain.setValueAtTime(0, t)
-        gain.linearRampToValueAtTime(.018 + Math.random() * .014, t + span * .25)
-        gain.linearRampToValueAtTime(0, t + span * .92)
-      }
-    }
-    const last = times[times.length - 1]
-    source.start(start)
-    source.stop(start + (last.delay + last.duration) / 1000)
-    let stopped = false
-    const stop = () => {
-      if (stopped) return
-      stopped = true
-      cancelAnimationFrame(check)
-      source.stop()
-      level.disconnect()
-    }
-    let check = requestAnimationFrame(function listen() {
-      if (!audible()) stop()
-      else check = requestAnimationFrame(listen)
-    })
-    return stop
-  } catch { /* Audio is optional on unsupported or restricted devices. */ }
-}
 
 export function writeInk(svg: SVGSVGElement) {
   const ink = strokes(svg)
@@ -135,6 +76,5 @@ export function writeInk(svg: SVGSVGElement) {
     return timing
   })
   const animations = ink.map((s, i) => s.draw({ ...times[i], easing: 'cubic-bezier(.25,.16,.75,.87)', fill: 'backwards' }))
-  const stop = paper(times)
-  return { animations, stop }
+  return { animations, stop: undefined as (() => void) | undefined }
 }

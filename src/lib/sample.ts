@@ -43,7 +43,7 @@ const MORE_QUESTIONS: Omit<QuizQuestion, 'id'>[] = [
 
 const NOTES: Record<string, { title: string; text: string; chapter: string }> = {
   phy: {
-    title: 'Forces — class notes', chapter: 'Chapter 1: Forces',
+    title: 'Forces', chapter: 'Chapter 1: Forces',
     text: `Newton's first law: an object stays at rest or keeps moving at constant velocity unless a resultant force acts on it.
 Newton's second law: resultant force = mass × acceleration (F = ma). Force is in newtons (N), mass in kg, acceleration in m/s².
 Weight is the force of gravity on a mass: W = mg. On Earth g is about 10 N/kg.
@@ -51,7 +51,7 @@ If forces are balanced, the resultant force is zero and the object does not acce
 Friction acts against motion and turns kinetic energy into heat.`,
   },
   math: {
-    title: 'Quadratics — notes', chapter: 'Chapter 1: Quadratics',
+    title: 'Quadratics', chapter: 'Chapter 1: Quadratics',
     text: `A quadratic has the form ax² + bx + c = 0.
 Solve by factorising: find two numbers that multiply to c and add to b (when a = 1).
 Difference of two squares: a² − b² = (a − b)(a + b).
@@ -59,14 +59,14 @@ Quadratic formula: x = (−b ± √(b² − 4ac)) / 2a.
 The discriminant b² − 4ac tells you how many real roots: positive = two, zero = one, negative = none.`,
   },
   chem: {
-    title: 'The mole — notes', chapter: 'Chapter 1: Moles',
+    title: 'The mole', chapter: 'Chapter 1: Moles',
     text: `One mole contains 6.02 × 10²³ particles (Avogadro's constant).
 Relative formula mass (Mr) = sum of the relative atomic masses in the formula.
 moles = mass ÷ Mr, and mass = moles × Mr.
 Example: 36 g of water (Mr 18) is 2 moles.`,
   },
   bio: {
-    title: 'Cell structure — notes', chapter: 'Chapter 1: Cells',
+    title: 'Cell structure', chapter: 'Chapter 1: Cells',
     text: `Animal and plant cells both have a nucleus, cytoplasm, cell membrane, mitochondria and ribosomes.
 Plant cells also have a cellulose cell wall, chloroplasts and a large permanent vacuole.
 Mitochondria are where aerobic respiration releases energy.
@@ -76,12 +76,12 @@ Ribosomes make proteins.`,
 }
 
 const MORE_NOTES = [
-  { id: 'src-math2', subjectId: 'math', chapter: 'Chapter 2: Simultaneous equations', title: 'Simultaneous equations — notes',
+  { id: 'src-math2', subjectId: 'math', chapter: 'Chapter 2: Simultaneous equations', title: 'Simultaneous equations',
     text: `Simultaneous equations are two equations with two unknowns that are both true at the same time.
 Elimination: add or subtract the equations so one unknown disappears.
 Substitution: rearrange one equation for x or y, then put it into the other.
 Always check your answer by putting both values back into both equations.` },
-  { id: 'src-math3', subjectId: 'math', chapter: 'Chapter 3: Indices', title: 'Indices — notes',
+  { id: 'src-math3', subjectId: 'math', chapter: 'Chapter 3: Indices', title: 'Indices',
     text: `When you multiply powers of the same base, add the indices: aᵐ × aⁿ = aᵐ⁺ⁿ.
 When you divide, subtract the indices.
 A power of a power: multiply the indices, so (a²)³ = a⁶.

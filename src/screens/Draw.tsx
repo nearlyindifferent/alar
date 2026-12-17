@@ -157,8 +157,8 @@ const TOOLS = [
   ['ellipse', 'Circle', I('M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z')],
   ['arrow', 'Arrow', I('M5 19L19 5M10 5h9v9')],
   ['eraser', 'Eraser', I('M8 20h11M4.5 15.5l9-9 6 6-7.5 7.5H8.5z')],
-  ['hand', 'Move the board', I('M8 12V5.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V11m0-4.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-.5a6 6 0 01-5.1-2.8l-2.2-3.6a1.5 1.5 0 012.5-1.6L8 14')],
 ] as const
+const HAND = I('M8 12V5.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V11m0-4.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-.5a6 6 0 01-5.1-2.8l-2.2-3.6a1.5 1.5 0 012.5-1.6L8 14') // its own button beside the tools: moving the board is used all the time
 
 // firstAsk/firstSpoken/firstFocus: what the student started on the subject's start page before this board existed.
 // onFirstAskDone: tells Home the start-page question is used up, so coming back to this tab does not ask it again.
@@ -319,7 +319,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       const proposal = job ? await job : null
       const plan = proposal && typeof proposal !== 'string' ? proposal : null
       const reply = proposal
-        ? { text: plan ? 'Here is my plan. Nothing changes until you approve it on the board.' : proposal as string, brain: 'openrouter' as const }
+        ? { text: plan ? 'Here is my plan. Approve it on the board if it looks right.' : proposal as string, brain: 'openrouter' as const }
         : await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus), !!note.autoTitle)
       if (note.autoTitle && (reply.title || plan)) updateNote(note.id, { title: reply.title ?? (plan?.what === 'calendar' ? 'Calendar plan' : 'Sorting my notes'), autoTitle: undefined }) // named once, at the start
       const quiz = reply.card?.kind === 'quiz' ? reply.card.questions : null
@@ -608,6 +608,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         </button>
       </div>
 
+      <button type="button" className={`hand-btn ${tool === 'hand' ? 'on' : ''}`} aria-pressed={tool === 'hand'} aria-label="Move the board" title={tool === 'hand' ? 'Moving the board: tap to stop' : 'Move the board'}
+        onClick={() => { const t = tool === 'hand' ? 'selection' : 'hand'; api.current?.setActiveTool({ type: t }); setTool(t) }}>{HAND}</button>
+
       {focus && (
         <div className={`focus-line ${left <= 300 ? 'late' : ''}`} style={{ ['--left' as string]: left / (focus.planned * 60) }}>
           <button type="button" onClick={() => setEnding(true)} aria-label={`Focus: ${Math.ceil(left / 60)} minutes left. End focus`}>
@@ -665,7 +668,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           </button>
           <button className="round-send" disabled={!q.trim() || busy} aria-label="Send"><ArrowUp /></button>
         </form>
-        <div className="warn" role="status">{markError || <>{micError && <b className="mic-error">{micError} </b>}{blobName} can make mistakes. Check important answers.{offline && ' Last answer: offline mode.'}</>}</div>
+        <div className="warn" role="status">{markError || <>{micError && <b className="mic-error">{micError} </b>}AI can make mistakes. Check important answers.{offline && ' Last answer: offline mode.'}</>}</div>
       </div>
       {study && (
         <FlashCards cards={study.cards} home={motion.home} onClose={() => setStudy(null)} />

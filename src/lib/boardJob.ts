@@ -37,9 +37,14 @@ export function jobElements(p: Proposal, subjectId: string, x: number, y: number
   const data: JobData = { jobId, subjectId, proposal: p, status: 'waiting' }
   const sk: Record<string, unknown>[] = [
     { type: 'text', x: x + PAD, y: y + PAD, text: `Blob's plan: ${heading}`, fontSize: 20, strokeColor: BLOB_INK },
-    { type: 'text', x: x + PAD, y: y + PAD + 32, text: 'Nothing changes until you approve it.', fontSize: 16, strokeColor: YOU_INK },
   ]
-  let ty = y + PAD + 70
+  let ty = y + PAD + 44
+  if (p.note) { // what Blob assumed, so the student can catch a wrong guess before approving
+    const t = wrap(p.note, 64)
+    sk.push({ type: 'text', x: x + PAD, y: ty - 6, text: t, fontSize: 16, strokeColor: YOU_INK })
+    ty += t.split('\n').length * 21 + 8
+  }
+  ty += 6
   for (const l of lines) {
     const t = wrap(plainMaths(l))
     sk.push({ type: 'text', x: x + PAD, y: ty, text: t, fontSize: 18, strokeColor: '#1e1e1e' })

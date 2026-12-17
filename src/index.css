@@ -864,3 +864,10 @@ html[data-focus] .ws-main { margin: 0; border-radius: 0; box-shadow: none; }
 .job-actions button { padding: 7px 14px; border: 1px solid rgb(0 0 0 / 0.14); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .job-actions button:hover { border-color: var(--ink); }
 .job-actions .job-go { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+/* Move the board: always visible beside the tools button. Clearly black when on, so you always know you are moving, not drawing. */
+.hand-btn { position: absolute; right: 82px; bottom: 156px; z-index: 5; width: 52px; height: 52px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
+  color: var(--ink); background: rgb(255 255 255 / 0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1); }
+.hand-btn:hover { box-shadow: 0 0 0 1px var(--ink); }
+.hand-btn.on { background: var(--ink); color: #fff; box-shadow: none; }
+@container (max-width: 730px) { .draw:has(.quiz-lock) .hand-btn { bottom: 248px; } }

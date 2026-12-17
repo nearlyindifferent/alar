@@ -6,6 +6,7 @@ const SUB = '₀₁₂₃₄₅₆₇₈₉'
 const raise = (t: string) => ([...t].every((c) => c in SUP) ? [...t].map((c) => SUP[c]).join('') : null)
 const power = (m: string, p: string) => { const r = raise(p.replace(/\s/g, '')); return r ?? m }
 export const plainMaths = (t: string) => t
+  .replace(/\s*—\s*/g, ', ') // no em dashes on the board
   .replace(/\\sqrt\{([^}]*)\}/g, '√($1)').replace(/\bsqrt\(/g, '√(') // before frac: roots sit inside fractions
   .replace(/\\d?frac\{(\d{1,3})\}\{(\d{1,3})\}/g, '$1/$2')
   .replace(/\\d?frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
