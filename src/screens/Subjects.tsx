@@ -4,6 +4,7 @@ import { addSubject } from '../lib/subjects'
 import { useAlar } from '../lib/store'
 import { THEMES, accent } from '../lib/theme'
 import type { ThemeName } from '../lib/types'
+import { Widgets } from '../widgets/Widgets'
 
 /** My subjects: a card per subject, + New subject. Organise first; studying happens inside a subject. */
 export function Subjects({ onOpen }: { onOpen: (id: string, card: HTMLElement) => void }) {
@@ -43,6 +44,7 @@ export function Subjects({ onOpen }: { onOpen: (id: string, card: HTMLElement) =
           </button>
         )}
       </div>
+      <Widgets />
     </div>
   )
 }

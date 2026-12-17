@@ -1,0 +1,23 @@
+G16: Widgets on My subjects
+
+What was built:
+- Added `widgets?: string[]` to `AppState` in `src/lib/types.ts` and preserved it on load in `src/lib/store.ts`, defaulting new students to `['upcoming', 'week']`.
+- Created `src/widgets/Widgets.tsx` and `src/widgets/widgets.css` with five flat, neutral widgets reading live app data:
+  1. Upcoming exams: open tests, exams, and half-yearlies from `upcomingDeadlines` with days left.
+  2. This week: tasks due in the next 7 days (ticked or not, with inline tick toggle).
+  3. Study time: minutes studied today and this week from `focusLog`, with a flat 7-day bar strip.
+  4. Weak spots: ideas Blob marked shaky in `understanding` with notes, plus low quiz topics from `topicScores`.
+  5. Marks: latest marks rendered as a flat SVG sparkline with no chart library.
+- Added an "Add widget" button and picker popover to add or remove widgets, a remove button on each card, and pointer-event drag reordering (works with mouse, touch, and keyboard arrow keys) saved to app state.
+- Mounted `<Widgets />` in `src/screens/Subjects.tsx` (one import and one JSX line).
+- Added unit tests in `src/widgets/widgets.test.ts`.
+
+Verification:
+- `npx tsc -b`: passed.
+- `npx vitest run`: 22 test files, 97 tests passed.
+- Verified in real Chrome via Playwright against `vite --port 5193 --strictPort`:
+  - Completed fresh onboarding (`/?reset`), confirmed default `['upcoming', 'week']` empty states.
+  - Added all 5 widgets via picker, seeded real tasks, focusLog, understanding, and marks, checked rendering and inline task ticking.
+  - Verified mouse pointer drag and touch pointer drag reordering plus persistence across page reload.
+  - Verified removing a widget via card button.
+  - Verified computed styles (`box-shadow: none`, `background-image: none`, Space Grotesk font) and 1-column mobile layout (390x844) with no horizontal overflow.

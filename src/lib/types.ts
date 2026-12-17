@@ -135,6 +135,7 @@ export interface AppState {
   archive: ArchivedItem[]
   journeys: Record<string, ChapterJourney>
   understanding?: Understanding[] // Blob's map of what the student understands (lib/understanding.ts)
+  widgets?: string[] // widget ids shown on My subjects, in order
   xp: number
   rating: number
   lastRatingDelta?: number
