@@ -346,7 +346,7 @@ button.tab, .tab > button:first-child { font: inherit; border: 0; background: no
 @media (max-width: 700px) { .subject-card { aspect-ratio: auto; } }
 .subject-card b { font-size: clamp(24px, 1.2vw + 10px, 32px); font-weight: 600; letter-spacing: -0.03em; margin-top: auto; }
 .subject-card > span:last-child { font-size: 13px; color: var(--ink-2); }
-.subject-icon { width: clamp(58px, 5vw, 76px); animation: bob 3.2s ease-in-out infinite; }
+.subject-icon { width: clamp(72px, 50%, 140px); animation: bob 3.2s ease-in-out infinite; }
 .subject-card:nth-child(2n) .subject-icon { animation-delay: -1.1s; }
 .subject-card:nth-child(3n) .subject-icon { animation-delay: -2.2s; }
 .subject-icon .filing-paper, .subject-icon .filing-lid { display: none; }
