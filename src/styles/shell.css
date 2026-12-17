@@ -130,6 +130,7 @@
 .home-stage-base {
   position: absolute;
   inset: 0;
+  isolation: isolate; /* nothing on the page under the profile can rise above it */
 }
 
 .profile-sheet {
