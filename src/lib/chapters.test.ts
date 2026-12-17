@@ -39,3 +39,13 @@ describe('deleteNote', () => {
     expect(deleteNote('missing')).toBeNull()
   })
 })
+
+describe('asSample', () => {
+  it('turns an old text copy of a sample note into its PDF, and leaves other notes alone', async () => {
+    const { asSample, LIBRARY, libraryPdf } = await import('./library')
+    const lib = LIBRARY[0]
+    expect(asSample({ title: lib.title, kind: 'text', text: lib.text })).toEqual({ title: lib.title, kind: 'pdf', text: lib.text, doc: libraryPdf(lib) })
+    const board = { title: lib.title, kind: 'text', text: '' } // a board Blob happened to name the same
+    expect(asSample(board)).toBe(board)
+  })
+})

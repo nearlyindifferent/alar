@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { AppState } from './types'
 import { sampleState } from './sample'
+import { asSample } from './library'
 
 const KEY = 'alar.state.v1'
 const ARCHIVE_DAYS = 30
@@ -16,7 +17,7 @@ function load(): AppState {
         return {
           ...(s as AppState),
           // A file being read when the page closed: keep what was read, drop the progress so it does not look stuck.
-          sources: s.sources.map((x) => (x.reading ? { ...x, reading: undefined, text: x.text + '\n\n[Reading stopped when Alar was closed. Add the file again for the rest.]' } : x)),
+          sources: s.sources.map(asSample).map((x) => (x.reading ? { ...x, reading: undefined, text: x.text + '\n\n[Reading stopped when Alar was closed. Add the file again for the rest.]' } : x)),
           questions: Array.isArray(s.questions) ? s.questions : [],
           attempts: Array.isArray(s.attempts) ? s.attempts : [],
           marks: Array.isArray(s.marks) ? s.marks : [],

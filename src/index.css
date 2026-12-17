@@ -645,7 +645,7 @@ html[data-focus] .note-board .departing-rail { display: flex !important; positio
 /* ===== The board is the chat: our toolbox replaces Excalidraw's toolbar ===== */
 .draw { position: relative; }
 .draw .App-toolbar-container, .draw .App-toolbar--mobile, .draw .layer-ui__wrapper__top-right, .draw .main-menu-trigger,
-.draw .help-icon, .draw .zoom-actions, .draw .default-sidebar-trigger, .draw .layer-ui__wrapper__footer-right { display: none !important; }
+.draw .help-icon, .draw .default-sidebar-trigger, .draw .layer-ui__wrapper__footer-right { display: none !important; }
 .draw .layer-ui__wrapper__footer-left { bottom: 150px; }
 .toolbox { position: absolute; right: 20px; bottom: 150px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; border-radius: 999px; transition: background 0.2s; }
 .toolbox.open { background: rgb(255 255 255 / 0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 0 0 1px var(--line), 0 18px 40px -18px rgb(0 0 0 / 0.3); }
@@ -871,6 +871,9 @@ html[data-focus] .ws-main { margin: 0; border-radius: 0; box-shadow: none; }
 .hand-btn:hover { box-shadow: 0 0 0 1px var(--ink); }
 .hand-btn.on { background: var(--ink); color: #fff; box-shadow: none; }
 @container (max-width: 730px) { .draw:has(.quiz-lock) .hand-btn { bottom: 248px; } }
+/* The pen style panel sits left of the hand button, never under it. */
+.ink { right: 146px; }
+@media (max-width: 700px) { .ink { right: 140px; } }
 
 /* The + menu in the ask bar: focus mode and read-aloud live here, like a chat app's tools menu. */
 .plus-pick { position: relative; display: inline-flex; }

@@ -122,9 +122,14 @@ export function useBoardMotion() {
     let unsubscribe: (() => void) | undefined
     const skip = () => finish(true)
     const { signal } = events
+    // Writing on the board ends the animation at once; moving around the board does not (the copy follows the camera).
+    const edits = (e: PointerEvent) => {
+      const onBoard = (e.target as Element | null)?.closest?.('.excalidraw canvas')
+      if (onBoard && e.button === 0 && trip.api.getAppState().activeTool.type !== 'hand') skip()
+    }
     matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', skip, { signal })
-    window.addEventListener('pointerdown', skip, { signal, capture: true })
-    window.addEventListener('keydown', skip, { signal, capture: true })
+    window.addEventListener('pointerdown', edits, { signal, capture: true })
+    window.addEventListener('keydown', (e) => { if (e.key !== ' ') skip() }, { signal, capture: true })
     document.addEventListener('visibilitychange', skip, { signal })
     try {
       const [left, top, right, bottom] = getCommonBounds(answer)

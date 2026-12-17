@@ -1567,3 +1567,14 @@ export function libraryFor(subjectName: string): LibraryNote[] {
 
 /** The note's typeset PDF in public/library (made by scripts/library-pdfs.mjs). */
 export const libraryPdf = (n: LibraryNote) => `/library/${n.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.pdf`
+
+const titleKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '')
+/** A sample note always opens as its PDF: older copies saved as plain text boards, or with an old PDF path, are pointed at the current PDF. */
+// Only copies made from the library (same text, nothing drawn): a board Blob named "Quadratic equations" stays a board.
+export function asSample<T extends { title: string; kind: string; text: string; doc?: string; scene?: string }>(n: T): T {
+  if (n.scene) return n
+  const lib = LIBRARY.find((x) => titleKey(x.title) === titleKey(n.title) && x.text.slice(0, 120) === n.text.slice(0, 120))
+  if (!lib) return n
+  const doc = libraryPdf(lib)
+  return n.doc === doc && n.kind === 'pdf' ? n : { ...n, kind: 'pdf', doc }
+}
