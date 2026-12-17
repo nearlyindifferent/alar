@@ -310,7 +310,7 @@ export function Home() {
         onAddFile={takeFile}
         onLearn={() => openLearn(() => { setOpen(null); setPlaying(null); setLearn(true); if (innerWidth <= 700) setSide(false) })}
         onOpen={(id, row) => openSource(row, () => openNote(id), s.sources.some(n => n.id === id && n.kind === 'text'))}
-        onBack={back} onHide={hidePanel} />}
+        onBack={back} onHide={hidePanel} onDeleted={closeTab} />}
 
       <main className="ws-main"
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}

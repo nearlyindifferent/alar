@@ -67,3 +67,16 @@ export function renameChapter(subjectId: string, from: string, to: string) {
 export function setChapterLook(subjectId: string, chapter: string, look: ChapterLook) {
   setState((s) => ({ ...s, subjects: s.subjects.map((x) => (x.id === subjectId ? { ...x, looks: { ...x.looks, [chapter]: { ...x.looks?.[chapter], ...look } } } : x)) }))
 }
+
+/** Delete a note or file for good. Returns it (and where it was) so the student can undo straight away. */
+export function deleteNote(id: string): { note: Source; at: number } | null {
+  const s = getState()
+  const at = s.sources.findIndex((x) => x.id === id)
+  if (at < 0) return null
+  setState((st) => ({ ...st, sources: st.sources.filter((x) => x.id !== id) }))
+  return { note: s.sources[at], at }
+}
+
+export function restoreNote({ note, at }: { note: Source; at: number }) {
+  setState((st) => (st.sources.some((x) => x.id === note.id) ? st : { ...st, sources: [...st.sources.slice(0, at), note, ...st.sources.slice(at)] }))
+}

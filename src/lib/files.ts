@@ -1,5 +1,4 @@
 // Original files (PDFs, photos) the student added, kept in the browser's IndexedDB so they can be opened as they really look.
-// ponytail: a file stays when its source is deleted; add a cleanup if storage ever matters.
 const db = () => new Promise<IDBDatabase>((ok, no) => {
   const r = indexedDB.open('alar-files', 1)
   r.onupgradeneeded = () => r.result.createObjectStore('files')
@@ -30,4 +29,15 @@ export async function openFile(id: string): Promise<boolean> {
   window.open(url, '_blank')
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
   return true
+}
+
+/** Forget a kept original (its note was deleted). */
+export async function dropFile(id: string): Promise<void> {
+  const d = await db()
+  await new Promise<void>((ok) => {
+    const t = d.transaction('files', 'readwrite')
+    t.objectStore('files').delete(id)
+    t.oncomplete = () => ok()
+    t.onerror = () => ok()
+  })
 }

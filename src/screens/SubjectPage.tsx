@@ -8,7 +8,8 @@ import { addTask, toggleTask } from '../lib/actions'
 import { normalizeTaskKind, shortChapterName } from '../lib/calendar'
 import { ALL_NOTES_LABEL, getJourney, LEVEL_COUNT } from '../lib/journey'
 import { dueLabel, isOverdue, sortLearnUnits } from '../lib/planner'
-import { addChapter, addNote, addSource, chaptersOf, renameChapter, setChapterLook } from '../lib/subjects'
+import { addChapter, addNote, addSource, chaptersOf, deleteNote, renameChapter, restoreNote, setChapterLook } from '../lib/subjects'
+import { dropFile } from '../lib/files'
 import { libraryFor, libraryPdf } from '../lib/library'
 import { useAlar } from '../lib/store'
 import { dragKey } from '../lib/nav'
@@ -144,16 +145,18 @@ type SourcesProps = {
   onOpen: (noteId: string, row: HTMLElement) => void
   onBack: () => void
   onHide?: () => void
+  onDeleted?: (noteId: string) => void // a note was deleted: close its tab
 }
 
 /** The left panel inside a subject: back to My subjects, the Learn path, the sources (notes and files), and what is due. */
-export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile, onLearn, onOpen, onBack, onHide }: SourcesProps) {
+export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile, onLearn, onOpen, onBack, onHide, onDeleted }: SourcesProps) {
   const s = useAlar((x) => x)
   const sub = s.subjects.find((x) => x.id === subjectId)
   const fileRef = useRef<HTMLInputElement>(null)
   const [q, setQ] = useState('')
   const [work, setWork] = useState('')
   const [newChapter, setNewChapter] = useState<string | null>(null)
+  const [undo, setUndo] = useState<{ gone: NonNullable<ReturnType<typeof deleteNote>>; timer: number } | null>(null)
   const [editing, setEditing] = useState<string | null>(null) // chapter whose name, colour and symbol are being changed
   const [library, setLibrary] = useState(false)
   const [foldedState, setFoldedState] = useState<{ subjectId: string; set: Set<string> }>(() => ({
@@ -205,6 +208,29 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
   const otherNotes = notes.filter((n) => !n.chapter)
   const markOf = (c: string) => { const l = sub.looks?.[c]; return l && <ChapterMark symbol={l.symbol} color={l.color ? accent(l.color) : undefined} size={13} /> }
   const doneEditing = () => setEditing(null)
+  // Delete straight away, with a few seconds to undo; the kept original file goes once the undo is gone.
+  const remove = (id: string) => {
+    const gone = deleteNote(id)
+    if (!gone) return
+    onDeleted?.(id)
+    if (undo) { window.clearTimeout(undo.timer); void dropFile(undo.gone.note.id) }
+    const timer = window.setTimeout(() => { setUndo(null); void dropFile(id) }, 6000)
+    setUndo({ gone, timer })
+  }
+  const row = (n: (typeof notes)[number]) => (
+    <div key={n.id} className="sb-row-wrap">
+      <button data-source={n.id} type="button" {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
+        <FileGlyph kind="file" height={18} />
+        <span className="grow">{n.title}</span>
+        {n.reading
+          ? <span className="src-reading" title="Blob is reading this file. You can keep working.">{n.reading.total > 1 ? `${n.reading.done}/${n.reading.total}` : 'Reading'}</span>
+          : n.kind === 'pdf' && <span className="src-kind-pill">PDF</span>}
+      </button>
+      <button type="button" className="sb-row-delete" onClick={() => remove(n.id)} aria-label={`Delete ${n.title}`} title="Delete">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" /></svg>
+      </button>
+    </div>
+  )
   // Chapters show by topic; the number appears when the chapter is open ("Chapter 2: Forces" or its place in the list).
   const numberOf = (c: string) => Number(c.match(/^chapter\s+(\d+)/i)?.[1] ?? chapters.indexOf(c) + 1)
   const otherLocked = openGroupKey === OTHER_CHAPTER_KEY
@@ -362,15 +388,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
               )}
               <div className="src-group-body" inert={isFolded}>
                 <div className="src-group-items">
-                  {group.items.map((n) => (
-                    <button key={n.id} data-source={n.id} type="button" {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
-                      <FileGlyph kind="file" height={18} />
-                      <span className="grow">{n.title}</span>
-                      {n.reading
-                        ? <span className="src-reading" title="Blob is reading this file. You can keep working.">{n.reading.total > 1 ? `${n.reading.done}/${n.reading.total}` : 'Reading'}</span>
-                        : n.kind === 'pdf' && <span className="src-kind-pill">PDF</span>}
-                    </button>
-                  ))}
+                  {group.items.map(row)}
                   {group.items.length === 0 && <div className="src-group-empty">No notes yet</div>}
                 </div>
               </div>
@@ -402,16 +420,17 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
             </div>
             <div className="src-group-body" inert={otherFolded}>
               <div className="src-group-items">
-                {otherNotes.map((n) => (
-                  <button key={n.id} data-source={n.id} type="button" {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
-                    <FileGlyph kind="file" height={18} />
-                    <span className="grow">{n.title}</span>
-                    {n.kind === 'pdf' && <span className="src-kind-pill">PDF</span>}
-                  </button>
-                ))}
+                {otherNotes.map(row)}
               </div>
             </div>
           </section>
+        )}
+
+        {undo && (
+          <div className="sb-undo" role="status">
+            <span>Deleted <b>{undo.gone.note.title}</b></span>
+            <button type="button" onClick={() => { window.clearTimeout(undo.timer); restoreNote(undo.gone); setUndo(null) }}>Undo</button>
+          </div>
         )}
 
         {!chapterGroups.length && !otherNotes.length && (

@@ -966,3 +966,25 @@ html[data-contrast] .src-new-chapter {
 .chapter-symbol[aria-pressed="true"] { border-color: var(--ink); background: var(--paper); }
 
 .src-group-num { flex: none; margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--ink-2); }
+
+/* Each note row has a delete button that shows on hover (always on touch screens). */
+.sb-row-wrap { position: relative; }
+.sb-row-wrap .sb-row { width: 100%; padding-right: 40px; }
+.sb-row-delete {
+  position: absolute; top: 50%; right: 6px; translate: 0 -50%;
+  width: 28px; height: 28px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); cursor: pointer;
+  opacity: 0; transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.sb-row-wrap:hover .sb-row-delete, .sb-row-delete:focus-visible { opacity: 1; }
+.sb-row-delete:hover { background: #e2e2de; color: var(--ink); }
+@media (hover: none) { .sb-row-delete { opacity: 1; } }
+
+.sb-undo {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 6px 2px 10px; padding: 9px 10px 9px 14px; border-radius: 12px;
+  background: var(--ink); color: var(--paper); font-size: 13px;
+}
+.sb-undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-undo b { font-weight: 600; }
+.sb-undo button { flex: none; border: 0; border-radius: 999px; padding: 5px 12px; background: var(--paper); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }

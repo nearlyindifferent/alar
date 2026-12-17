@@ -26,3 +26,16 @@ describe('withChapterRenamed', () => {
     expect(withChapterRenamed(base, 'm', 'Algebra', 'Geometry')).toBe(base)
   })
 })
+
+describe('deleteNote', () => {
+  it('removes a note and puts it back in the same place on undo', async () => {
+    const { setState, getState } = await import('./store')
+    const { deleteNote, restoreNote } = await import('./subjects')
+    setState((s) => ({ ...s, sources: [base.sources[0], { ...base.sources[0], id: 'n2', title: 'Two' }] }))
+    const gone = deleteNote('n1')!
+    expect(getState().sources.map((x) => x.id)).toEqual(['n2'])
+    restoreNote(gone)
+    expect(getState().sources.map((x) => x.id)).toEqual(['n1', 'n2'])
+    expect(deleteNote('missing')).toBeNull()
+  })
+})
