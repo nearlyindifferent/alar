@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { cleanPlan, wantsChapters } from './organise'
+import { describe, expect, it, test } from 'vitest'
+import { cleanPlan, wantsChapters, reuseChapters, sameChapter } from './organise'
 
 test('Blob hears a request to sort notes into chapters, and nothing else', () => {
   expect(wantsChapters('hey blob, by checking my resources can you make all resources into specific chapters')).toBe(true)
@@ -39,4 +39,18 @@ test('calendar events keep only real subjects, dates and chapters', () => {
     { subjectId: 'm', title: 'Maths exam', kind: 'exam', due: new Date(2026, 11, 21, 9).getTime(), chapters: ['Algebra'] },
     { subjectId: 'p', title: 'Test', kind: 'test', due: new Date(2026, 11, 22, 9).getTime() },
   ])
+})
+
+describe('reusing chapters', () => {
+  const have = ['Chapter 1: Quadratics', 'Chapter 2: Simultaneous equations', 'Indices']
+  it('matches the same topic under a new name', () => {
+    expect(sameChapter('Simultaneous equations', have)).toBe('Chapter 2: Simultaneous equations')
+    expect(sameChapter('Quadratic equations', have)).toBe('Chapter 1: Quadratics')
+    expect(sameChapter('indices', have)).toBe('Indices')
+    expect(sameChapter('Vectors', have)).toBeUndefined()
+  })
+  it('never makes two chapters for one topic, and new names lose the number', () => {
+    const p = reuseChapters({ chapters: [{ name: 'Simultaneous equations', ids: ['a'] }, { name: 'Chapter 2: Simultaneous Equations', ids: ['b'] }, { name: 'Chapter 4: Vectors', ids: ['c'] }] }, have)
+    expect(p.chapters).toEqual([{ name: 'Chapter 2: Simultaneous equations', ids: ['a', 'b'] }, { name: 'Vectors', ids: ['c'] }])
+  })
 })

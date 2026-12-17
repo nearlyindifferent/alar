@@ -154,7 +154,6 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
   const [q, setQ] = useState('')
   const [work, setWork] = useState('')
   const [newChapter, setNewChapter] = useState<string | null>(null)
-  const [tab, setTab] = useState<string | null>(null) // the chapter tab picked; null shows all
   const [editing, setEditing] = useState<string | null>(null) // chapter whose name, colour and symbol are being changed
   const [library, setLibrary] = useState(false)
   const [foldedState, setFoldedState] = useState<{ subjectId: string; set: Set<string> }>(() => ({
@@ -200,17 +199,14 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
     ? allNotes.filter((x) => x.title.toLowerCase().includes(query) || (x.chapter?.toLowerCase().includes(query) ?? false))
     : allNotes
   const chapters = chaptersOf(subjectId, s)
-  const activeTab = tab && chapters.includes(tab) && !query ? tab : null
   const chapterGroups = chapters
-    .filter((c) => !activeTab || c === activeTab)
     .map((c) => ({ name: c, items: notes.filter((n) => n.chapter === c) }))
     .filter((g) => !query || g.items.length > 0)
-  const otherNotes = activeTab ? [] : notes.filter((n) => !n.chapter)
+  const otherNotes = notes.filter((n) => !n.chapter)
   const markOf = (c: string) => { const l = sub.looks?.[c]; return l && <ChapterMark symbol={l.symbol} color={l.color ? accent(l.color) : undefined} size={13} /> }
-  const doneEditing = (from: string, to: string) => {
-    setEditing(null)
-    if (tab === from) setTab(to)
-  }
+  const doneEditing = () => setEditing(null)
+  // Chapters show by topic; the number appears when the chapter is open ("Chapter 2: Forces" or its place in the list).
+  const numberOf = (c: string) => Number(c.match(/^chapter\s+(\d+)/i)?.[1] ?? chapters.indexOf(c) + 1)
   const otherLocked = openGroupKey === OTHER_CHAPTER_KEY
   const otherFolded = !otherLocked && !query && folded.has(OTHER_CHAPTER_KEY)
   const tasks = s.tasks
@@ -312,17 +308,6 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
       </div>
 
       <div className="sb-list">
-        {chapters.length > 1 && !query && (
-          <div className="chapter-tabs" role="tablist" aria-label="Chapters">
-            <button type="button" role="tab" aria-selected={!activeTab} onClick={() => setTab(null)}>All</button>
-            {chapters.map((c) => (
-              <button key={c} type="button" role="tab" aria-selected={activeTab === c} title={c} onClick={() => setTab(c)}>
-                {markOf(c)}
-                <span>{shortChapterName(c)}</span>
-              </button>
-            ))}
-          </div>
-        )}
         {chapterGroups.map((group) => {
           const locked = openGroupKey === group.name
           const isFolded = !locked && !query && folded.has(group.name)
@@ -340,7 +325,8 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
                   >
                     <ChevronIcon />
                     {markOf(group.name)}
-                    <span className="src-group-name">{group.name}</span>
+                    <span className="src-group-name">{shortChapterName(group.name)}</span>
+                    {locked && <span className="src-group-num">Chapter {numberOf(group.name)}</span>}
                     {isFolded && group.items.length > 0 && (
                       <span className="src-group-count" aria-label={`${group.items.length} note${group.items.length === 1 ? '' : 's'}`}>
                         {group.items.length}
@@ -372,7 +358,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
                 </button>
               </div>
               {editing === group.name && (
-                <ChapterEditor subjectId={subjectId} name={group.name} look={sub.looks?.[group.name]} onDone={(to) => doneEditing(group.name, to)} />
+                <ChapterEditor subjectId={subjectId} name={group.name} look={sub.looks?.[group.name]} onDone={doneEditing} />
               )}
               <div className="src-group-body" inert={isFolded}>
                 <div className="src-group-items">

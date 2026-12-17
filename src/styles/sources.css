@@ -910,33 +910,6 @@ html[data-contrast] .src-new-chapter {
 .src-library span { font-size: 11.5px; color: var(--quiet, #676767); }
 .src-library-empty { margin: 0 4px; font-size: 12px; color: var(--quiet, #676767); }
 
-/* Chapter tabs: one row along the top of the list; a tab shows only that chapter. */
-.chapter-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 2px 2px 10px;
-}
-.chapter-tabs button {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 160px;
-  padding: 6px 12px;
-  border: 1.5px solid var(--line);
-  border-radius: 999px;
-  background: var(--paper);
-  color: var(--ink-2);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
-}
-.chapter-tabs button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chapter-tabs button:hover { color: var(--ink); }
-.chapter-tabs button[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
-.chapter-tabs button[aria-selected="true"] .chapter-mark { color: var(--paper) !important; }
 .chapter-mark { flex: none; }
 .src-group-title .chapter-mark { margin-right: 2px; }
 
@@ -991,3 +964,5 @@ html[data-contrast] .src-new-chapter {
   cursor: pointer;
 }
 .chapter-symbol[aria-pressed="true"] { border-color: var(--ink); background: var(--paper); }
+
+.src-group-num { flex: none; margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--ink-2); }

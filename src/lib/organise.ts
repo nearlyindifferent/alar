@@ -3,7 +3,7 @@
 // and homework on the calendar. The card keeps everything it needs, so it still works after a reload.
 import { aiJson, callBrain } from './blob'
 import { addCalendarTask, parseTask, removeTask } from './actions'
-import { isAssessmentKind, normalizeTaskKind, planBlobSessions } from './calendar'
+import { isAssessmentKind, normalizeTaskKind, planBlobSessions, shortChapterName } from './calendar'
 import { getState, setState } from './store'
 import { chaptersOf } from './subjects'
 import type { TaskKind } from './types'
@@ -42,6 +42,26 @@ export function cleanPlan(raw: unknown, ids: string[]): Plan {
   return { chapters: out.slice(0, 10) }
 }
 
+const chapterKey = (name: string) => shortChapterName(name).toLowerCase().replace(/[^a-z0-9]/g, '').replace(/s$/, '')
+/** The chapter that already exists for a proposed name: "Simultaneous equations" is "Chapter 2: Simultaneous equations", "Quadratic equations" is "Quadratics". */
+export function sameChapter(name: string, existing: string[]): string | undefined {
+  const k = chapterKey(name)
+  if (!k) return undefined
+  return existing.find((e) => chapterKey(e) === k) ?? existing.find((e) => { const x = chapterKey(e); return x.length >= 5 && (k.startsWith(x) || x.startsWith(k)) })
+}
+
+/** Use the student's existing chapter names wherever Blob means the same chapter, and merge any that end up the same. */
+export function reuseChapters(plan: Plan, existing: string[]): Plan {
+  const out: Plan['chapters'] = []
+  for (const c of plan.chapters) {
+    const name = sameChapter(c.name, existing) ?? shortChapterName(c.name)
+    const had = out.find((o) => o.name === name)
+    if (had) had.ids.push(...c.ids)
+    else out.push({ name, ids: [...c.ids] })
+  }
+  return { chapters: out }
+}
+
 /** Keep only events with a real subject, a date from yesterday to a year ahead, and known chapters. */
 export function cleanEvents(raw: unknown, subjects: { id: string; chapters: string[] }[], fallbackSubject: string, now = Date.now()): CalEvent[] {
   const list = (raw as { events?: unknown })?.events
@@ -70,13 +90,14 @@ export async function proposeChapters(subjectId: string): Promise<Proposal | str
   const subject = s.subjects.find((x) => x.id === subjectId)?.name ?? ''
   const notes = s.sources.filter((x) => x.subjectId === subjectId)
   if (notes.length < 2) return 'Add a few notes first, then I can sort them into chapters.'
-  const list = notes.map((n) => `id ${n.id}: ${n.title}\n${n.text.replace(/\s+/g, ' ').slice(0, 300)}`).join('\n\n')
+  const list = notes.map((n) => `id ${n.id}: ${n.title}${n.chapter ? ` (now in "${n.chapter}")` : ''}\n${n.text.replace(/\s+/g, ' ').slice(0, 300)}`).join('\n\n')
+  const existing = chaptersOf(subjectId, s)
   try {
     const r = await callBrain(
-      'You sort a student\'s notes into chapters, like a textbook\'s table of contents. Group notes on the same topic; use 2 to 8 chapters with short school-style names (e.g. "Algebra", "Forces and motion"), in the order they are usually taught. Every note goes in exactly one chapter. Reply with ONLY JSON: {"chapters": [{"name": string, "ids": [note ids]}], "note": one short sentence on how you grouped them or anything you assumed, in your own voice ("I put the vectors notes with geometry.")}',
-      [{ role: 'user', content: `Subject: ${subject}\n\nNotes:\n${list}` }], true)
+      'You sort a student\'s notes into chapters, like a textbook\'s table of contents. Group notes on the same topic; use 2 to 8 chapters with short school-style names (e.g. "Algebra", "Forces and motion"), in the order they are usually taught. Every note goes in exactly one chapter. Names are the topic only, never numbered ("Simultaneous equations", not "Chapter 2: Simultaneous equations"). If the student already has a chapter for a topic, use that chapter\'s exact name instead of making a new one; never make two chapters for the same topic. Reply with ONLY JSON: {"chapters": [{"name": string, "ids": [note ids]}], "note": one short sentence on how you grouped them or anything you assumed, in your own voice ("I put the vectors notes with geometry.")}',
+      [{ role: 'user', content: `Subject: ${subject}\n\n${existing.length ? `Chapters they already have: ${existing.map((c) => `"${c}"`).join(', ')}\n\n` : ''}Notes:\n${list}` }], true)
     const j = aiJson(r.text)
-    const plan = cleanPlan(j, notes.map((n) => n.id))
+    const plan = reuseChapters(cleanPlan(j, notes.map((n) => n.id)), existing)
     return plan.chapters.length ? { what: 'chapters', plan, ...noteOf(j) } : 'I could not find a good way to sort these. Ask me again in a moment.'
   } catch { return 'I need the internet to read your notes for this. Ask me again when you are online.' }
 }
@@ -85,11 +106,18 @@ export function applyPlan(subjectId: string, plan: Plan): ChapterUndo {
   const s = getState()
   const to = new Map(plan.chapters.flatMap((c) => c.ids.map((id) => [id, c.name] as const)))
   const undo: ChapterUndo = { chapters: s.subjects.find((x) => x.id === subjectId)?.chapters ?? [], was: Object.fromEntries(s.sources.filter((n) => to.has(n.id)).map((n) => [n.id, n.chapter ?? null])) }
-  setState((st) => ({
-    ...st,
-    subjects: st.subjects.map((x) => (x.id === subjectId ? { ...x, chapters: [...new Set([...(x.chapters ?? []), ...plan.chapters.map((c) => c.name)])] } : x)),
-    sources: st.sources.map((n) => (to.has(n.id) ? { ...n, chapter: to.get(n.id) } : n)),
-  }))
+  setState((st) => {
+    const sources = st.sources.map((n) => (to.has(n.id) ? { ...n, chapter: to.get(n.id) } : n))
+    // A chapter whose notes all moved away goes, so no old copy is left behind. Chapters that were already empty stay.
+    const had = new Set(st.sources.filter((n) => n.subjectId === subjectId && n.chapter).map((n) => n.chapter!))
+    const has = new Set(sources.filter((n) => n.subjectId === subjectId && n.chapter).map((n) => n.chapter!))
+    const keep = (c: string) => has.has(c) || !had.has(c)
+    return {
+      ...st,
+      subjects: st.subjects.map((x) => (x.id === subjectId ? { ...x, chapters: [...new Set([...(x.chapters ?? []).filter(keep), ...plan.chapters.map((c) => c.name)])] } : x)),
+      sources,
+    }
+  })
   return undo
 }
 
