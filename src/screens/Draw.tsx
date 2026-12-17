@@ -676,7 +676,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           void ask(q)
         }}>
           <span className="board-blob" ref={motion.home}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={44} compact expressive longQuestion={q.length >= 72} /></span>
-          <span className="focus-pick plus-pick">
+          {dict.on ? <button type="button" className="board-voice dict-cancel" onClick={dict.cancel} aria-label="Cancel" title="Cancel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg></button> : <span className="focus-pick plus-pick">
             <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="More" title="Focus mode and sound">
               {I('M12 5v14M5 12h14')}
             </button>
@@ -689,13 +689,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
                 <button type="button" role="menuitemcheckbox" aria-checked={voice} className="plus-toggle" onClick={() => setVoice(!voice)}>Read answers aloud<span>{voice ? 'On' : 'Off'}</span></button>
               </span>
             )}
-          </span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : dict.on ? 'Listening... stop or send when you are done' : busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
-          {dict.on && <>
-            <button type="button" className="board-voice dict-cancel" onClick={dict.cancel} aria-label="Cancel" title="Cancel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg></button>
-            <Waveform levels={dict.levels} />
-            <button type="button" className="board-voice dict-stop" onClick={dict.stop} aria-label="Stop listening" title="Stop: keep the words to edit"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" /></svg></button>
-          </>}
+          </span>}
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : dict.on ? 'Listening... send when you are done' : busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
+          {dict.on && <Waveform levels={dict.levels} />}
           {canListen && !calling && !dict.on && (
             <button type="button" className="board-voice board-mic" onClick={() => { setMicError(''); dict.start(q) }} disabled={busy} aria-label={`Talk to ${blobName}`} title={`Talk to ${blobName}`}>
               {I('M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3')}

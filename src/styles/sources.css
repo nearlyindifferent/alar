@@ -1033,3 +1033,11 @@ html[data-dark] .note-sub { filter: brightness(1.7); }
 /* Sources panel: only the files Blob reads, opened from the Sources line. */
 .src-files { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px; padding: 6px; border-radius: 16px; background: rgb(0 0 0 / 0.035); }
 html[data-dark] .src-files { background: rgb(255 255 255 / 0.05); }
+/* The Sources panel unfolds from the Sources line */
+.src-files { transform-origin: top center; animation: src-files-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.src-files > * { animation: src-file-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.src-files > :nth-child(2) { animation-delay: 30ms; } .src-files > :nth-child(3) { animation-delay: 60ms; } .src-files > :nth-child(4) { animation-delay: 90ms; } .src-files > :nth-child(n+5) { animation-delay: 120ms; }
+@keyframes src-files-in { from { opacity: 0; transform: scaleY(0.92); } }
+@keyframes src-file-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .src-files, .src-files > * { animation: none; } }
+html[data-calm] .src-files, html[data-calm] .src-files > * { animation: none; }
