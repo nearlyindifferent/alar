@@ -1564,3 +1564,6 @@ export function libraryFor(subjectName: string): LibraryNote[] {
   const match = LIBRARY.filter((x) => x.subject === key)
   return match.length ? match : LIBRARY
 }
+
+/** The note's typeset PDF in public/library (made by scripts/library-pdfs.mjs). */
+export const libraryPdf = (n: LibraryNote) => `/library/${n.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.pdf`
