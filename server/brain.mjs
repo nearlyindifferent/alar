@@ -41,6 +41,9 @@ const OCR_MODELS = (ENV.ALAR_OCR_MODELS || `baidu/qianfan-ocr-fast:free,${VISION
 const NV_KEY = ENV.ALAR_NVIDIA === '0' ? '' : ENV.NVIDIA_API_KEY || ''
 const NV_TEXT = ['nv:z-ai/glm-5.3-flash', 'nv:qwen/qwen4-35b-a3b']
 const NV_VISION = ['nv:nvidia/nemotron-3.5-super-vl-120b-a12b', 'nv:google/gemma-3-12b-it']
+// Drawings ("draw a human", a heart, a circuit) go to a cheap Gemini model first (Areeb's AI Studio credit); answers stay on DeepSeek.
+const GM_KEY = ENV.ALAR_GEMINI === '0' ? '' : ENV.GEMINI_API_KEY || ''
+const DRAW_MODEL = ENV.ALAR_DRAW_MODEL || 'gemini-3.5-flash-lite'
 const chain = (or, nv) => [...(OR_KEY ? or : []), ...(NV_KEY ? nv : [])]
 // Blob's voice. ElevenLabs is paid per character, so it only voices the short lines of the Learn game (kind 'game').
 // Board answers use OpenRouter's speech models, free one first. Both off: the app uses the browser's own voice.
@@ -78,15 +81,18 @@ function overLimit(req) {
 }
 
 async function viaOpenRouter({ system, messages, json, image, ocr }, model) {
-  const nv = model.startsWith('nv:')
+  const gm = model.startsWith('gm:')
+  const nv = model.startsWith('nv:') || gm // both: OpenAI-style APIs without OpenRouter's extra fields
   if (nv) model = model.slice(3)
   if (image && messages.length) {
     const last = messages[messages.length - 1]
     messages = [...messages.slice(0, -1), { role: 'user', content: [{ type: 'text', text: last.content }, { type: 'image_url', image_url: { url: image } }] }]
   }
-  const r = await fetch(nv ? 'https://integrate.api.nvidia.com/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions', {
+  const url = gm ? 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
+    : nv ? 'https://integrate.api.nvidia.com/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions'
+  const r = await fetch(url, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${nv ? NV_KEY : OR_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Alar' },
+    headers: { Authorization: `Bearer ${gm ? GM_KEY : nv ? NV_KEY : OR_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Alar' },
     body: JSON.stringify({
       model,
       // Board replies can carry a drawing, and DeepSeek thinks first: leave room for both. A board answer costs about $0.0002.
@@ -169,7 +175,8 @@ const resting = new Map() // model -> time it may be tried again
 const REST_MS = 3 * 60_000
 async function think(body) {
   const tried = []
-  const models = body.image ? chain(body.ocr === true ? OCR_MODELS : VISION_MODELS, NV_VISION) : chain(body.free ? FREE_MODELS : TEXT_MODELS, NV_TEXT)
+  const models = [...(body.draw === true && GM_KEY ? [`gm:${DRAW_MODEL}`] : []),
+    ...(body.image ? chain(body.ocr === true ? OCR_MODELS : VISION_MODELS, NV_VISION) : chain(body.free ? FREE_MODELS : TEXT_MODELS, NV_TEXT))]
   if (body.quiz && CODEX_QUIZ) {
     try { return { text: await viaCodex(body, 'medium', 180_000), brain: 'codex' } } catch (e) { tried.push(e) }
   }
@@ -177,7 +184,7 @@ async function think(body) {
     // A model that just failed (daily free limit, offline) is skipped for a while, so a 40-page scan does not wait on it 40 times.
     const fresh = models.filter((m) => !(resting.get(m) > Date.now()))
     for (const model of fresh.length ? fresh : models) {
-      try { return { text: await viaOpenRouter(body, model), brain: model.startsWith('nv:') ? 'nvidia' : 'openrouter', model } } catch (e) { tried.push(e); resting.set(model, Date.now() + REST_MS) }
+      try { return { text: await viaOpenRouter(body, model), brain: model.startsWith('nv:') ? 'nvidia' : model.startsWith('gm:') ? 'gemini' : 'openrouter', model } } catch (e) { tried.push(e); resting.set(model, Date.now() + REST_MS) }
     }
   }
   if (models.length && !body.slow) { const r = await openRouter(); if (r) return r }
@@ -720,4 +727,4 @@ export const handler = (req, res) => handle(req, res).catch((e) => {
   else res.destroy()
 })
 
-if (!VERCEL) http.createServer(handler).listen(+(ENV.PORT || 8791), HOSTED ? '0.0.0.0' : '127.0.0.1', () => console.log(`Alar brain on :${ENV.PORT || 8791} (openrouter=${!!OR_KEY}, nvidia=${!!NV_KEY}, codex=${USE_CODEX}, hosted=${HOSTED})`))
+if (!VERCEL) http.createServer(handler).listen(+(ENV.PORT || 8791), HOSTED ? '0.0.0.0' : '127.0.0.1', () => console.log(`Alar brain on :${ENV.PORT || 8791} (openrouter=${!!OR_KEY}, nvidia=${!!NV_KEY}, gemini=${!!GM_KEY}, codex=${USE_CODEX}, hosted=${HOSTED})`))
