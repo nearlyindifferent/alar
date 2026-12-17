@@ -103,6 +103,8 @@ async function liveToken(req, res) {
   let context = '', code = '', board = false
   try { const b = JSON.parse(raw); context = String(b.context || '').slice(0, 4000); code = String(b.code || '').slice(0, 100); board = b.board === true } catch { return send(res, 400, { error: 'bad json' }) }
   const pitch = !!ENV.ALAR_PITCH_CODE && !!code && sameSecret(code, ENV.ALAR_PITCH_CODE)
+  // On the public site a function's memory resets often, so per-person counts cannot be trusted: voice needs the pitch code there.
+  if (HOSTED && !pitch && ENV.ALAR_LIVE_PUBLIC !== '1') return send(res, 403, { error: 'Talking out loud is switched on for demos only. Type to Blob instead.', limit: true })
   const today = new Date().toDateString()
   if (live.day !== today) Object.assign(live, { day: today, total: 0, ips: new Map() })
   const ip = clientIp(req)

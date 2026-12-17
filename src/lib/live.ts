@@ -54,7 +54,7 @@ export async function startLive(context: string, on: (e: LiveEvent) => void, onD
   on({ kind: 'state', state: 'connecting' })
   const r = await fetch('/api/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ context, code: sessionStorage.getItem(PITCH) ?? '', board: !!onDraw }) }).catch(() => null)
   const j = await r?.json().catch(() => ({})) as { token?: string; model?: string; seconds?: number; error?: string } | undefined
-  if (!r?.ok || !j?.token) throw new Error(j?.error && r?.status === 429 ? j.error : 'Blob cannot talk right now. Try again in a moment.')
+  if (!r?.ok || !j?.token) throw new Error(j?.error && (r?.status === 429 || r?.status === 403) ? j.error : 'Blob cannot talk right now. Try again in a moment.')
   const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
     .catch(() => { throw new Error('Allow the microphone to talk with Blob.') })
 
