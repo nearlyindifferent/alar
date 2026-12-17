@@ -27,7 +27,7 @@ export function addSource(subjectId: string, f: { title: string; kind: 'pdf' | '
   return n.id
 }
 
-export function updateNote(id: string, patch: Partial<Pick<Source, 'title' | 'text' | 'chapter' | 'scene' | 'files' | 'reading'>>) {
+export function updateNote(id: string, patch: Partial<Pick<Source, 'title' | 'text' | 'chapter' | 'scene' | 'files' | 'reading' | 'original'>>) {
   setState((s) => ({ ...s, sources: s.sources.map((x) => (x.id === id ? { ...x, ...patch } : x)) }))
 }
 

@@ -11,6 +11,8 @@ import { DEFAULT_LOOK } from '../lib/blobLook'
 import { setState, uid, useAlar } from '../lib/store'
 import { emptyState, sampleState } from '../lib/sample'
 import { readFile } from '../lib/readFile'
+import { keepFile } from '../lib/files'
+import { updateNote } from '../lib/subjects'
 import { accent } from '../lib/theme'
 import { setSoundOn, soundOn } from '../lib/sound'
 import type { Subject, ThemeName } from '../lib/types'
@@ -92,12 +94,14 @@ export function Onboarding() {
     }, direction)
   }
   const filing = useFiling([...SUBJECTS, mine], () => go('ready'))
-  const addFile = (f: Awaited<ReturnType<typeof readFile>>) => {
+  const addFile = (f: Awaited<ReturnType<typeof readFile>>, file?: File) => {
     setFilingNow(true)
+    const id = uid()
     setState(() => ({
       ...emptyState(Date.now()), settings: saved, subjects: [mine],
-      sources: [{ id: uid(), subjectId: mine.id, title: f.title, kind: f.kind, text: f.text, addedAt: Date.now() }],
+      sources: [{ id, subjectId: mine.id, title: f.title, kind: f.kind, text: f.text, addedAt: Date.now() }],
     }))
+    if (file) void keepFile(id, file).then(() => updateNote(id, { original: file.type || 'application/pdf' })).catch(() => {})
     filing.fileInto(mine.id)
   }
   const take = async (f?: File) => {
@@ -108,7 +112,7 @@ export function Onboarding() {
     setBusy(true)
     try {
       const source = await readFile(f)
-      if (root.current) addFile(source)
+      if (root.current) addFile(source, f)
     } catch { setError(true) } finally { setBusy(false) }
   }
   const skip = () => {

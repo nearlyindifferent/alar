@@ -21,6 +21,7 @@ export interface Source {
   scene?: string // Excalidraw drawing (JSON of its elements)
   files?: Record<string, string> // pictures on the board: file id -> JPEG data URL
   reading?: { done: number; total: number } // a file still being read in the background: pages done of total
+  original?: string // MIME type of the original file, kept in IndexedDB (lib/files.ts) for View original
 }
 
 export type TaskKind = 'homework' | 'test' | 'exam' | 'halfyearly' | 'study' | 'custom'

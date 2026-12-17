@@ -10,6 +10,7 @@ import { slidePage, slidePanel } from '../anim/startMotion'
 import { changeSubject, fitBoard, openSource, openLearn } from '../anim/workspaceMotion'
 import { setState, useAlar } from '../lib/store'
 import { addNote, addSource, updateNote } from '../lib/subjects'
+import { keepFile, openFile } from '../lib/files'
 import { readFile } from '../lib/readFile'
 import { canListen, listen } from '../lib/voice'
 import { makeQuiz } from '../lib/blob'
@@ -245,6 +246,7 @@ export function Home() {
     const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
     const id = addSource(sub.id, { title: f.name.replace(/\.[^.]+$/, ''), kind: isPdf ? 'pdf' : 'text', text: '' })
     updateNote(id, { reading: { done: 0, total: 1 } })
+    void keepFile(id, f).then(() => updateNote(id, { original: f.type || 'application/pdf' })).catch(() => {})
     let saved = 0
     try {
       const got = await readFile(f, (text, done, total) => {
@@ -305,6 +307,7 @@ export function Home() {
               <div className="note-head">
                 <span className="note-sub">{sub.name}{note.chapter ? ` · ${note.chapter}` : ''}</span>
                 <input className="note-title" value={note.title} onChange={(e) => updateNote(note.id, { title: e.target.value })} aria-label="Board title" />
+                {note.original && <button type="button" className="note-original" onClick={() => void openFile(note.id)}>View original</button>}
               </div>
               <Suspense fallback={<div className="draw" />}>
                 <Draw note={note} subjectName={sub.name} {...(firstAsk?.id === note.id ? { firstAsk: firstAsk.q || undefined, firstSpoken: firstAsk.spoken, firstFocus: firstAsk.focus, onFirstAskDone: () => setFirstAsk(null) } : {})} />
@@ -314,6 +317,7 @@ export function Home() {
             <article className="note">
               <div className="note-sub">{sub.name}{note.chapter ? ` · ${note.chapter}` : ''}</div>
               <h1>{note.title}</h1>
+              {note.original && <button type="button" className="note-original" onClick={() => void openFile(note.id)}>View original</button>}
               {note.text.split('\n').filter(Boolean).map((l, i) => <div key={i} className="note-p"><Rich text={l} subjectId={note.subjectId} /></div>)}
             </article>
           )
