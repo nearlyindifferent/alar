@@ -218,6 +218,11 @@ export type CardQuestion = { q: string; options: string[]; answer: number; why: 
 export type Card = { kind: 'quiz'; questions: CardQuestion[] } | { kind: 'flashcards'; cards: { front: string; back: string }[] }
 export interface BoardReply { text: string; diagram?: Diagram; drawing?: Drawing; picture?: string; card?: Card; brain: 'openrouter' | 'codex' | 'rules' }
 
+/** The same question with its options in a random order (AI models tend to put the right answer first). */
+const shuffled = (x: CardQuestion): CardQuestion => {
+  const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5)
+  return { ...x, options: order.map((i) => x.options[i]), answer: order.indexOf(x.answer) }
+}
 const str = (x: unknown, max: number) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : '')
 /** A card from the AI, or undefined if it is not a usable one. Quiz: 4 different options and a valid answer; at most 5 questions. */
 export function cleanCard(c: unknown): Card | undefined {
@@ -284,7 +289,7 @@ picture: a generated illustration, which is costly. Leave it null unless the stu
         const drawing = (typeof j.svg === 'string' ? svgDrawing(j.svg) : undefined) ?? cleanDrawing(j.drawing)
         const picture = typeof j.picture === 'string' && j.picture.trim() ? j.picture.trim().slice(0, 300) : undefined
         const card = cleanCard(j.card)
-        if (card) return { text: j.text, card, brain: r.brain }
+        if (card) return { text: j.text, card: card.kind === 'quiz' ? { kind: 'quiz', questions: card.questions.map(shuffled) } : card, brain: r.brain }
         return { text: j.text, ...(drawing ? { drawing } : { diagram: cleanDiagram(j.diagram) }), ...(picture ? { picture } : {}), brain: r.brain }
       }
     } catch {
