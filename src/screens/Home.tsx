@@ -130,6 +130,12 @@ export function Home() {
     const openSide = innerWidth > 700
     setSubId(id); setTabs([]); setOpen(null); setLearn(true); setPlaying(chapter ? { chapter } : null); setSide(openSide); setSideMounted(openSide)
   })
+  // A voice call folds the panel away, but its Show panel button stays so the student can still go back.
+  useEffect(() => {
+    const mo = new MutationObserver(() => { if ('call' in document.documentElement.dataset) setSide(false) })
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-call'] })
+    return () => mo.disconnect()
+  }, [])
   const showPanel = () => slidePanel(() => { setSideMounted(true); setSide(true) })
   const hidePanel = () => {
     const insideSide = document.activeElement instanceof HTMLElement && !!document.activeElement.closest('.ws-side')

@@ -886,7 +886,7 @@ html[data-focus] .ws-main { margin: 0; border-radius: 0; box-shadow: none; }
 .plus-toggle span { color: var(--ink-2); font-weight: 500; }
 
 /* A call on the board: the side panel and tabs fold away; captions sit above the ask bar. */
-html[data-call] .ws-side, html[data-call] .side-btn, html[data-call] .tabs, html[data-call] .rail, html[data-call] .board-chips { display: none !important; }
+html[data-call] .tabs, html[data-call] .rail, html[data-call] .board-chips { display: none !important; }
 .call-lines { width: min(640px, 100%); margin: 0 auto 10px; display: grid; gap: 4px; text-align: left; }
 .call-lines p { margin: 0; font-size: 15px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .call-lines .you { color: var(--ink-2); text-align: right; }
