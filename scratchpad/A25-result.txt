@@ -1,0 +1,3 @@
+A25 (Codex hit its usage limit during the final check; Claude ran tsc and vitest, both pass, and reviewed the screenshots).
+Widgets: arrive with a stagger, numbers count up, add grows in, remove folds, drag lifts and others slide, exam soon pulse, This week ticks use taskInk.
+Cards: style switch flips the card, pattern drawn as SVG (CardPattern) that draws in; special tier glow removed for the flat house style.

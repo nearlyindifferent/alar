@@ -1,6 +1,7 @@
 /* Widgets on My subjects: flat, neutral, calm. No shadows, no gradients, no Blob colour. */
 
 .widgets {
+  position: relative;
   margin-top: 40px;
   font-family: var(--font);
   color: var(--ink);
@@ -30,6 +31,7 @@
 
 .widgets-picker-wrap {
   position: relative;
+  z-index: 20;
 }
 
 .widgets-add-btn {
@@ -54,7 +56,6 @@
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  z-index: 20;
   width: min(290px, calc(100vw - 48px));
   background: var(--paper);
   border: 1px solid var(--ink-3);
@@ -63,6 +64,11 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.widgets-picker.above {
+  top: auto;
+  bottom: calc(100% + 8px);
 }
 
 .widgets-pick-item {
@@ -148,6 +154,7 @@
 }
 
 .widget-card {
+  transform-origin: top left;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -168,9 +175,35 @@
   transition: none;
 }
 
-.widget-card.is-drop-target {
-  border-color: var(--ink);
-  border-style: dashed;
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm]) .widget-card.is-dragging {
+    scale: 1.025;
+    transition: scale 135ms ease-out;
+  }
+  html:not([data-calm]) .widget-meta[data-soon] {
+    animation: exam-soon 4.6s 650ms ease-in-out infinite;
+  }
+  html:not([data-calm]) .widget-check.on svg {
+    animation: task-pop 240ms both;
+  }
+}
+
+@keyframes exam-soon {
+  0%, 42%, 100% { transform: none; color: var(--ink-2); }
+  20% { transform: scale(1.045); color: var(--ink); }
+}
+
+.widgets [data-count]:not([data-count=""]) {
+  position: relative;
+  -webkit-text-fill-color: transparent;
+}
+
+.widgets [data-count]:not([data-count=""])::after {
+  content: attr(data-count) / '';
+  position: absolute;
+  inset: 0;
+  text-align: right;
+  -webkit-text-fill-color: currentColor;
 }
 
 body.widgets-dragging {
@@ -323,7 +356,14 @@ body.widgets-dragging {
 
 .widget-week-row.is-done .widget-row-title {
   color: var(--ink-2);
-  text-decoration: line-through;
+}
+
+.widget-week-row .task-ink {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .widget-check {
@@ -342,6 +382,10 @@ body.widgets-dragging {
 
 .widget-check:hover {
   border-color: var(--ink);
+}
+
+.widget-check:not(.on) svg {
+  display: none;
 }
 
 .widget-check.on {

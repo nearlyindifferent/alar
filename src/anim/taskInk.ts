@@ -5,9 +5,9 @@ import './taskInk.css'
 // The five-row cutoff can remove the checked task in the very same commit.
 // Hold the old slot for one stroke, then let the sorted list settle.
 export function tickTask(control: HTMLElement, change: () => void) {
-  const row = control.closest<HTMLElement>('.src-due-item, .work-done-list li')
+  const row = control.closest<HTMLElement>('.src-due-item, .work-done-list li, .widget-week-row')
   const list = row?.parentElement
-  const host = row?.closest<HTMLElement>('.ws-side, .work-today')
+  const host = row?.closest<HTMLElement>('.ws-side, .work-today, .widget-card')
   if (!row || !list || !host || still()) return change()
   const before = new Map(Array.from(list.children, el => [el, el.getBoundingClientRect()]))
   const rect = before.get(row)!
@@ -15,17 +15,21 @@ export function tickTask(control: HTMLElement, change: () => void) {
   if (!row.isConnected) {
     const tray = document.createElement('div')
     const due = row.classList.contains('src-due-item')
-    tray.className = due ? 'src-due-list' : 'work-done-list'
+    const week = row.classList.contains('widget-week-row')
+    tray.className = week ? 'widget-list' : due ? 'src-due-list' : 'work-done-list'
     tray.inert = true
     tray.setAttribute('aria-hidden', 'true')
     const panel = host.getBoundingClientRect()
     const scale = host.offsetWidth / panel.width
-    Object.assign(tray.style, { position: 'absolute', pointerEvents: 'none', zIndex: 1, background: 'white',
+    Object.assign(tray.style, { position: 'absolute', pointerEvents: 'none', zIndex: 1, background: week ? 'var(--paper-2)' : 'white',
       left: (rect.x - panel.x) * scale + 'px', top: (rect.y - panel.y) * scale + host.scrollTop + 'px',
       width: rect.width * scale + 'px' })
     const copy = row.cloneNode(true) as HTMLElement
     copy.removeAttribute('data-task')
-    if (due) {
+    if (week) {
+      copy.classList.add('checking', 'is-done')
+      copy.querySelector('.widget-check')!.classList.add('on')
+    } else if (due) {
       copy.classList.add('checking', 'done')
       copy.querySelector('input')!.checked = true
     } else {

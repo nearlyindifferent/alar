@@ -1,4 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { tickTask } from '../anim/taskInk'
+import { arrive, rearrange } from './widgetMotion'
 import {
   addLocalDays,
   formatDueDayLabel,
@@ -258,7 +260,10 @@ function UpcomingBody({ state, now }: { state: AppState; now: number }) {
               <span className="widget-row-title">{formatReadableTitle(u.task.title)}</span>
               {sub && <span className="widget-row-sub">{sub}</span>}
             </div>
-            <span className="widget-meta">{formatDaysLeftShort(u.daysLeft)}</span>
+            <span className="widget-meta" data-soon={(u.daysLeft > 0 && u.urgent) || undefined}>
+              {u.daysLeft !== 0 && <span data-count="">{Math.abs(u.daysLeft)}</span>}
+              {formatDaysLeftShort(u.daysLeft).replace(/^\d+/, '')}
+            </span>
           </li>
         )
       })}
@@ -296,16 +301,16 @@ function WeekBody({ state, now }: { state: AppState; now: number }) {
               className={`widget-check${t.done ? ' on' : ''}`}
               aria-pressed={t.done}
               aria-label={t.done ? `Mark ${t.title} not done` : `Mark ${t.title} done`}
-              onClick={() => toggleDone(t.id)}
+              onClick={e => tickTask(e.currentTarget, () => toggleDone(t.id))}
             >
-              {t.done && <CheckIcon />}
+              <CheckIcon />
             </button>
-            <span className="widget-row-title">{formatReadableTitle(t.title)}</span>
+            <span className="widget-row-title"><span className="task-ink">{formatReadableTitle(t.title)}</span></span>
             <span className="widget-meta">{formatDueDayLabel(t.due, todayMs)}</span>
           </li>
         ))}
       </ul>
-      {extra > 0 && <p className="widget-foot">+{extra} more this week</p>}
+      {extra > 0 && <p className="widget-foot">+<span data-count="">{extra}</span> more this week</p>}
     </div>
   )
 }
@@ -317,11 +322,11 @@ function StudyBody({ state, now }: { state: AppState; now: number }) {
     <div className="widget-study">
       <div className="widget-stats">
         <div className="widget-stat">
-          <strong className="widget-num">{data.todayMinutes}</strong>
+          <strong className="widget-num" data-count="">{data.todayMinutes}</strong>
           <span className="widget-unit">min today</span>
         </div>
         <div className="widget-stat">
-          <strong className="widget-num">{data.weekMinutes}</strong>
+          <strong className="widget-num" data-count="">{data.weekMinutes}</strong>
           <span className="widget-unit">min this week</span>
         </div>
       </div>
@@ -383,7 +388,7 @@ function MarksBody({ state }: { state: AppState }) {
   return (
     <div className="widget-marks">
       <div className="widget-marks-top">
-        <strong className="widget-num">{Math.round(latest.percent)}%</strong>
+        <strong className="widget-num"><span data-count="">{Math.round(latest.percent)}</span>%</strong>
         <span className="widget-marks-latest">
           {latest.label}{latestSub ? `, ${latestSub}` : ''}
         </span>
@@ -417,9 +422,6 @@ function MarksBody({ state }: { state: AppState }) {
 interface DragState {
   id: WidgetId
   overId: WidgetId
-  active: boolean
-  dx: number
-  dy: number
 }
 
 interface PendingDrag {
@@ -438,11 +440,16 @@ export function Widgets() {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [drag, setDrag] = useState<DragState | null>(null)
   const pickerId = useId()
+  const rowRef = useRef<HTMLElement>(null)
   const pickerWrapRef = useRef<HTMLDivElement>(null)
   const cardRefs = useRef<Map<WidgetId, HTMLElement>>(new Map())
   const pendingRef = useRef<PendingDrag | null>(null)
   const activeIdsRef = useRef(activeIds)
   activeIdsRef.current = activeIds
+  useLayoutEffect(() => {
+    // On a fresh load the application applies data-calm after layout.
+    if (!state.settings.a11y?.calm) return arrive(rowRef.current!)
+  }, [])
 
   const now = Date.now()
 
@@ -450,13 +457,19 @@ export function Widgets() {
     setState((s) => ({ ...s, widgets: next }))
   }
 
-  const onToggle = (id: WidgetId) => {
-    saveIds(toggleWidget(activeIds, id))
+  const onToggle = (id: WidgetId, picker?: HTMLElement) => {
+    rearrange(rowRef.current!, () => saveIds(toggleWidget(activeIds, id)), picker)
   }
 
-  const onRemove = (id: WidgetId) => {
-    saveIds(activeIds.filter((x) => x !== id))
-  }
+  // Keep the landing slot visible when there's space above the button.
+  useLayoutEffect(() => {
+    const wrap = pickerWrapRef.current
+    const menu = wrap?.querySelector<HTMLElement>('.widgets-picker')
+    if (!wrap || !menu) return
+    const top = wrap.closest('.subjects')?.getBoundingClientRect().top ?? 0
+    const room = wrap.getBoundingClientRect().top - top
+    menu.classList.toggle('above', room > menu.getBoundingClientRect().height + 12)
+  }, [pickerOpen])
 
   // Close picker on outside click or Escape
   useEffect(() => {
@@ -477,16 +490,15 @@ export function Widgets() {
     }
   }, [pickerOpen])
 
-  const findTargetId = (clientX: number, clientY: number, draggingId: WidgetId, originRect: DOMRect): WidgetId => {
+  const findTargetId = (clientX: number, clientY: number, draggingId: WidgetId, originRect: DOMRect, slots: Map<WidgetId, DOMRect>): WidgetId => {
     // Check other cards first for exact hit
     let closestId: WidgetId | null = null
     let closestDist = 28
 
     for (const id of activeIdsRef.current) {
       if (id === draggingId) continue
-      const el = cardRefs.current.get(id)
-      if (!el) continue
-      const r = el.getBoundingClientRect()
+      const r = slots.get(id)
+      if (!r) continue
       if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
         return id
       }
@@ -516,9 +528,14 @@ export function Widgets() {
     const target = e.target as HTMLElement | null
     if (target?.closest('button, input, a')) return
     const cardEl = cardRefs.current.get(id)
-    if (!cardEl) return
+    const row = rowRef.current
+    if (!cardEl || !row) return
 
+    // Hit-test the original slots even while their occupants slide aside.
+    const slots = new Map(Array.from(cardRefs.current, ([key, el]) => [key, el.getBoundingClientRect()]))
     const originRect = cardEl.getBoundingClientRect()
+    const unit = row.offsetWidth / row.getBoundingClientRect().width
+    let slot = originRect
     pendingRef.current = {
       id,
       pointerId: e.pointerId,
@@ -534,14 +551,20 @@ export function Widgets() {
       if (!p || ev.pointerId !== p.pointerId) return
       const dx = ev.clientX - p.startX
       const dy = ev.clientY - p.startY
-      if (!p.active) {
+      const pickup = !p.active
+      if (pickup) {
         if (Math.hypot(dx, dy) < 6) return
         p.active = true
         document.body.classList.add('widgets-dragging')
       }
-      const overId = findTargetId(ev.clientX, ev.clientY, p.id, p.originRect)
-      p.overId = overId
-      setDrag({ id: p.id, overId, active: true, dx, dy })
+      const overId = findTargetId(ev.clientX, ev.clientY, p.id, p.originRect, slots)
+      if (pickup || overId !== p.overId) {
+        p.overId = overId
+        rearrange(row, () => setDrag({ id: p.id, overId }))
+        cardEl.style.translate = ''
+        slot = cardEl.getBoundingClientRect()
+      }
+      cardEl.style.translate = `${(dx + originRect.left - slot.left) * unit}px ${(dy + originRect.top - slot.top) * unit}px`
     }
 
     const finish = (ev: PointerEvent, commit: boolean) => {
@@ -552,10 +575,11 @@ export function Widgets() {
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onCancel)
       document.body.classList.remove('widgets-dragging')
-      if (commit && p.active && p.overId !== p.id) {
-        saveIds(reorderWidgets(activeIdsRef.current, p.id, p.overId))
-      }
-      setDrag(null)
+      if (p.active) rearrange(row, () => {
+        cardEl.style.translate = ''
+        if (commit && p.overId !== p.id) saveIds(reorderWidgets(activeIdsRef.current, p.id, p.overId))
+        setDrag(null)
+      })
     }
 
     const onUp = (ev: PointerEvent) => finish(ev, true)
@@ -572,16 +596,17 @@ export function Widgets() {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       if (idx > 0) {
         e.preventDefault()
-        saveIds(reorderWidgets(activeIds, id, activeIds[idx - 1]))
+        rearrange(rowRef.current!, () => saveIds(reorderWidgets(activeIds, id, activeIds[idx - 1])))
       }
     } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
       if (idx < activeIds.length - 1) {
         e.preventDefault()
-        saveIds(reorderWidgets(activeIds, id, activeIds[idx + 1]))
+        rearrange(rowRef.current!, () => saveIds(reorderWidgets(activeIds, id, activeIds[idx + 1])))
       }
     }
   }
 
+  const shownIds = drag ? reorderWidgets(activeIds, drag.id, drag.overId) : activeIds
   const gridClass =
     activeIds.length === 1
       ? 'widgets-grid widgets-grid-1'
@@ -590,7 +615,7 @@ export function Widgets() {
         : 'widgets-grid'
 
   return (
-    <section className="widgets" aria-label="Widgets">
+    <section ref={rowRef} className="widgets" aria-label="Widgets">
       <div className="widgets-bar">
         <h2 className="widgets-heading">At a glance</h2>
         <div className="widgets-picker-wrap" ref={pickerWrapRef}>
@@ -613,7 +638,7 @@ export function Widgets() {
                     type="button"
                     className={`widgets-pick-item${on ? ' is-on' : ''}`}
                     aria-pressed={on}
-                    onClick={() => onToggle(w.id)}
+                    onClick={e => onToggle(w.id, e.currentTarget)}
                   >
                     <span className="widgets-pick-text">
                       <strong>{w.title}</strong>
@@ -630,11 +655,10 @@ export function Widgets() {
 
       {activeIds.length > 0 ? (
         <div className={gridClass}>
-          {activeIds.map((id) => {
+          {shownIds.map((id) => {
             const meta = META_BY_ID.get(id)
             if (!meta) return null
-            const isDragging = Boolean(drag?.active && drag.id === id)
-            const isDropTarget = Boolean(drag?.active && drag.overId === id && drag.id !== id)
+            const isDragging = drag?.id === id
             return (
               <article
                 key={id}
@@ -643,8 +667,7 @@ export function Widgets() {
                   if (el) cardRefs.current.set(id, el)
                   else cardRefs.current.delete(id)
                 }}
-                className={`widget-card${isDragging ? ' is-dragging' : ''}${isDropTarget ? ' is-drop-target' : ''}`}
-                style={isDragging && drag ? { transform: `translate3d(${drag.dx}px, ${drag.dy}px, 0)` } : undefined}
+                className={`widget-card${isDragging ? ' is-dragging' : ''}`}
               >
                 <header
                   className="widget-head"
@@ -664,7 +687,7 @@ export function Widgets() {
                     type="button"
                     className="widget-remove"
                     aria-label={`Remove ${meta.title}`}
-                    onClick={() => onRemove(id)}
+                    onClick={() => onToggle(id)}
                   >
                     <CloseIcon />
                   </button>

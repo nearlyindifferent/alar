@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { smooth, useMotionFrame } from '../anim/Gooey'
 import { LiquidBlob } from '../anim/LiquidBlob'
+import { CardPattern, useCardFace } from '../anim/cardMotion'
 import { addMark, grade, gradeAdvice, parseMark, predict, removeMark } from '../lib/actions'
 import { DEFAULT_RATING, formatDelta } from '../lib/journey'
 import {
@@ -805,6 +806,7 @@ export function Profile() {
   const isSpecial = tier === 'special'
   const stats = profileStats(s)
   const { cardRef, particleRefs, haloRefs, onPointerMove, onPointerLeave } = useSpecialStage(isSpecial, tierUpSeq)
+  const face = useCardFace(s.settings.card ?? 'tier', cardRef)
 
   useEffect(() => {
     const prev = readStoredTier()
@@ -837,7 +839,7 @@ export function Profile() {
 
   return (
     <div className="profile progress">
-      <div className="profile-hero" data-tier={tier} data-card={s.settings.card ?? 'tier'} data-theme={s.settings.theme} data-tier-up={tierUp || undefined}>
+      <div className="profile-hero" data-tier={tier} data-card={face} data-theme={s.settings.theme} data-tier-up={tierUp || undefined}>
         <div className="player-card-scene" data-tier={tier}>
           <section
             ref={cardRef}
@@ -854,6 +856,7 @@ export function Profile() {
               </>
             )}
             <div className="player-card-stage">
+              <CardPattern face={face} />
               <Overall key={overall} value={overall} />
               <div className="player-card-tier">
                 <div key={`crest-${tier}-${tierUpSeq}`} className="player-card-crest">
