@@ -1,9 +1,11 @@
+import { pitchCode } from './live'
+
 // The same line twice (a game cheer, a re-read answer) is played from memory, not paid for again.
 const cache = new Map<string, Promise<Blob | null>>()
 const fetchVoice = (text: string, kind: 'board' | 'game') => {
   const key = kind + '|' + text
   if (!cache.has(key)) {
-    const got = fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, kind }) })
+    const got = fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, kind, code: pitchCode() }) })
       .then((r) => (r.ok ? r.blob() : null)).catch(() => null)
     got.then((b) => { if (!b) cache.delete(key) }) // failures are retried next time
     cache.set(key, got)

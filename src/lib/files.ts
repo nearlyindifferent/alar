@@ -25,8 +25,14 @@ export async function openFile(id: string): Promise<boolean> {
     r.onerror = () => no(r.error)
   })
   if (!blob) return false
-  const url = URL.createObjectURL(blob)
-  window.open(url, '_blank')
+  // Originals include arbitrary dropped files and files saved by older versions.
+  // Only PDF and raster images need a specialized same-origin browser viewer.
+  const type = blob.type.toLowerCase()
+  const preview = /^(application\/pdf|image\/(png|jpeg|gif|webp|avif|bmp|x-icon))$/.test(type)
+    ? blob
+    : blob.slice(0, blob.size, type.startsWith('text/') || type === 'image/svg+xml' ? 'text/plain' : 'application/octet-stream')
+  const url = URL.createObjectURL(preview)
+  window.open(url, '_blank', 'noopener,noreferrer')
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
   return true
 }
