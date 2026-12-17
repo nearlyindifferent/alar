@@ -4,10 +4,30 @@
   z-index: 3;
   pointer-events: none;
 }
-.board-ink > svg { position: absolute; inset: 0 auto auto 0; transform-origin: 0 0; overflow: visible; }
-.board-pen, .board-arms { fill: var(--accent, #1737e0); }
-.board-pen { opacity: 0; }
-.board-pen > g, .board-arms > g { transform: scale(var(--pen-scale)); }
+.board-ink > div { position: absolute; inset: 0 auto auto 0; transform-origin: 0 0; }
+.board-ink svg { display: block; overflow: visible; position: relative; }
+.quiz-lock {
+  z-index: 4;
+  position: absolute;
+  transform: translateX(-100%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 500;
+}
+.quiz-lock svg { width: 15px; height: 15px; }
+.quiz-lock:hover { border-color: var(--ink); }
+.quiz-lock.compact { transform: translate(5px, -25%); }
+@container (max-width: 730px) {
+  .draw:has(.quiz-lock) .toolbox { bottom: 242px; --dock: 254px; }
+  .draw .board-ask .composer input { min-width: 0; }
+}
 .board-blob { display: flex; flex: none; pointer-events: none; }
 
 /* Keep the centre of the round trigger fixed as the same glass surface grows. */
@@ -82,4 +102,5 @@
   .board-chips > * { animation: board-rise 620ms cubic-bezier(.22,.6,.35,1) backwards; }
   .board-chips > :nth-child(2) { animation-delay: 90ms; }
   .board-chips > :nth-child(3) { animation-delay: 180ms; }
+  .board-chips > :nth-child(4) { animation-delay: 240ms; }
 }

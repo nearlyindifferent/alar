@@ -5,12 +5,15 @@ import '@excalidraw/excalidraw/index.css'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { FlashCards } from '../anim/FlashCards'
 import { useBoardMotion } from '../anim/boardMotion'
+import { BLOB_INK, fit, handFont, plainMaths, YOU_INK } from '../anim/boardHand'
+import { currentQuiz, markElements, markingRequest, quizButtons, quizElements, quizzesOn, readMarks } from '../anim/boardQuiz'
 import '../anim/board.css'
 import { askBoard, makePicture, type Card, type Diagram } from '../lib/blob'
 import { drawingSkeleton, INKS, type Drawing } from '../lib/sketch'
 import { setState, uid, useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
 import { logFocus } from '../lib/actions'
+import { answerXp } from '../lib/journey'
 import { canListen, listen, say } from '../lib/voice'
 import { ArrowUp } from '../components/icons'
 import type { Source } from '../lib/types'
@@ -23,10 +26,9 @@ function drop(block: readonly El[], board: readonly El[], gap = 40) {
   const [bx1, by1, bx2, by2] = box(block)
   const others = board.filter((e) => !e.isDeleted).map((e) => box([e]))
   let dy = 0
-  for (let i = 0; i < 200; i++) {
-    const hits = others.filter(([x1, y1, x2, y2]) => x1 < bx2 + gap && x2 > bx1 - gap && y1 < by2 + dy + gap && y2 > by1 + dy - gap)
-    if (!hits.length) return dy
-    dy = Math.max(...hits.map((h) => h[3])) + gap - by1
+  for (const [x1, y1, x2, y2] of others.sort((a, b) => a[1] - b[1])) {
+    if (y1 >= by2 + dy + gap) break
+    if (x1 < bx2 + gap && x2 > bx1 - gap && y2 > by1 + dy - gap) dy = y2 + gap - by1
   }
   return dy
 }
@@ -43,13 +45,7 @@ const wrap = (t: string, w = 64) => t.split('\n').flatMap((line) => {
   return [...out, cur]
 })
 
-/** Maths written for KaTeX ($x^2$, \\dfrac, \\sqrt) turned into plain text the hand-drawn font can show. */
-export const plainMaths = (t: string) => t
-  .replace(/\\sqrt\{([^}]*)\}/g, 'sqrt($1)').replace(/√/g, 'sqrt') // before frac: roots sit inside fractions
-  .replace(/\\d?frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
-  .replace(/\\pm/g, '±').replace(/\\times/g, '×').replace(/\\cdot/g, '·').replace(/\\(left|right)/g, '')
-  .replace(/\$([^$]+)\$/g, '$1')
-  .replace(/[ᵐⁿⁱˣʸ⁺⁻]+/g, (m) => '^' + [...m].map((c) => 'mnixy+-'['ᵐⁿⁱˣʸ⁺⁻'.indexOf(c)]).join('')) // the hand font has no raised letters
+export { plainMaths } from '../anim/boardHand'
 
 /** A note's text as hand-written text blocks on the board, one per paragraph. */
 function seed(text: string) {
@@ -61,19 +57,6 @@ function seed(text: string) {
     y += lines.length * 26 + 30
     return el
   })))
-}
-
-/** Excalidraw measures text with Excalifont only, but draws missing glyphs (×, ±, …) in a fallback font, so long
- * lines got cut off. Re-measure each text block the way the canvas will draw it, and never let it be narrower. */
-let ctx: CanvasRenderingContext2D | null = null
-function fit<T extends { type: string; text?: string; width: number; fontSize?: number }>(els: readonly T[]): T[] {
-  ctx ??= document.createElement('canvas').getContext('2d')
-  return els.map((e) => {
-    if (e.type !== 'text' || !e.text || !ctx) return e
-    ctx.font = `${e.fontSize ?? 20}px Excalifont, Xiaolai, sans-serif`
-    const w = Math.max(...e.text.split('\n').map((l) => ctx!.measureText(l).width))
-    return w > e.width ? { ...e, width: Math.ceil(w) + 4 } : e
-  })
 }
 
 /** A picture as a smaller JPEG (at most 900px wide), so boards with pictures still fit in the browser's storage. */
@@ -93,16 +76,9 @@ function jpeg(url: string): Promise<string> {
   })
 }
 
-/** The hand-drawn font (Excalifont) is loaded on demand; wait for it before measuring text. */
-// The font comes in pieces by character range; passing the text loads every piece it needs (^, ², ×), not just a-z.
-const handFont = (text = 'a') => Promise.all([16, 20].map((px) => document.fonts.load(`${px}px Excalifont, Xiaolai`, text))).catch(() => undefined)
-
 // Tools that put ink down, and the soft fill that goes with each ink.
 const INKING = new Set(['freedraw', 'text', 'rectangle', 'ellipse', 'arrow', 'line'])
 const SOFT: Record<string, string> = { [INKS.black]: '#f1f3f5', [INKS.blue]: '#dbe4ff', [INKS.red]: '#ffe3e3', [INKS.green]: '#d3f9d8', [INKS.orange]: '#ffe8cc', [INKS.purple]: '#e5dbff' }
-
-const BLOB_INK = '#1d3fe0'
-const YOU_INK = '#6b6b6b'
 
 /** Blob's answer as board elements: the words, then (if any) a diagram of boxes and arrows under them. */
 export function answerElements(text: string, diagram: Diagram | undefined, x: number, y: number, drawing?: Drawing) {
@@ -148,11 +124,18 @@ export function answerElements(text: string, diagram: Diagram | undefined, x: nu
 }
 
 /** Elements as a PNG data URL, so Blob can read drawings and handwriting. Undefined when there is nothing but text. */
-async function pngOf(elements: readonly El[]): Promise<string | undefined> {
-  if (!elements.some((e) => e.type !== 'text')) return undefined // text alone is already sent as text
-  const blob = await exportToBlob({ elements: elements as never, appState: { exportBackground: true, viewBackgroundColor: '#ffffff' }, files: null, mimeType: 'image/png', maxWidthOrHeight: 1200 })
-  return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(blob) })
+async function pngOf(elements: readonly El[], crop?: ReturnType<typeof currentQuiz>): Promise<string | undefined> {
+  if (!crop && !elements.some((e) => e.type !== 'text')) return undefined // text alone is already sent as text
+  const frame = crop && convertToExcalidrawElements([{ type: 'frame', children: [],
+    width: crop.right - crop.left + 20, height: crop.bottom - crop.top + 20 }])[0]
+  const blob = await exportToBlob({ elements: elements as never, appState: { exportBackground: true, viewBackgroundColor: '#ffffff' },
+    exportingFrame: crop && frame?.type === 'frame' ? { ...frame, x: crop.left - 10, y: crop.top - 10 } : undefined,
+    files: null, mimeType: 'image/png', maxWidthOrHeight: crop ? 4096 : 1200 })
+  return new Promise((res, reject) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.onerror = reject; r.readAsDataURL(blob) })
 }
+
+// Undoing the marks must not let the same sheet earn a second reward.
+const rewarded = new Set<string>()
 
 const I = (d: string) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
 const TOOLS = [
@@ -206,7 +189,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     const bg = filled ? SOFT[c] ?? '#f1f3f5' : 'transparent'
     const elements = a.getSceneElements().map((e) => {
       const picked = sel[e.id] || ('containerId' in e && e.containerId && sel[e.containerId])
-      if (!picked) return e
+      if (!picked || e.locked) return e
       if (patch.remove) return newElementWith(e, { isDeleted: true })
       const p: Record<string, unknown> = {}
       if (patch.color) p.strokeColor = c
@@ -238,7 +221,22 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const voice = useAlar((s) => s.settings.voice)
   const setVoice = (v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } }))
   const [offline, setOffline] = useState(false)
-  const [study, setStudy] = useState<{ card: Card; intro: El } | null>(null)
+  const [study, setStudy] = useState<Extract<Card, { kind: 'flashcards' }> | null>(null)
+  const [locks, setLocks] = useState<ReturnType<typeof quizButtons>>([])
+  const [markError, setMarkError] = useState('')
+  const toggleQuiz = (id: string) => {
+    const a = api.current
+    if (!a) return
+    const board = a.getSceneElements()
+    const quiz = quizzesOn(board).find(q => q.heading.id === id)
+    if (!quiz) return
+    const ids = new Set(quiz.parts.map(e => e.id))
+    a.updateScene({
+      elements: board.map(e => ids.has(e.id) ? newElementWith(e, { locked: !quiz.locked }) : e),
+      appState: { selectedElementIds: {}, selectedGroupIds: {}, editingGroupId: null },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    })
+  }
 
   // Talking to Blob: speak, the words appear in the box, then Blob answers on the board and out loud.
   const [hearing, setHearing] = useState<(() => void) | null>(null)
@@ -271,7 +269,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     const a = api.current
     if (!a || !question.trim() || running.current) return
     running.current = true // a ref, not state, so a double tap can't start two answers on the same spot
-    setQ(''); setBusy(true)
+    setQ(''); setBusy(true); setMarkError('')
     const all = a.getSceneElements().filter((e) => !e.isDeleted)
     const sel = all.filter((e) => a.getAppState().selectedElementIds[e.id])
     const focus = sel.length ? sel : all
@@ -290,23 +288,99 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     motion.think(a, x, y)
     try {
       const reply = await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus))
-      const scoreText = reply.card?.kind === 'quiz' ? 'Quiz: 012345 out of' : ''
-      await handFont(plainMaths(reply.text) + scoreText + JSON.stringify(reply.diagram ?? reply.drawing ?? ''))
+      const quiz = reply.card?.kind === 'quiz' ? reply.card.questions : null
+      const content = quiz
+        ? 'Quiz: 0123456789 questions ABCD) Your working ' + quiz.map(q => [q.q, ...(q.options ?? [])].join(' ')).join(' ')
+        : reply.text + JSON.stringify(reply.diagram ?? reply.drawing ?? '')
+      await handFont(plainMaths(content))
+      if (!motion.layer.current) return
       // The board may have changed while Blob thought (a picture landed, the student drew): place the answer
       // where it is clear now, and take the question down with it.
       const mine = new Set(you.map((e) => e.id))
       const others = a.getSceneElements().filter((e) => !mine.has(e.id))
-      const dy = drop([...you, ...answerElements(reply.text, reply.diagram, x, y, reply.drawing)], others)
-      const ans = lock(answerElements(reply.text, reply.diagram, x, y + dy, reply.drawing))
+      const block = quiz ? quizElements(quiz, x, y) : lock(answerElements(reply.text, reply.diagram, x, y, reply.drawing))
+      const dy = drop([...you, ...block], others)
+      const ans = dy ? block.map(e => newElementWith(e, { y: e.y + dy })) : block
       const moved = a.getSceneElements().map((e) => (dy && mine.has(e.id) ? newElementWith(e, { y: e.y + dy }) : e))
-      a.updateScene({ elements: [...moved, ...ans], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
+      a.updateScene({
+        elements: [...moved, ...ans],
+        // A selection used to generate this quiz shouldn't target an older sheet when marking.
+        appState: quiz ? { selectedElementIds: {}, selectedGroupIds: {}, editingGroupId: null } : undefined,
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      })
+      if (quiz) a.setActiveTool({ type: 'selection' })
       motion.focus(a, ans)
       setOffline(reply.brain === 'rules')
       if (voice || spoken) say(reply.text, () => {}, () => {})
       if (reply.picture) void paint(a, reply.picture, ans) // reserves its space now, so the next answer goes around it
       await motion.write(ans)
-      if (reply.card) setStudy({ card: reply.card, intro: ans[0] })
+      if (reply.card?.kind === 'flashcards') setStudy(reply.card)
     } finally {
+      motion.finish()
+      running.current = false
+      setBusy(false)
+    }
+  }
+
+  const markQuiz = async () => {
+    const a = api.current
+    if (!a || running.current) return
+    const quiz = currentQuiz(a.getSceneElements(), a.getAppState())
+    if (!quiz) return
+    if (quiz.questions.some((_, i) => !quiz.sheet.some(e => e.customData?.prompt === i) || !quiz.sheet.some(e => e.customData?.working === i))) {
+      setMarkError('Part of the quiz is missing. Undo the edit and try again.')
+      return
+    }
+    // Never put the private request in a "You" element or read it aloud.
+    running.current = true
+    setBusy(true); setMarkError('')
+    motion.think(a, quiz.left, quiz.top)
+    try {
+      const sheetIds = new Set(quiz.sheet.map(e => e.id))
+      const area = () => a.getSceneElements().filter(e => {
+        if (e.customData?.quizId) return sheetIds.has(e.id)
+        const [l, t, r, b] = getCommonBounds([e])
+        return r >= quiz.left && b >= quiz.top && l <= quiz.right && t <= quiz.bottom
+      })
+      const version = (els: ReturnType<typeof area>) => els.map(e => e.id + ':' + e.version).join(',')
+      const target = area()
+      const snapshot = version(target)
+      const image = await pngOf(target, quiz)
+      if (!image || !motion.layer.current) return
+      const reply = await askBoard(markingRequest(quiz.questions), '', note.subjectId, note.chapter, image)
+      setOffline(reply.brain === 'rules')
+      const marks = reply.brain !== 'rules' && !reply.card && readMarks(reply.text, quiz.questions.length)
+      if (!marks) {
+        setMarkError(reply.brain === 'rules' ? 'Marking needs a connection. Try again online.' : 'I couldn’t read all the marks. Try again.')
+        return
+      }
+      const correct = marks.filter(m => m.correct).length
+      const canEarn = correct === marks.length && !quiz.heading.customData?.rewarded && !rewarded.has(quiz.heading.id)
+      const xp = canEarn ? marks.reduce((sum, _, i) => sum + answerXp(i + 1), 0) : 0
+      const score = `Score: ${correct}/${marks.length}` + (xp ? `   +${xp} XP` : '')
+      await handFont(score + marks.map(m => m.feedback).join(''))
+      if (!motion.layer.current) return
+      if (snapshot !== version(area())) {
+        setMarkError('The quiz changed. Mark it again when you’re ready.')
+        return
+      }
+      const ink = markElements(quiz, marks, score)
+      const old = new Set(quiz.parts.filter(e => e.customData?.feedback).map(e => e.id))
+      const elements = a.getSceneElements().filter(e => !old.has(e.id)).map(e => xp && e.id === quiz.heading.id
+        ? newElementWith(e, { customData: { ...e.customData, rewarded: true } }) : e)
+      const end = elements.findLastIndex(e => sheetIds.has(e.id))
+      a.updateScene({ elements: [...elements.slice(0, end + 1), ...ink, ...elements.slice(end + 1)], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
+      if (xp) {
+        rewarded.add(quiz.heading.id)
+        setState(s => ({ ...s, xp: s.xp + xp }))
+      }
+      motion.focus(a, [...quiz.sheet, ...ink])
+      if (voice) say(score, () => {}, () => {})
+      await motion.write(ink)
+    } catch {
+      setMarkError('I couldn’t mark this sheet. Try again.')
+    } finally {
+      motion.finish()
       running.current = false
       setBusy(false)
     }
@@ -374,7 +448,18 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const showStart = empty && !busy && !focus && !arriving
 
   return (
-    <div className="draw">
+    <div className="draw" onPointerDownCapture={event => {
+      // Native locks protect objects from editing. Also keep fresh strokes
+      // off locked prompts without covering the drawing surface with a panel.
+      const a = api.current
+      if (!a || !(event.target instanceof HTMLCanvasElement) || !locks.some(l => l.locked)) return
+      const st = a.getAppState()
+      if (!INKING.has(st.activeTool.type) || event.button !== 0) return
+      const x = (event.clientX - st.offsetLeft) / st.zoom.value - st.scrollX
+      const y = (event.clientY - st.offsetTop) / st.zoom.value - st.scrollY
+      if (a.getSceneElements().some(e => e.locked && e.customData?.quizId && e.type === 'text' &&
+        x >= e.x && x <= e.x + e.width && y >= e.y && y <= e.y + e.height)) event.stopPropagation()
+    }}>
       <Excalidraw
         excalidrawAPI={(x) => {
           api.current = x
@@ -388,6 +473,11 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false }, tools: { image: false } }}
         onChange={(elements, appState, files) => {
           setTool(appState.activeTool.type)
+          const buttons = quizButtons(elements, appState)
+          setLocks(prev => prev.length === buttons.length && buttons.every((b, i) => {
+            const p = prev[i]
+            return b.id === p.id && b.x === p.x && b.y === p.y && b.locked === p.locked && b.compact === p.compact
+          }) ? prev : buttons)
           const blank = !elements.some((e) => !e.isDeleted)
           setEmpty(blank)
           if (blank && appState.activeTool.type === 'selection' && !appState.editingTextElement) api.current?.setActiveTool({ type: 'text' })
@@ -411,6 +501,12 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       />
 
       <div className="board-ink" aria-hidden ref={motion.layer} />
+      {locks.map(({ id, locked, x, y, compact }) => (
+        <button type="button" className={compact ? 'quiz-lock compact' : 'quiz-lock'} key={id} style={{ left: x, top: y }} onClick={() => toggleQuiz(id)}>
+          {I(locked ? 'M7 10V7a5 5 0 0110 0v3M5 10h14v11H5zM12 15v2' : 'M7 10V7a5 5 0 0110 0M5 10h14v11H5zM12 15v2')}
+          {locked ? 'Unlock' : 'Lock'}
+        </button>
+      ))}
 
       {(picked > 0 || (tools && INKING.has(tool))) && (() => {
         const kinds = picked ? selKinds.split(',') : [tool]
@@ -492,6 +588,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
             {picked > 0
               ? <span className="board-hint">Asking about the {picked} thing{picked === 1 ? '' : 's'} you selected</span>
               : ['Explain this board', 'Quiz me on this', 'Check my working'].map((c) => <button key={c} className="chip" onClick={() => void ask(c)}>{c}</button>)}
+            {locks.length > 0 && <button className="chip" onClick={() => void markQuiz()}>Mark my quiz</button>}
           </div>
         )}
         <form className="composer" onSubmit={(e) => { e.preventDefault(); void ask(q) }}>
@@ -520,10 +617,10 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           </button>
           <button className="round-send" disabled={!q.trim() || busy} aria-label="Send"><ArrowUp /></button>
         </form>
-        <div className="warn">{micError && <b className="mic-error">{micError} </b>}{blobName} can make mistakes. Check important answers.{offline && ' Last answer: offline mode.'}</div>
+        <div className="warn" role="status">{markError || <>{micError && <b className="mic-error">{micError} </b>}{blobName} can make mistakes. Check important answers.{offline && ' Last answer: offline mode.'}</>}</div>
       </div>
-      {study?.card.kind === 'flashcards' && (
-        <FlashCards cards={study.card.cards} home={motion.home} onClose={() => setStudy(null)} />
+      {study && (
+        <FlashCards cards={study.cards} home={motion.home} onClose={() => setStudy(null)} />
       )}
     </div>
   )
