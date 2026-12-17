@@ -657,3 +657,30 @@ html[data-dark] .widget-card { background: var(--paper); }
 .widget-spark-axis { stroke: none; }
 .widget-spark-dot { fill: var(--paper); }
 .widget-check.on { background: var(--w-accent); border-color: var(--w-accent); }
+
+/* ---------- Calmer widgets (18 Dec 2026): smaller and quieter, clean edges (no outlined "pencil" tracks).
+   Neutral page-colour cards with a hairline edge; Blob's exact colour only on the data itself. */
+.widget-card { border: 1px solid var(--line); border-radius: 22px; padding: 16px 18px 18px; min-height: 0; background: var(--paper); }
+html[data-dark] .widget-card { border-color: var(--line); }
+.widget-card.is-dragging { border-color: var(--w-accent); }
+.widget-num { font-size: clamp(36px, 1.4vw + 20px, 46px); }
+.widget-progress i { height: 6px; box-shadow: none; background: var(--line); }
+.widget-progress i.on { background: var(--w-accent); }
+.widget-bar-track { height: 64px; width: min(100%, 16px); box-shadow: none; background: var(--line); }
+.widget-bars { gap: 6px; }
+
+/* Sizes: any widget can be made double width; the grid is a plain 3 across */
+@media (min-width: 901px) {
+  .widgets-grid:has(> :nth-child(4):last-child), .widgets-grid:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .widgets-grid:has(> :nth-child(5)) > *, .widgets-grid:has(> :nth-child(5)) > :nth-child(n+4) { grid-column: auto; }
+  .widgets-grid:not(.widgets-grid-1):not(.widgets-grid-2) > .widget-card.is-wide { grid-column: span 2; }
+}
+@media (min-width: 701px) and (max-width: 900px) { .widgets-grid > .widget-card.is-wide { grid-column: span 2; } }
+.widget-size svg { display: block; }
+
+/* Add widget opens a library: a tile for each widget with its icon */
+.widgets-picker { width: min(520px, calc(100vw - 48px)); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 20px; }
+.widgets-pick-item { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; min-height: 118px; }
+.widgets-pick-item .widget-icon, .widgets-pick-item > svg:first-child { color: var(--accent); }
+.widgets-pick-item.is-on { border-color: var(--accent); background: var(--paper); }
+.widgets-pick-state { margin-top: auto; color: var(--accent); }

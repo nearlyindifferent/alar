@@ -931,3 +931,11 @@ html[data-dark] .subject-card[data-subject], html[data-dark] .subjects-grid .sub
 .setting-icon { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--paper); color: var(--accent); }
 .parent-section { margin: 26px 0 8px; display: grid; gap: 10px; }
 .parent-section h2 { margin: 0; }
+
+/* Subjects sit closer, like a shelf: 5 or 6 across on a laptop, smaller cards and type, small gaps */
+.subjects-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+.subject-card { padding: 18px; border-radius: 22px; min-height: 0; }
+.subject-card b { font-size: clamp(17px, 0.5vw + 12px, 20px); }
+.subject-icon { width: clamp(48px, 38%, 76px); }
+.subject-add b { font-size: 15px; }
+.subject-plus { font-size: 28px; }

@@ -489,6 +489,11 @@ export function Widgets() {
 
   const now = Date.now()
 
+  const wide = new Set(state.widgetWide ?? [])
+  const toggleWide = (id: WidgetId) => rearrange(rowRef.current!, () => setState((s) => {
+    const list = s.widgetWide ?? []
+    return { ...s, widgetWide: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] }
+  }))
   const saveIds = (next: WidgetId[]) => {
     setState((s) => ({ ...s, widgets: next }))
   }
@@ -676,6 +681,7 @@ export function Widgets() {
                     aria-pressed={on}
                     onClick={e => onToggle(w.id, e.currentTarget)}
                   >
+                    <WidgetIcon id={w.id} />
                     <span className="widgets-pick-text">
                       <strong>{w.title}</strong>
                       <span>{w.hint}</span>
@@ -703,7 +709,7 @@ export function Widgets() {
                   if (el) cardRefs.current.set(id, el)
                   else cardRefs.current.delete(id)
                 }}
-                className={`widget-card${isDragging ? ' is-dragging' : ''}`}
+                className={`widget-card${isDragging ? ' is-dragging' : ''}${wide.has(id) ? ' is-wide' : ''}`}
               >
                 <header
                   className="widget-head"
@@ -720,6 +726,17 @@ export function Widgets() {
                     <h3 className="widget-title">{meta.title}</h3>
                     <GripIcon />
                   </div>
+                  <button
+                    type="button"
+                    className="widget-remove widget-size"
+                    aria-label={wide.has(id) ? `Make ${meta.title} smaller` : `Make ${meta.title} wider`}
+                    title={wide.has(id) ? 'Smaller' : 'Wider'}
+                    onClick={() => toggleWide(id)}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d={wide.has(id) ? 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' : 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'} />
+                    </svg>
+                  </button>
                   <button
                     type="button"
                     className="widget-remove"

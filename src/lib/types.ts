@@ -151,6 +151,7 @@ export interface AppState {
   journeys: Record<string, ChapterJourney>
   understanding?: Understanding[] // Blob's map of what the student understands (lib/understanding.ts)
   widgets?: string[] // widget ids shown on My subjects, in order
+  widgetWide?: string[] // widgets made double width
   xp: number
   rating: number
   lastRatingDelta?: number
