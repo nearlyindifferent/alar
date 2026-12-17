@@ -11,6 +11,10 @@ describe('cleanCard', () => {
     ] })
     expect(c).toEqual({ kind: 'quiz', questions: [{ q: 'What is x if 2x = 12?', options: ['12', '6', '13', '21'], answer: 1, why: 'Divide both sides by 2.' }] })
   })
+  it('keeps written questions that have a worked answer', () => {
+    expect(cleanCard({ kind: 'quiz', questions: [{ q: 'Solve 2x + 4 = 16.', why: '2x = 12, so x = 6.' }, { q: 'No worked answer' }] }))
+      .toEqual({ kind: 'quiz', questions: [{ q: 'Solve 2x + 4 = 16.', why: '2x = 12, so x = 6.' }] })
+  })
   it('keeps flashcards with both sides', () => {
     expect(cleanCard({ kind: 'flashcards', cards: [{ front: 'Mitosis', back: 'Two identical cells' }, { front: 'No back' }] }))
       .toEqual({ kind: 'flashcards', cards: [{ front: 'Mitosis', back: 'Two identical cells' }] })

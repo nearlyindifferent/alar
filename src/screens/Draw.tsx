@@ -3,7 +3,6 @@ import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToB
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import '@excalidraw/excalidraw/index.css'
 import { LiquidBlob } from '../anim/LiquidBlob'
-import { QuizCard } from '../anim/QuizCard'
 import { FlashCards } from '../anim/FlashCards'
 import { useBoardMotion } from '../anim/boardMotion'
 import '../anim/board.css'
@@ -240,20 +239,6 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const setVoice = (v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } }))
   const [offline, setOffline] = useState(false)
   const [study, setStudy] = useState<{ card: Card; intro: El } | null>(null)
-
-  function recordScore(score: number, total: number) {
-    const a = api.current
-    if (!a || !study) return
-    const { x, y, height } = study.intro
-    const scene = a.getSceneElements()
-    const line = lock(answerElements(`Quiz: ${score} out of ${total}`, undefined, x, y + height + 18))
-    const dy = drop(line, scene, 18)
-    const placed = dy ? line.map(e => newElementWith(e, { y: e.y + dy })) : line
-    a.updateScene({ elements: [...scene, ...placed], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
-    motion.focus(a, placed)
-    motion.think(a, x, placed[0].y)
-    void motion.write(placed)
-  }
 
   // Talking to Blob: speak, the words appear in the box, then Blob answers on the board and out loud.
   const [hearing, setHearing] = useState<(() => void) | null>(null)
@@ -537,9 +522,6 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         </form>
         <div className="warn">{micError && <b className="mic-error">{micError} </b>}{blobName} can make mistakes. Check important answers.{offline && ' Last answer: offline mode.'}</div>
       </div>
-      {study?.card.kind === 'quiz' && (
-        <QuizCard questions={study.card.questions} home={motion.home} onScore={recordScore} onClose={() => setStudy(null)} />
-      )}
       {study?.card.kind === 'flashcards' && (
         <FlashCards cards={study.card.cards} home={motion.home} onClose={() => setStudy(null)} />
       )}

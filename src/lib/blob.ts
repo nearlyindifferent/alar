@@ -214,29 +214,33 @@ export function clozeQuiz(text: string, subjectId: string, title: string): QuizQ
 // ---------- The board is the chat: Blob answers on the student's freeform board ----------
 export interface Diagram { nodes: { id: string; label: string }[]; edges: { from: string; to: string; label?: string }[] }
 /** A ready-made card on the board: the AI writes only the content, the card does the look, motion and marking. */
-export type CardQuestion = { q: string; options: string[]; answer: number; why: string }
+/** options and answer: a multiple-choice question (4 options, answer 0-3). Without them it is a written question and why is the worked answer. */
+export type CardQuestion = { q: string; options?: string[]; answer?: number; why: string }
 export type Card = { kind: 'quiz'; questions: CardQuestion[] } | { kind: 'flashcards'; cards: { front: string; back: string }[] }
 export interface BoardReply { text: string; diagram?: Diagram; drawing?: Drawing; picture?: string; card?: Card; brain: 'openrouter' | 'codex' | 'rules' }
 
 /** The same question with its options in a random order (AI models tend to put the right answer first). */
 const shuffled = (x: CardQuestion): CardQuestion => {
+  if (!x.options || x.answer === undefined) return x
   const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5)
-  return { ...x, options: order.map((i) => x.options[i]), answer: order.indexOf(x.answer) }
+  return { ...x, options: order.map((i) => x.options![i]), answer: order.indexOf(x.answer) }
 }
 const str = (x: unknown, max: number) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : '')
-/** A card from the AI, or undefined if it is not a usable one. Quiz: 4 different options and a valid answer; at most 5 questions. */
+/** A card from the AI, or undefined if it is not a usable one. Quiz: each question has 4 different options and a valid answer, or no options and a worked answer; at most 10 questions. */
 export function cleanCard(c: unknown): Card | undefined {
   if (!c || typeof c !== 'object') return undefined
   const o = c as Record<string, unknown>
   if (o.kind === 'quiz' && Array.isArray(o.questions)) {
     const questions = o.questions.flatMap((x): CardQuestion[] => {
       const v = (x ?? {}) as Record<string, unknown>
-      const options = Array.isArray(v.options) ? v.options.map((y) => str(String(y ?? ''), 80)) : []
+      const q = str(v.q, 300), why = str(v.why, 400)
+      if (!q) return []
+      if (!Array.isArray(v.options) || !v.options.length) return why ? [{ q, why }] : [] // written question: needs its worked answer
+      const options = v.options.map((y) => str(String(y ?? ''), 80))
       const answer = Number(v.answer)
-      const q = str(v.q, 300)
-      if (!q || options.length !== 4 || options.some((y) => !y) || new Set(options).size !== 4 || !Number.isInteger(answer) || answer < 0 || answer > 3) return []
-      return [{ q, options, answer, why: str(v.why, 300) }]
-    }).slice(0, 5)
+      if (options.length !== 4 || options.some((y) => !y) || new Set(options).size !== 4 || !Number.isInteger(answer) || answer < 0 || answer > 3) return []
+      return [{ q, options, answer, why }]
+    }).slice(0, 10)
     return questions.length ? { kind: 'quiz', questions } : undefined
   }
   if (o.kind === 'flashcards' && Array.isArray(o.cards)) {
@@ -271,7 +275,7 @@ What is already on the board:
 """${board.slice(-3000)}"""
 ${image ? 'The image shows their drawing (or the part they selected). Read handwriting, sums and diagrams in it.' : ''}
 Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}, "drawing": null or {"parts": [...]}, "svg": null or string, "picture": null or string, "card": null or a card}.
-card: the app has ready-made cards; you only write their content. When the student asks to be quizzed or tested ("quiz me", "test me", "give me questions"), give {"kind": "quiz", "questions": [{"q": string, "options": [4 short strings], "answer": index 0 to 3 of the correct option, "why": one sentence}]} with 3 to 5 questions on what they are studying, O Level style, one clearly correct option and three believable wrong ones (common mistakes), the correct one in a random position. When they ask for flashcards, give {"kind": "flashcards", "cards": [{"front": a term or question, "back": a short answer}]} with 6 to 10 cards. With a card, text is one short line introducing it and diagram, drawing, svg and picture are null. Otherwise card is null.
+card: the app has ready-made cards; you only write their content. When the student asks to be quizzed or tested ("quiz me", "test me", "give me questions"), give {"kind": "quiz", "questions": [...]} on what they are studying, O Level / IGCSE style. Follow what they ask for: how many questions (default 4, at most 10), how hard, which topic, multiple choice or written. Multiple choice: {"q": string, "options": [4 short strings], "answer": index 0 to 3, "why": one sentence}, one clearly correct option and three believable wrong ones (common mistakes). Written (best for maths and calculations that need working): {"q": string, "why": the worked answer in a few short steps}, with no options. When they ask for flashcards, give {"kind": "flashcards", "cards": [{"front": a term or question, "back": a short answer}]} with 6 to 10 cards. With a card, text is one short line introducing it and diagram, drawing, svg and picture are null. Otherwise card is null.
 text: under 90 words, plain words, no markdown, no LaTeX (write x^2, sqrt(x), a/b). No [n] citation numbers on the board: say "your notes say" instead. Do not talk about sources being empty or missing; just teach.
 diagram: you are a visual tutor, so draw one whenever the answer has steps, a process, a cycle, cause and effect, a comparison, a classification or parts of something (most explanations do). Use null only for a single fact, a yes/no, a greeting or one short sum. Nodes are short labels (under 5 words) in reading order; edges show the order or the link, with a 1 to 3 word label when it helps ("leads to", "needs", "then"). Even when you teach with a guiding question instead of the full answer, still draw the diagram: it is the hint. At most 6 nodes. The text then explains the diagram in words; do not repeat every label.
 drawing: you can also draw by hand, like a teacher with a pen. Draw when the student asks you to draw, sketch, plot or show something, or when a sketch explains it better than boxes: a graph (y = x^2, a speed-time graph), geometry (a triangle with its angles, a circle with its radius), a number line, a fraction bar. For real things use svg instead.

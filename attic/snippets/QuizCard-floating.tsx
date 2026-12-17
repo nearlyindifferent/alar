@@ -101,3 +101,20 @@ export function QuizCard({ questions, onScore, ...panel }: Props) {
     </StudyPanel>
   )
 }
+
+// From src/screens/Draw.tsx: wrote the floating quiz score on the board.
+/*
+  function recordScore(score: number, total: number) {
+    const a = api.current
+    if (!a || !study) return
+    const { x, y, height } = study.intro
+    const scene = a.getSceneElements()
+    const line = lock(answerElements(`Quiz: ${score} out of ${total}`, undefined, x, y + height + 18))
+    const dy = drop(line, scene, 18)
+    const placed = dy ? line.map(e => newElementWith(e, { y: e.y + dy })) : line
+    a.updateScene({ elements: [...scene, ...placed], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
+    motion.focus(a, placed)
+    motion.think(a, x, placed[0].y)
+    void motion.write(placed)
+  }
+*/
