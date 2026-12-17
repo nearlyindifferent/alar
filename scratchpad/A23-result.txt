@@ -1,0 +1,15 @@
+A23 board combine motion
+
+Added src/anim/combineMotion.ts and src/anim/combine.css, with event hooks in src/screens/Home.tsx. No changes to index.css, the drawing code, or the data layer.
+
+Dragging lifts the source tab and outlines the destination. The menu scales from the drop point in 185 ms and closes in 135 ms. Side by side slides the boards apart and draws the divider. Single view reverses the transition. The editor stays in its final position so drawing coordinates remain accurate.
+
+Merge flies two inert copies to the new tab, keeping both originals clickable. The lower sheet settles over 230 ms using a temporary copy of the visible canvas. Input interrupts the effect. If the second section starts below the viewport, the board stays at its normal reading position. System reduced motion and Alar's Reduce motion setting skip movement.
+
+Verification
+- npx tsc -b passed.
+- npx vitest run passed all 87 tests in 20 files.
+- Tested in Chrome via playwright-core on localhost port 5191 using local Forces and Momentum boards. Checked mouse drag, leave, cancelled drag, drop, Escape, Cancel, backdrop, split, immediate Single view, merge order, original tabs, wheel interruption and system reduced motion. A right-pane double-click placed the text cursor within one pixel of the pointer.
+
+Local Chrome captures in scratchpad (animations paused for intermediate frames)
+A23-drag.png, A23-menu-in.png, A23-split-mid.png, A23-pair.png, A23-single-mid.png, A23-fly.png, A23-stack.png, A23-final.png.

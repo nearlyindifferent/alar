@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom'
 import { profileBloom, type Bloom } from '../anim/profileBloom'
 import { slidePage, slidePanel } from '../anim/startMotion'
 import { changeSubject, fitBoard, openSource, openLearn } from '../anim/workspaceMotion'
+import { tabDrag, menuOrigin, dismissMenu, changeSplit, openMerged } from '../anim/combineMotion'
 import { setState, useAlar } from '../lib/store'
 import { addNote, addSource, updateNote } from '../lib/subjects'
 import { keepFile, openFile } from '../lib/files'
@@ -228,6 +229,7 @@ export function Home() {
   const subTabs = tabs.filter((id) => s.sources.some((x) => x.id === id && x.subjectId === sub.id))
   const inSub = (id: string) => s.sources.find((x) => x.id === id && x.subjectId === sub.id)
   const pairNotes = pair && inSub(pair[0]) && inSub(pair[1]) ? [inSub(pair[0])!, inSub(pair[1])!] : null
+  const closeCombine = () => dismissMenu(() => setCombine(null))
   const openNote = (id: string) => { setTabs((t) => (t.includes(id) ? t : [...t, id])); setOpen(id); if (innerWidth <= 700) setSide(false) }
   const back = () => {
     const card = document.querySelector<HTMLElement>(`[data-subject="${CSS.escape(sub.id)}"]`)
@@ -327,14 +329,14 @@ export function Home() {
         >
           <PanelShowIcon />
         </button>
-        <div className="tabs" role="tablist" aria-label="Open boards"
+        <div className="tabs" role="tablist" aria-label="Open boards" {...tabDrag}
           onDragOver={(e) => { if (e.dataTransfer.types.includes('text/alar-tab')) e.preventDefault() }}
           onDrop={(e) => { const id = e.dataTransfer.getData('text/alar-tab'); if (id) openNote(id) }}>
           {subTabs.map((id) => {
             const n = s.sources.find((x) => x.id === id)!
             return (
               <div key={id} role="tab" aria-selected={open === id} className={`tab ${open === id || pair?.includes(id) ? 'on' : ''}`}
-                {...dragKey(id)} title="Drag onto another tab to put them side by side or merge them"
+                {...dragKey(id)} data-board={id} title="Drag onto another tab to put them side by side or merge them"
                 onDragOver={(e) => { if (e.dataTransfer.types.includes('text/alar-tab')) { e.preventDefault(); e.stopPropagation() } }}
                 onDrop={(e) => {
                   const b = e.dataTransfer.getData('text/alar-tab')
@@ -354,7 +356,7 @@ export function Home() {
             {pairNotes.map((n, i) => (
               <div key={n.id} className="note-split-pane">
                 {noteView(n, i === 0)}
-                {i === 1 && <button type="button" className="note-split-close" onClick={() => setPair(null)}>Single view</button>}
+                {i === 1 && <button type="button" className="note-split-close" onClick={() => changeSplit(() => setPair(null))}>Single view</button>}
               </div>
             ))}
           </div>
@@ -373,18 +375,19 @@ export function Home() {
       {custom && <BlobSettings onClose={() => setCustom(false)} />}
       {combine && (
         <>
-          <div className="combine-backdrop" onClick={() => setCombine(null)} />
-          <div className="combine-menu" role="menu" style={{ left: Math.min(combine.x, innerWidth - 240), top: combine.y + 12 }} onKeyDown={(e) => e.key === 'Escape' && setCombine(null)}>
+          <div className="combine-backdrop" onClick={closeCombine} />
+          <div className="combine-menu" role="menu" style={menuOrigin(combine)} onKeyDown={(e) => e.key === 'Escape' && closeCombine()}>
             <button type="button" role="menuitem" autoFocus onClick={() => {
               const { a, b } = combine
-              setTabs((t) => [...new Set([...t, a, b])]); setPair([a, b]); setOpen(a); setCombine(null)
+              closeCombine()
+              changeSplit(() => { setTabs((t) => [...new Set([...t, a, b])]); setPair([a, b]); setOpen(a) })
             }}>Side by side</button>
             <button type="button" role="menuitem" onClick={() => {
               const a = inSub(combine.a), b = inSub(combine.b)
-              setCombine(null)
-              if (a && b) void mergeNotes(a, b).then(openNote)
+              closeCombine()
+              if (a && b) void mergeNotes(a, b).then(id => openMerged(a, b, id, openNote))
             }}>Merge into one board</button>
-            <button type="button" role="menuitem" className="combine-cancel" onClick={() => setCombine(null)}>Cancel</button>
+            <button type="button" role="menuitem" className="combine-cancel" onClick={closeCombine}>Cancel</button>
           </div>
         </>
       )}
