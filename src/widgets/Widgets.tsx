@@ -15,6 +15,7 @@ import {
 } from '../lib/calendar'
 import { topicScores } from '../lib/planner'
 import { setState, useAlar } from '../lib/store'
+import { accent } from '../lib/theme'
 import type { AppState, Mark, Task } from '../lib/types'
 import './widgets.css'
 
@@ -226,6 +227,22 @@ function GripIcon() {
   )
 }
 
+const iconPaths: Record<WidgetId, string> = {
+  upcoming: 'M4 5h12v12H4z M4 9h12 M7 3v4 M13 3v4',
+  week: 'm3 6 1.5 1.5L7 4.5 M10 6h7 M3 13l1.5 1.5L7 11.5 M10 13h7',
+  study: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M10 5.8v4.5l2.8 1.8',
+  weak: 'M5 3.5h10v14l-5-3.5-5 3.5z',
+  marks: 'M3 15.5h14 M5 12v-2 M10 12V7 M15 12V4',
+}
+
+function WidgetIcon({ id }: { id: WidgetId }) {
+  return (
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d={iconPaths[id]} />
+    </svg>
+  )
+}
+
 function CloseIcon() {
   return (
     <svg aria-hidden="true" width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
@@ -244,30 +261,43 @@ function CheckIcon() {
 
 function UpcomingBody({ state, now }: { state: AppState; now: number }) {
   const exams = useMemo(() => upcomingExams(state.tasks, now, 4), [state.tasks, now])
-  const subjectNames = useMemo(() => new Map(state.subjects.map((sub) => [sub.id, sub.name])), [state.subjects])
 
   if (!exams.length) {
     return <p className="widget-empty">No tests or exams ahead.</p>
   }
 
+  const [first, ...later] = exams
+  const subject = state.subjects.find(s => s.id === first.task.subjectId)
+  const date = new Date(first.task.due).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
   return (
-    <ul className="widget-list">
-      {exams.map((u) => {
-        const sub = subjectNames.get(u.task.subjectId)
-        return (
-          <li key={u.task.id} className="widget-row">
-            <div className="widget-row-main">
-              <span className="widget-row-title">{formatReadableTitle(u.task.title)}</span>
-              {sub && <span className="widget-row-sub">{sub}</span>}
-            </div>
-            <span className="widget-meta" data-soon={(u.daysLeft > 0 && u.urgent) || undefined}>
-              {u.daysLeft !== 0 && <span data-count="">{Math.abs(u.daysLeft)}</span>}
-              {formatDaysLeftShort(u.daysLeft).replace(/^\d+/, '')}
+    <>
+      <div className="widget-stat" data-soon={first.urgent || undefined}>
+        {first.daysLeft === 0 ? <strong className="widget-num">Today</strong> : (
+          <>
+            <strong className="widget-num" data-count="">{Math.abs(first.daysLeft)}</strong>
+            <span className="widget-unit">
+              {Math.abs(first.daysLeft) === 1 ? 'day' : 'days'} {first.daysLeft < 0 ? 'late' : 'to go'}
             </span>
+          </>
+        )}
+      </div>
+      <p className="widget-exam-title">{formatReadableTitle(first.task.title)}</p>
+      <div className="widget-context">
+        {subject && <><i className="widget-subject-dot" style={{ backgroundColor: accent(subject.color) }} />{subject.name}<span aria-hidden="true">·</span></>}
+        {date}
+      </div>
+      {later.length > 0 && <ul className="widget-list widget-secondary">
+        {later.map(({ task, daysLeft }) => (
+          <li key={task.id} className="widget-row">
+            <div className="widget-row-main">
+              <span className="widget-row-title">{formatReadableTitle(task.title)}</span>
+              <span className="widget-row-sub">{state.subjects.find(s => s.id === task.subjectId)?.name}</span>
+            </div>
+            <span className="widget-meta">{formatDaysLeftShort(daysLeft)}</span>
           </li>
-        )
-      })}
-    </ul>
+        ))}
+      </ul>}
+    </>
   )
 }
 
@@ -290,9 +320,14 @@ function WeekBody({ state, now }: { state: AppState; now: number }) {
 
   const shown = items.slice(0, 5)
   const extra = items.length - shown.length
+  const open = items.filter(task => !task.done).length
 
   return (
     <div className="widget-week">
+      <div className="widget-stat">
+        <strong className="widget-num" data-count="">{open}</strong>
+        <span className="widget-unit">{open === 1 ? 'task' : 'tasks'} left</span>
+      </div>
       <ul className="widget-list">
         {shown.map((t) => (
           <li key={t.id} className={`widget-row widget-week-row${t.done ? ' is-done' : ''}`}>
@@ -318,35 +353,28 @@ function WeekBody({ state, now }: { state: AppState; now: number }) {
 function StudyBody({ state, now }: { state: AppState; now: number }) {
   const data = useMemo(() => studyTimeSummary(state.focusLog, now), [state.focusLog, now])
 
+  if (!data.weekMinutes) return <p className="widget-empty">No study time logged this week.</p>
+
   return (
     <div className="widget-study">
-      <div className="widget-stats">
-        <div className="widget-stat">
-          <strong className="widget-num" data-count="">{data.todayMinutes}</strong>
-          <span className="widget-unit">min today</span>
-        </div>
-        <div className="widget-stat">
-          <strong className="widget-num" data-count="">{data.weekMinutes}</strong>
-          <span className="widget-unit">min this week</span>
-        </div>
+      <div className="widget-stat">
+        <strong className="widget-num" data-count="">{data.todayMinutes}</strong>
+        <span className="widget-unit">min today</span>
       </div>
-      {data.weekMinutes > 0 ? (
-        <div className="widget-bars" aria-label="Minutes studied each day this week">
-          {data.days.map((day) => {
-            const pct = data.maxMinutes > 0 && day.minutes > 0 ? Math.max(12, Math.round((day.minutes / data.maxMinutes) * 100)) : 0
-            return (
-              <div key={day.key} className={`widget-bar-col${day.isToday ? ' is-today' : ''}`} title={`${day.label}: ${day.minutes} min`}>
-                <div className="widget-bar-track">
-                  {pct > 0 && <span className="widget-bar-fill" style={{ height: `${pct}%` }} />}
-                </div>
-                <span className="widget-bar-day">{day.label.slice(0, 1)}</span>
+      <p className="widget-caption">{data.weekMinutes} min this week</p>
+      <div className="widget-bars" role="img" aria-label={data.days.map(d => `${d.label}: ${d.minutes} minutes`).join(', ')}>
+        {data.days.map((day) => {
+          const pct = day.minutes / data.maxMinutes * 100
+          return (
+            <div key={day.key} className={`widget-bar-col${day.isToday ? ' is-today' : ''}`} title={`${day.label}: ${day.minutes} min`}>
+              <div className="widget-bar-track">
+                {pct > 0 && <span className="widget-bar-fill" style={{ height: `${pct}%` }} />}
               </div>
-            )
-          })}
-        </div>
-      ) : (
-        <p className="widget-empty">No study sessions yet.</p>
-      )}
+              <span className="widget-bar-day">{day.label}</span>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -359,7 +387,7 @@ function WeakBody({ state }: { state: AppState }) {
   }
 
   return (
-    <ul className="widget-list">
+    <ul className="widget-list widget-topics">
       {items.map((item) => (
         <li key={item.id} className="widget-weak-row">
           <div className="widget-weak-top">
@@ -387,27 +415,27 @@ function MarksBody({ state }: { state: AppState }) {
 
   return (
     <div className="widget-marks">
-      <div className="widget-marks-top">
-        <strong className="widget-num"><span data-count="">{Math.round(latest.percent)}</span>%</strong>
-        <span className="widget-marks-latest">
-          {latest.label}{latestSub ? `, ${latestSub}` : ''}
-        </span>
+      <div className="widget-stat">
+        <strong className="widget-num"><span data-count="">{Math.round(latest.percent)}</span><small>%</small></strong>
+        <span className="widget-unit">latest mark</span>
       </div>
+      <p className="widget-caption">{[latest.label, latestSub].filter(Boolean).join(' · ')}</p>
       <svg
         className="widget-spark"
-        viewBox="0 0 220 48"
         role="img"
-        aria-label={`Recent marks sparkline, latest ${Math.round(latest.percent)}%`}
+        aria-label={`Recent marks, oldest first: ${list.map(m => Math.round(m.percent) + '%').join(', ')}`}
       >
-        <line x1="0" y1="44" x2="220" y2="44" className="widget-spark-axis" />
+        <line x1="0" y1="95%" x2="100%" y2="95%" className="widget-spark-axis" />
         {spark.points.length > 1 && (
-          <polyline points={spark.polyline} className="widget-spark-line" />
+          <svg viewBox="0 0 220 48" width="100%" height="100%" preserveAspectRatio="none">
+            <polyline points={spark.polyline} className="widget-spark-line" vectorEffect="non-scaling-stroke" />
+          </svg>
         )}
         {spark.points.map((pt, idx) => (
           <circle
             key={pt.mark.id}
-            cx={pt.x}
-            cy={pt.y}
+            cx={`${pt.x / 220 * 100}%`}
+            cy={`${pt.y / 48 * 100}%`}
             r={idx === spark.points.length - 1 ? 3.2 : 2.2}
             className={idx === spark.points.length - 1 ? 'widget-spark-dot is-last' : 'widget-spark-dot'}
           >
@@ -415,6 +443,11 @@ function MarksBody({ state }: { state: AppState }) {
           </circle>
         ))}
       </svg>
+      {list.length > 1 && <div className="widget-chart-dates">
+        {[list[0], latest].map(mark => (
+          <span key={mark.id}>{new Date(mark.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+        ))}
+      </div>}
     </div>
   )
 }
@@ -626,7 +659,7 @@ export function Widgets() {
             aria-controls={pickerId}
             onClick={() => setPickerOpen((open) => !open)}
           >
-            Add widget
+            <span aria-hidden="true">+</span> Add widget
           </button>
           {pickerOpen && (
             <div id={pickerId} className="widgets-picker" role="dialog" aria-label="Choose widgets">
@@ -680,8 +713,9 @@ export function Widgets() {
                     aria-label={`Reorder ${meta.title}. Use arrow keys or drag to move.`}
                     onKeyDown={(e) => onHandleKeyDown(id, e)}
                   >
-                    <GripIcon />
+                    <WidgetIcon id={id} />
                     <h3 className="widget-title">{meta.title}</h3>
+                    <GripIcon />
                   </div>
                   <button
                     type="button"
