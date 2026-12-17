@@ -909,7 +909,7 @@ html[data-call] .tabs, html[data-call] .rail, html[data-call] .board-chips { dis
 /* New subject form: natural height (not the 4:3 card box, which cut off Cancel and Create), small folder, colours in an even 4 x 2 grid. */
 .subjects-grid .subject-make { aspect-ratio: auto; }
 .subject-make .subject-icon { width: 56px; }
-.subject-make .subj-colors { display: grid; grid-template-columns: repeat(4, 28px); justify-content: space-between; gap: 10px; width: 100%; }
+.subject-make .subj-colors { display: grid; grid-template-columns: repeat(5, 28px); justify-content: space-between; gap: 10px; width: 100%; }
 .subject-make .subj-colors button { width: 28px; height: 28px; }
 
 /* Subject cards, two colours only: the card is the subject's exact folder colour, with the folder and name in white. */

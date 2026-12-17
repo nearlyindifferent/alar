@@ -450,8 +450,8 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
         </span>}
         <span className="ask-seat" aria-hidden />
         <input autoFocus value={text} onChange={(e) => type(e.target.value)} onBlur={() => { if (!text.trim()) setDocked(false) }}
-          placeholder={dict.on ? 'Listening... send when you are done' : `Ask ${blobName} about ${name}`} aria-label={`Ask ${blobName}`} />
-        {dict.on && <Waveform levels={dict.levels} />}
+          placeholder={dict.on ? '' : `Ask ${blobName} about ${name}`} aria-label={`Ask ${blobName}`} />
+        {dict.on && <><Waveform levels={dict.levels} /><button type="button" className="board-voice dict-stop" onClick={dict.stop} aria-label="Pause listening" title="Pause: fix the words, then tap the mic to go on"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><rect x="6" y="5" width="4" height="14" rx="2" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="2" fill="currentColor" /></svg></button></>}
         {canListen && !dict.on && (
           <button type="button" className="board-voice board-mic" onClick={() => { setMicError(''); dict.start(text) }} aria-label={`Talk to ${blobName}`} title={`Talk to ${blobName}`}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3" /></svg>

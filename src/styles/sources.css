@@ -1056,3 +1056,10 @@ html[data-calm] .src-files, html[data-calm] .src-files > * { animation: none; }
 html[data-dark] .src-group:not(.src-group-other) .src-group-head { box-shadow: inset 0 -1.5px 0 #1737e0; }
 .ws-side .ws-learn:hover, .ws-side .ws-learn.on, .ws-side .ws-learn.on:hover,
 html[data-dark] .ws-side .ws-learn.ws-learn:hover, html[data-dark] .ws-side .ws-learn.ws-learn.on, html[data-dark] .ws-side .ws-learn.ws-learn.on:hover { background: var(--accent); }
+
+/* Rounded, not ruled: a chapter header is a rounded outline in brand blue. The open note is a solid Blob-colour row, so it is clear which one you are in. */
+.src-group:not(.src-group-other) .src-group-head, html[data-dark] .src-group:not(.src-group-other) .src-group-head { box-shadow: inset 0 0 0 1.5px #1737e0; border-radius: 12px; }
+.src-group .sb-row.on, html[data-dark] .src-group .sb-row.on, .src-files .sb-row.on { background: var(--accent); color: #fff; box-shadow: none; }
+.src-group .sb-row.on .file-glyph, .src-files .sb-row.on .file-glyph, html[data-dark] .src-group .sb-row.on .file-glyph { color: #fff; }
+.sb-row-wrap:has(.sb-row.on) .sb-row-delete { color: #fff; }
+.src-group .sb-row.on .src-kind-pill, html[data-dark] .src-group .sb-row.on .src-kind-pill { background: #fff; color: var(--accent); }

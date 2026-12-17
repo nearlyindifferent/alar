@@ -5,7 +5,7 @@ import { nod } from '../anim/blobGestures'
 import { tickTask } from '../anim/taskInk'
 import { FileGlyph } from '../anim/FileGlyph'
 import { LiquidBlob } from '../anim/LiquidBlob'
-import { makeLearnNotes } from '../lib/learnNotes'
+import { isMakingLearn, makeLearnNotes } from '../lib/learnNotes'
 import { addTask, toggleTask } from '../lib/actions'
 import { normalizeTaskKind, shortChapterName } from '../lib/calendar'
 import { ALL_NOTES_LABEL, getJourney, LEVEL_COUNT } from '../lib/journey'
@@ -184,8 +184,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
     })
   }
 
-  const toggleChapter = (button: HTMLButtonElement, key: string, locked: boolean) => {
-    if (locked) return
+  const toggleChapter = (button: HTMLButtonElement, key: string, _open: boolean) => { // the chapter holding the open note folds too
     const change = () => updateFolded((next) => {
       if (next.has(key)) next.delete(key)
       else next.add(key)
@@ -237,7 +236,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
   // Chapters show by topic; the number appears when the chapter is open ("Chapter 2: Forces" or its place in the list).
   const numberOf = (c: string) => Number(c.match(/^chapter\s+(\d+)/i)?.[1] ?? chapters.indexOf(c) + 1)
   const otherLocked = openGroupKey === OTHER_CHAPTER_KEY
-  const otherFolded = !otherLocked && !query && folded.has(OTHER_CHAPTER_KEY)
+  const otherFolded = !query && folded.has(OTHER_CHAPTER_KEY)
   const tasks = s.tasks
     .filter((t) => t.subjectId === subjectId)
     .sort((a, b) => Number(a.done) - Number(b.done) || a.due - b.due)
@@ -328,7 +327,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
       <div className="sb-list">
         {chapterGroups.map((group) => {
           const locked = openGroupKey === group.name
-          const isFolded = !locked && !query && folded.has(group.name)
+          const isFolded = !query && folded.has(group.name)
           return (
             <section key={group.name} className={`src-group ${isFolded ? 'is-folded' : ''} ${locked ? 'has-open' : ''}`} aria-label={group.name}>
               <div className="src-group-head">
@@ -337,8 +336,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
                     type="button"
                     className="src-group-toggle"
                     aria-expanded={!isFolded}
-                    aria-disabled={locked || undefined}
-                    title={locked ? 'Open note is in this chapter' : isFolded ? `Unfold ${group.name}` : `Fold ${group.name}`}
+                    title={isFolded ? `Unfold ${group.name}` : `Fold ${group.name}`}
                     onClick={e => toggleChapter(e.currentTarget, group.name, locked)}
                   >
                     <ChevronIcon />
@@ -396,8 +394,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
                   type="button"
                   className="src-group-toggle"
                   aria-expanded={!otherFolded}
-                  aria-disabled={otherLocked || undefined}
-                  title={otherLocked ? 'Open note is in this chapter' : otherFolded ? 'Unfold Other notes' : 'Fold Other notes'}
+                  title={otherFolded ? 'Unfold Other notes' : 'Fold Other notes'}
                   onClick={e => toggleChapter(e.currentTarget, OTHER_CHAPTER_KEY, otherLocked)}
                 >
                   <ChevronIcon />
@@ -506,13 +503,14 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
     press.current = window.setTimeout(() => onPlay(chapter), 230)
   }
   const sub = s.subjects.find((x) => x.id === subjectId)
-  const [making, setMaking] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const [failed, setFailed] = useState(false)
   if (!sub) return null
   // Learn starts empty: one button, and Blob writes the first study notes the levels are built from.
   if (!sub.learnReady) {
+    const making = sub.learnMaking && isMakingLearn(subjectId) ? 'busy' : failed ? 'failed' : 'idle' // busy lives on the subject, so it survives leaving the page
     const begin = () => {
-      setMaking('busy')
-      makeLearnNotes(subjectId).then(() => setMaking('idle'), () => setMaking('failed'))
+      setFailed(false)
+      makeLearnNotes(subjectId).catch(() => setFailed(true))
     }
     return (
       <div className="learn learn-start">

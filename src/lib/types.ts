@@ -1,6 +1,6 @@
 import type { BlobLook } from './blobLook'
 
-export type ThemeName = 'blue' | 'violet' | 'pink' | 'red' | 'orange' | 'green' | 'teal' | 'graphite'
+export type ThemeName = 'blue' | 'violet' | 'pink' | 'red' | 'orange' | 'green' | 'teal' | 'graphite' | 'brown' | 'black'
 
 export interface Subject {
   id: string
@@ -10,6 +10,7 @@ export interface Subject {
   chapters?: string[] // student-made groups inside the subject, e.g. 'Chapter 1'
   looks?: Record<string, ChapterLook> // chapter name -> its colour and symbol
   learnReady?: boolean // Learn has been started: Blob made the first study notes (lib/learnNotes.ts)
+  learnMaking?: boolean // Blob is writing those notes now; it carries on while the student does something else
 }
 
 export type ChapterSymbol = 'dot' | 'star' | 'leaf' | 'flask' | 'atom' | 'book' | 'sigma' | 'globe' | 'bolt'
@@ -94,6 +95,7 @@ export type CardStyle = 'tier' | 'ink' | 'biology' | 'chemistry' | 'physics'
 
 export interface Settings {
   studentName: string
+  level?: string // what they study for, from onboarding: 'Grade 6 to 8', 'O Level / IGCSE' or 'A Level'
   blobName: string
   theme: ThemeName
   answerStyle: 'socratic' | 'concise' | 'friendly' | 'critique'

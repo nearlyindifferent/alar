@@ -20,15 +20,16 @@ const tabs: [Tab, string][] = [
   ['eyes', 'Eyes'], ['glasses', 'Glasses'], ['hair', 'Hair'],
   ['hat', 'Hats'], ['extra', 'Extras'], ['about', 'About'],
 ]
-const themes = Object.keys(THEMES) as ThemeName[]
+const themes = (Object.keys(THEMES) as ThemeName[]).filter((t) => t !== 'black') // Blob is never black: his glasses would vanish
 
-export function BlobPalette({ theme, onPick }: {
+export function BlobPalette({ theme, onPick, withBlack }: {
   theme: ThemeName
+  withBlack?: boolean // a subject's colour may be black; Blob's may not
   onPick: (theme: ThemeName, event: React.MouseEvent<HTMLButtonElement>) => void
 }) {
   return (
     <div className="bs-palette" role="group" aria-label="Colour">
-      {themes.map(t => (
+      {(withBlack ? [...themes, 'black' as ThemeName] : themes).map(t => (
         <button type="button" key={t} className="bs-swatch" style={{ backgroundColor: accent(t) }}
           onClick={e => onPick(t, e)}
           aria-label={THEMES[t].label} title={THEMES[t].label} aria-pressed={theme === t}>

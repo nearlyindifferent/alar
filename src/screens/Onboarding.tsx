@@ -20,7 +20,8 @@ import type { Subject, ThemeName } from '../lib/types'
 import '../styles/onboarding.css'
 
 const SUBJECTS = sampleState(0).subjects
-const steps = ['hello', 'name', 'look', 'subject', 'notes', 'ready'] as const
+const steps = ['hello', 'you', 'name', 'look', 'subject', 'notes', 'ready'] as const
+const LEVELS = ['Grade 6 to 8', 'O Level / IGCSE', 'A Level'] as const
 type Step = typeof steps[number] | 'paste'
 
 function Arrow() {
@@ -72,6 +73,8 @@ export function Onboarding() {
   const [step, setStep] = useState<Step>('hello')
   const current = steps.indexOf(step === 'paste' ? 'notes' : step)
   const settings = useAlar(s => s.settings)
+  const [student, setStudent] = useState(settings.studentName === 'Sample Student' ? '' : settings.studentName)
+  const [level, setLevel] = useState(settings.level ?? 'O Level / IGCSE')
   const [name, setName] = useState(settings.blobName)
   const [theme, setTheme] = useState(settings.theme)
   const [look, setLook] = useState(() => ({ ...DEFAULT_LOOK, ...settings.look }))
@@ -85,7 +88,7 @@ export function Onboarding() {
   const [subColor, setSubColor] = useState<ThemeName>('blue')
   const blobName = name.trim() || 'Blob'
   const mine: Subject = { id: 'first', name: subName.trim() || 'My subject', color: subColor, mode: 'notes', chapters: [] }
-  const saved = { ...settings, blobName, theme, look }
+  const saved = { ...settings, blobName, theme, look, studentName: student.trim() || settings.studentName, level }
   const go = (next: Step, direction = 1) => {
     if (!root.current) return
     changeScene(root.current, () => {
@@ -110,8 +113,10 @@ export function Onboarding() {
   const useSamples = () => {
     if (busy || filingNow) return
     cue('tap')
+    filing.remember()
+    setFilingNow(true)
     setState(() => withSamples(sampleState(Date.now()), saved, mine))
-    go('ready')
+    filing.fileInto(['math', 'phy', 'chem', 'bio']) // the same filing animation as a dropped file, then on to the last page
   }
   const take = async (f?: File) => {
     if (!f || busy || filingNow) return
@@ -129,7 +134,7 @@ export function Onboarding() {
     setState(() => ({ ...emptyState(Date.now()), settings: saved, subjects: [mine] }))
     go('ready')
   }
-  const disabled = busy || filingNow || (step === 'subject' && !subName.trim()) || (step === 'paste' && !paste.trim())
+  const disabled = busy || filingNow || (step === 'subject' && !subName.trim()) || (step === 'you' && !student.trim()) || (step === 'paste' && !paste.trim())
   function next() {
     if (disabled || opening || step === 'notes') return
     cue(step === 'ready' ? 'done' : 'tap')
@@ -164,8 +169,18 @@ export function Onboarding() {
           onSubmit={e => { e.preventDefault(); next() }}>
           {step === 'hello' && <h1 tabIndex={-1}>Hi. I help you study.</h1>}
 
+          {step === 'you' && <>
+            <h1 tabIndex={-1}>First, what is your name?</h1>
+            <input className="onb-name" value={student} onChange={e => setStudent(e.target.value)}
+              maxLength={30} autoComplete="given-name" placeholder="Your name" aria-label="Your name" />
+            <p className="onb-ask">What are you studying for?</p>
+            <div className="onb-levels" role="radiogroup" aria-label="Your level">
+              {LEVELS.map(l => <button key={l} type="button" role="radio" aria-checked={level === l} className={level === l ? 'on' : ''} onClick={() => { cue('pick'); setLevel(l) }}>{l}</button>)}
+            </div>
+          </>}
+
           {step === 'name' && <>
-            <h1 tabIndex={-1}>First, give me a name.</h1>
+            <h1 tabIndex={-1}>{student.trim() ? `Nice to meet you, ${student.trim()}. Now give me a name.` : 'Now give me a name.'}</h1>
             <input className="onb-name" value={name} onChange={e => setName(e.target.value)}
               maxLength={20} autoComplete="off" placeholder="Blob" aria-label="Tutor name" />
           </>}
@@ -191,7 +206,7 @@ export function Onboarding() {
               <input className="onb-name" value={subName} onChange={e => setSubName(e.target.value)}
                 maxLength={30} autoComplete="off" placeholder="e.g. Physics" aria-label="Subject name" />
             </div>
-            <BlobPalette theme={subColor} onPick={t => { cue('pick'); setSubColor(t) }} />
+            <BlobPalette withBlack theme={subColor} onPick={t => { cue('pick'); setSubColor(t) }} />
           </>}
 
           {step === 'notes' && <>
