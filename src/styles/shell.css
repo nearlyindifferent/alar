@@ -155,7 +155,7 @@
 
 /* Give page content full width and comfortable spacing under the top bar + clear of corner Blob */
 .home-shell .subjects {
-  padding: 40px max(24px, calc(50% - 480px)) 200px;
+  padding: 40px max(24px, 8.333%, calc((100% - 1200px) / 2)) 200px;
 }
 
 .home-shell .tips {

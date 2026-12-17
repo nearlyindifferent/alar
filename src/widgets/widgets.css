@@ -1,4 +1,4 @@
-/* Widgets on My subjects: flat, neutral, calm. No shadows, no gradients, no Blob colour. */
+/* Widgets on My subjects: flat, neutral, calm. No shadows, no gradients. Charts and ticks wear Blob's colour (end of file). */
 
 .widgets {
   position: relative;
@@ -620,3 +620,13 @@ body.widgets-dragging {
 .widget-spark-dot.is-last {
   fill: var(--ink);
 }
+
+/* Charts and ticks take Blob's colour (Profile, Blob's look). Dark mode uses the lighter accent so it reads on near-black. */
+.widgets { --w-accent: var(--accent); }
+html[data-dark] .widgets { --w-accent: var(--accent-strong); }
+.widget-bar-fill { background: color-mix(in oklch, var(--w-accent) 38%, var(--paper-2)); }
+.widget-bar-col.is-today .widget-bar-fill { background: var(--w-accent); }
+.widget-spark-line, .widget-spark-dot { stroke: var(--w-accent); }
+.widget-spark-dot.is-last { fill: var(--w-accent); }
+.widget-check.on { background: var(--w-accent); border-color: var(--w-accent); }
+.widget-num { font-size: clamp(42px, 2vw + 18px, 52px); }
