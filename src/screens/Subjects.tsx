@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { FileGlyph } from '../anim/FileGlyph'
-import { SubjectsBackdrop } from '../anim/SubjectsBackdrop'
 import { addSubject } from '../lib/subjects'
 import { useAlar } from '../lib/store'
 import { THEMES, accent } from '../lib/theme'
@@ -14,8 +13,6 @@ export function Subjects({ onOpen }: { onOpen: (id: string, card: HTMLElement) =
 
   return (
     <div className="subjects">
-      <SubjectsBackdrop />
-
       <h1>My subjects</h1>
       <div className="subjects-grid">
         {s.subjects.map((x) => {

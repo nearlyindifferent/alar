@@ -158,7 +158,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
   const [undo, setUndo] = useState<{ gone: NonNullable<ReturnType<typeof deleteNote>>; timer: number } | null>(null)
   const [editing, setEditing] = useState<string | null>(null) // chapter whose name, colour and symbol are being changed
   const [searching, setSearching] = useState(false)
-  const [showList, setShowList] = useState(true)
+  const [showSources, setShowSources] = useState(false)
   const [foldedState, setFoldedState] = useState<{ subjectId: string; set: Set<string> }>(() => ({
     subjectId,
     set: readFoldedChapters(subjectId),
@@ -166,6 +166,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
 
   const folded = foldedState.subjectId === subjectId ? foldedState.set : readFoldedChapters(subjectId)
   const allNotes = s.sources.filter((x) => x.subjectId === subjectId)
+  const files = allNotes.filter((x) => x.kind !== 'text' || !!x.original)
   const openNote = open ? allNotes.find((x) => x.id === open) : undefined
   const openGroupKey = openNote ? (openNote.chapter ?? OTHER_CHAPTER_KEY) : null
 
@@ -262,14 +263,14 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
           <FileGlyph kind="folder" />
           <span className="ws-subj-text">
             <b>{sub.name}</b>
-            <button type="button" className="src-sources" aria-expanded={showList} onClick={() => setShowList((v) => !v)}>
-              Sources · {allNotes.length}
+            <button type="button" className="src-sources" aria-expanded={showSources} onClick={() => setShowSources((v) => !v)}>
+              Sources · {files.length}
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
             </button>
           </span>
         </div>
         <button type="button" className={`sb-icon-btn ${searching ? 'on' : ''}`} aria-label="Search notes" title="Search notes" aria-expanded={searching}
-          onClick={() => { setQ(''); setSearching((v) => !v); setShowList(true) }}>
+          onClick={() => { setQ(''); setSearching((v) => !v) }}>
           <SearchIcon />
         </button>
         <button type="button" className="sb-icon-btn" aria-label="Create note" title="Create note" onClick={(e) => onOpen(addNote(subjectId), e.currentTarget)}>
@@ -311,12 +312,18 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
         </div>
       )}
 
-      {showList && <div className="sb-list">
-        {!query && (
+      {/* Sources are only the files Blob reads (PDFs, photos, uploaded text), not the notes and chats you make. */}
+      {showSources && (
+        <div className="src-files" aria-label="Sources">
+          {files.map(row)}
+          {!files.length && <div className="src-group-empty">No files yet. Add a PDF, photo or text file for Blob to read.</div>}
           <button type="button" className="src-add-file" onClick={() => fileRef.current?.click()} title="Add a PDF, photo or text file">
             <PlusIcon size={14} /><span>Add a file</span>
           </button>
-        )}
+        </div>
+      )}
+
+      <div className="sb-list">
         {chapterGroups.map((group) => {
           const locked = openGroupKey === group.name
           const isFolded = !locked && !query && folded.has(group.name)
@@ -446,7 +453,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
             <span>New chapter</span>
           </button>
         )}
-      </div>}
+      </div>
 
       <section className="src-due-block" aria-label={`Coming up in ${sub.name}`}>
         <h2 className="src-due-heading">Coming up in {sub.name}</h2>

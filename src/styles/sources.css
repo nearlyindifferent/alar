@@ -1029,3 +1029,7 @@ html[data-dark] .ws-side .ws-learn.ws-learn { background: var(--accent); color: 
 html[data-dark] .ws-side .ws-learn.ws-learn:hover { background: color-mix(in oklch, var(--accent) 88%, #fff); }
 html[data-dark] .ws-side .ws-learn.ws-learn.on, html[data-dark] .ws-side .ws-learn.ws-learn.on:hover { background: color-mix(in oklch, var(--accent) 80%, #fff); color: #fff; }
 html[data-dark] .note-sub { filter: brightness(1.7); }
+
+/* Sources panel: only the files Blob reads, opened from the Sources line. */
+.src-files { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px; padding: 6px; border-radius: 16px; background: rgb(0 0 0 / 0.035); }
+html[data-dark] .src-files { background: rgb(255 255 255 / 0.05); }
