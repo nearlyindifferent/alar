@@ -425,7 +425,7 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
     <div className="subject-home" ref={home} data-docked={docked || undefined}>
       <div className="subject-brand" aria-hidden><AnimatedLogo size={22} play="still" /><span>alar</span></div>
       <button className="blob-btn" onClick={onCustomise} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
-        <LiquidBlob mood="idle" size={120} expressive longQuestion={text.length >= 72} />
+        <LiquidBlob mood="idle" size={220} expressive longQuestion={text.length >= 72} />
       </button>
       <h1>What shall we study in {name}?</h1>
       <form className="composer" onSubmit={(e) => {
