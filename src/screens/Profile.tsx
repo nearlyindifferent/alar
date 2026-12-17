@@ -15,7 +15,7 @@ import {
 import { cardTier, overallFromRating, profileStats, tierLabel, tierRank, type CardTier } from '../lib/profile'
 import { getState, setState, useAlar } from '../lib/store'
 import { accent } from '../lib/theme'
-import type { Subject } from '../lib/types'
+import type { CardStyle, Subject } from '../lib/types'
 import { BlobSettings } from './BlobSettings'
 import '../styles/game.css'
 import '../anim/card.css'
@@ -837,7 +837,7 @@ export function Profile() {
 
   return (
     <div className="profile progress">
-      <div className="profile-hero" data-tier={tier} data-theme={s.settings.theme} data-tier-up={tierUp || undefined}>
+      <div className="profile-hero" data-tier={tier} data-card={s.settings.card ?? 'tier'} data-theme={s.settings.theme} data-tier-up={tierUp || undefined}>
         <div className="player-card-scene" data-tier={tier}>
           <section
             ref={cardRef}
@@ -888,6 +888,7 @@ export function Profile() {
             Studying with <b>{blobName}</b>. Play Learn levels to raise your overall rating.
           </p>
           <NextTier tier={tier} overall={overall} />
+          <CardPicker value={s.settings.card ?? 'tier'} />
           <button className="cap blue profile-customise-btn" onClick={() => setCustom(true)}>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
               <path d="M3 7h3m6 0h9M3 17h9m6 0h3" />
@@ -939,6 +940,29 @@ export function Profile() {
       <MoreOptions />
 
       {custom && <BlobSettings onClose={() => setCustom(false)} />}
+    </div>
+  )
+}
+
+const CARDS: { id: CardStyle; label: string }[] = [
+  { id: 'tier', label: 'Tier' },
+  { id: 'ink', label: 'High contrast' },
+  { id: 'biology', label: 'Biology' },
+  { id: 'chemistry', label: 'Chemistry' },
+  { id: 'physics', label: 'Physics' },
+]
+
+/** Card looks. The tier still shows on the card; this only changes its colours and pattern. */
+function CardPicker({ value }: { value: CardStyle }) {
+  const pick = (card: CardStyle) => setState((x) => ({ ...x, settings: { ...x.settings, card } }))
+  return (
+    <div className="card-pick" role="group" aria-label="Card style">
+      {CARDS.map((c) => (
+        <button key={c.id} type="button" className={`card-swatch card-${c.id}`} aria-pressed={value === c.id} title={c.label} onClick={() => pick(c.id)}>
+          <span aria-hidden />
+          {c.label}
+        </button>
+      ))}
     </div>
   )
 }

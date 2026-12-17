@@ -81,6 +81,9 @@ export interface ArchivedItem {
   archivedAt: number
 }
 
+/** Player card looks. 'tier' follows the earned tier colour. */
+export type CardStyle = 'tier' | 'ink' | 'biology' | 'chemistry' | 'physics'
+
 export interface Settings {
   studentName: string
   blobName: string
@@ -91,6 +94,7 @@ export interface Settings {
   onboarded: boolean
   look?: BlobLook // Blob's cosmetics; missing means DEFAULT_LOOK
   a11y?: { large?: boolean; contrast?: boolean; calm?: boolean } // Profile, More options: large text, high contrast, reduce motion
+  card?: CardStyle // player card look; missing means the tier colour
 }
 
 export interface JourneyLevelProgress {
