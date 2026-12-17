@@ -12,6 +12,7 @@ import {
 } from './lib/parentLink'
 import { getState, useAlar } from './lib/store'
 import { applyTheme } from './lib/theme'
+import './styles/dark.css'
 
 // ?reset wipes saved data so the first run shows again
 if (new URLSearchParams(location.search).has('reset')) { localStorage.removeItem('alar.state.v1'); location.replace('/') }
@@ -21,6 +22,7 @@ export default function App() {
   const onboarded = state.settings.onboarded
   const theme = state.settings.theme
   const a11y = state.settings.a11y
+  const dark = state.settings.dark
   const [parentRoute, setParentRoute] = useState<ParentRoute>(() => parseParentHash(location.hash))
   const parentLink = useSyncExternalStore(subscribeParentLink, getParentLink)
 
@@ -30,6 +32,11 @@ export default function App() {
     const d = document.documentElement.dataset
     for (const k of ['large', 'contrast', 'calm'] as const) if (a11y?.[k]) d[k] = ''; else delete d[k]
   }, [a11y])
+  useEffect(() => {
+    const root = document.documentElement
+    if (dark) { root.dataset.dark = ''; root.style.colorScheme = 'dark' }
+    else { delete root.dataset.dark; root.style.colorScheme = '' }
+  }, [dark])
 
   useEffect(() => {
     const onHash = () => setParentRoute(parseParentHash(location.hash))

@@ -1105,12 +1105,18 @@ const A11Y = [
 /** The end of Profile: accessibility, the parent view, and credits for everything we did not make ourselves. */
 function MoreOptions() {
   const a11y = useAlar((s) => s.settings.a11y) ?? {}
+  const dark = useAlar((s) => !!s.settings.dark)
   const flip = (k: (typeof A11Y)[number][0]) =>
     setState((s) => ({ ...s, settings: { ...s.settings, a11y: { ...s.settings.a11y, [k]: !s.settings.a11y?.[k] } } }))
+  const flipDark = () => setState((s) => ({ ...s, settings: { ...s.settings, dark: !s.settings.dark } }))
   return (
     <section className="more-options" aria-labelledby="more-options-h">
       <h2 id="more-options-h">More options</h2>
       <div className="more-grid">
+        <button type="button" className={`more-toggle ${dark ? 'on' : ''}`} aria-pressed={dark} onClick={flipDark}>
+          <span><b>Dark mode</b><small>Soft dark pages and panels.</small></span>
+          <i aria-hidden />
+        </button>
         {A11Y.map(([k, title, note]) => (
           <button key={k} type="button" className={`more-toggle ${a11y[k] ? 'on' : ''}`} aria-pressed={!!a11y[k]} onClick={() => flip(k)}>
             <span><b>{title}</b><small>{note}</small></span>
