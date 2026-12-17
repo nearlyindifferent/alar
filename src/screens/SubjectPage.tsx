@@ -242,7 +242,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
     .sort((a, b) => Number(a.done) - Number(b.done) || a.due - b.due)
 
   return (
-    <nav className={`ws-side ${panelOpen ? '' : 'is-closed'}`} aria-label={`${sub.name} sources`} inert={!panelOpen}>
+    <nav className={`ws-side ${panelOpen ? '' : 'is-closed'}`} style={{ ['--subj' as string]: accent(sub.color) } as React.CSSProperties} aria-label={`${sub.name} sources`} inert={!panelOpen}>
       <div className="ws-side-top">
         <button type="button" className="ws-back" onClick={onBack}>‹ My subjects</button>
         {onHide && (
@@ -281,6 +281,17 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
         </button>
       </div>
 
+      {/* Sources open right under the Sources line and push Learn down. They are only the files Blob reads (PDFs, photos, uploaded text), not the notes and chats you make. */}
+      {(showSources || (!!openNote && files.includes(openNote) && !openNote.chapter)) && (
+        <div className="src-files" aria-label="Sources">
+          {files.map(row)}
+          {!files.length && <div className="src-group-empty">No files yet. Add a PDF, photo or text file for Blob to read.</div>}
+          <button type="button" className="src-add-file" onClick={() => fileRef.current?.click()} title="Add a PDF, photo or text file">
+            <PlusIcon size={14} /><span>Add a file</span>
+          </button>
+        </div>
+      )}
+
       <button type="button" className={`ws-learn ${learning ? 'on' : ''}`} onClick={onLearn}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" /></svg>
         <span className="grow"><b>Learn</b><small>Levels and quizzes from your notes</small></span>
@@ -310,17 +321,6 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
           {q && (
             <button type="button" className="src-search-clear" onClick={() => setQ('')} aria-label="Clear search">×</button>
           )}
-        </div>
-      )}
-
-      {/* Sources are only the files Blob reads (PDFs, photos, uploaded text), not the notes and chats you make. */}
-      {(showSources || (!!openNote && files.includes(openNote))) && (
-        <div className="src-files" aria-label="Sources">
-          {files.map(row)}
-          {!files.length && <div className="src-group-empty">No files yet. Add a PDF, photo or text file for Blob to read.</div>}
-          <button type="button" className="src-add-file" onClick={() => fileRef.current?.click()} title="Add a PDF, photo or text file">
-            <PlusIcon size={14} /><span>Add a file</span>
-          </button>
         </div>
       )}
 
@@ -513,7 +513,7 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
       makeLearnNotes(subjectId).catch(() => setFailed(true))
     }
     return (
-      <div className="learn learn-start">
+      <div className="learn learn-start" style={{ ['--accent' as string]: accent(sub.color) } as React.CSSProperties}>
         <LiquidBlob mood={making === 'busy' ? 'thinking' : 'idle'} size={200} expressive />
         <h2>{making === 'busy' ? `${s.settings.blobName || 'Blob'} is writing your ${sub.name} notes...` : `Learn ${sub.name} with levels and quizzes`}</h2>
         <p>{making === 'busy' ? 'This takes about half a minute.' : making === 'failed' ? 'That did not work. Check your connection and try again.' : `${s.settings.blobName || 'Blob'} writes short study notes${s.sources.some((n) => n.subjectId === subjectId) ? ' from your files' : ''}, then turns them into levels.`}</p>
@@ -526,14 +526,14 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
   const rawUnits: (string | undefined)[] = [...chapters, ...(loose || !chapters.length ? [undefined] : [])]
   const orderedUnits = sortLearnUnits(rawUnits, s.tasks, subjectId)
   return (
-    <div className="learn">
+    <div className="learn" style={{ ['--unit' as string]: accent(sub.color) } as React.CSSProperties}>
       {orderedUnits.map(({ chapter: c, unitNumber, urgentTest }, i) => {
         const done = getJourney(s, subjectId, c).levels.filter((l) => l.done).length
         return (
           <button
             key={c ?? '_'}
             className={`unit ${urgentTest ? 'has-test' : ''}`}
-            style={{ '--unit': 'var(--accent)', animationDelay: `${150 + Math.min(i, 6) * 52}ms` } as React.CSSProperties}
+            style={{ animationDelay: `${150 + Math.min(i, 6) * 52}ms` } as React.CSSProperties}
             onClick={(e) => start(e.currentTarget, c)}
           >
             <span className="unit-kicker">Unit {unitNumber}</span>

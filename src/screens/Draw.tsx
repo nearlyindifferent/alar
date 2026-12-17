@@ -676,7 +676,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           void ask(q)
         }}>
           <span className="board-blob" ref={motion.home}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={44} compact expressive longQuestion={q.length >= 72} /></span>
-          {dict.on ? <button type="button" className="board-voice dict-cancel" onClick={dict.cancel} aria-label="Cancel" title="Cancel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg></button> : <span className="focus-pick plus-pick">
+          {dict.on ? <button type="button" className="board-voice dict-cancel" onClick={dict.cancel} aria-label="Cancel" title="Cancel"><svg className="plus-x" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg></button> : <span className="focus-pick plus-pick">
             <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="More" title="Focus mode and sound">
               {I('M12 5v14M5 12h14')}
             </button>

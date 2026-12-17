@@ -766,10 +766,7 @@
   box-shadow: none;
 }
 
-/* Learn unit cards follow Blob's colour (--accent) */
-.learn .unit {
-  --unit: var(--accent);
-}
+/* Learn unit cards take the subject's folder colour (--unit is set on .learn in SubjectPage.tsx) */
 
 /* High contrast mode: crisp borders and calm, extra-light tint for max readability */
 html[data-contrast] .ws-side {
@@ -1063,3 +1060,8 @@ html[data-dark] .ws-side .ws-learn.ws-learn:hover, html[data-dark] .ws-side .ws-
 .src-group .sb-row.on .file-glyph, .src-files .sb-row.on .file-glyph, html[data-dark] .src-group .sb-row.on .file-glyph { color: #fff; }
 .sb-row-wrap:has(.sb-row.on) .sb-row-delete { color: #fff; }
 .src-group .sb-row.on .src-kind-pill, html[data-dark] .src-group .sb-row.on .src-kind-pill { background: #fff; color: var(--accent); }
+/* Chapter headers: just the blue name, no outline */
+.src-group:not(.src-group-other) .src-group-head, html[data-dark] .src-group:not(.src-group-other) .src-group-head { box-shadow: none; background: none; }
+.src-files { margin: 0 0 4px; }
+.src-group:not(.src-group-other) .src-group-name, html[data-dark] .src-group:not(.src-group-other) .src-group-name { color: var(--subj, #1737e0); }
+html[data-dark] .src-group:not(.src-group-other) .src-group-name { filter: brightness(1.6); }

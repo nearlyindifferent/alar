@@ -22,7 +22,7 @@ export function useDock(docked: boolean) {
       const at = (t: number) => {
         const x = dx * (1 - (1 - t) ** 3) - (bar.offsetWidth < 440 ? 23 : 0) * Math.sin(Math.PI * t)
         const y = dy * t ** 2 - 14 * Math.sin(Math.PI * t)
-        const scale = 1 - t * (1 - (44 / 138) / (120 / 160))
+        const scale = 1 - t * (1 - (44 / 138) / (blob.offsetWidth / 160)) // ends the same size whatever size Blob starts at
         return { transform: `translate(${x}px,${y}px) scale(${scale})` }
       }
       const running = blob.getAnimations().find(a => a.id === 'dock')
