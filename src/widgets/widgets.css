@@ -631,37 +631,29 @@ html[data-dark] .widgets { --w-accent: var(--accent-strong); }
 .widget-check.on { background: var(--w-accent); border-color: var(--w-accent); }
 .widget-num { font-size: clamp(42px, 2vw + 18px, 52px); }
 
-/* ---------- Bold widgets (18 Dec 2026): light like the rest of Alar, one huge number, palette taken from Blob's colour ----------
-   Cards are a soft tint of Blob's colour; bars, progress, the next exam and the marks line use Blob's colour itself. */
+/* ---------- Widgets, two colours only (18 Dec 2026): the page colour (white, or near-black in dark mode) and Blob's exact colour.
+   No tints or mixes: cards are the page colour with a Blob-colour outline; data is solid Blob colour; empty parts are outlined. */
 .widget-card {
   --w-accent: var(--accent);
-  --w-tint: color-mix(in oklch, var(--accent) 7%, #fff);
-  --w-track: color-mix(in oklch, var(--accent) 14%, #fff);
-  background: var(--w-tint); border: 0; border-radius: 28px; padding: 20px 22px 22px; min-height: 196px;
+  background: var(--paper); border: 1.5px solid var(--w-accent); border-radius: 28px; padding: 20px 22px 22px; min-height: 196px;
 }
-html[data-dark] .widget-card {
-  --w-accent: var(--accent-strong);
-  --w-tint: color-mix(in oklch, var(--accent) 14%, #1b1b1a);
-  --w-track: color-mix(in oklch, var(--accent) 26%, #1b1b1a);
-  background: var(--w-tint);
-}
-.widget-card.is-dragging { background: var(--w-tint); outline: 2px solid var(--w-accent); }
+html[data-dark] .widget-card { background: var(--paper); }
+.widget-card.is-dragging { background: var(--paper); border-color: var(--w-accent); }
 .widget-num { font-size: clamp(52px, 2.6vw + 22px, 68px); font-weight: 600; letter-spacing: -0.06em; }
 .widget-stat[data-soon] .widget-num { color: var(--w-accent); }
-.widget-row + .widget-row, .widget-weak-row + .widget-weak-row { border-color: var(--w-track); }
 
-/* This week: one segment per task, lit when done */
+/* This week: one segment per task, outlined when open, solid when done */
 .widget-progress { display: flex; gap: 4px; margin: 10px 0 12px; }
-.widget-progress i { flex: 1; height: 6px; border-radius: 99px; background: var(--w-track); }
+.widget-progress i { flex: 1; height: 8px; border-radius: 99px; background: none; box-shadow: inset 0 0 0 1.5px var(--w-accent); }
 .widget-progress i.on { background: var(--w-accent); }
 
-/* Study time: tall pill bars on a soft track, today in full colour */
+/* Study time: outlined pill tracks, solid Blob-colour fill */
 .widget-bars { gap: 8px; }
-.widget-bar-track { width: min(100%, 22px); height: 84px; border: 0; border-radius: 99px; background: var(--w-track); }
-.widget-bar-fill { border-radius: 99px; background: color-mix(in oklch, var(--w-accent) 45%, var(--w-track)); }
-.widget-bar-col.is-today .widget-bar-fill { background: var(--w-accent); }
+.widget-bar-track { width: min(100%, 22px); height: 84px; border: 0; border-radius: 99px; background: none; box-shadow: inset 0 0 0 1.5px var(--w-accent); }
+.widget-bar-fill, .widget-bar-col.is-today .widget-bar-fill { border-radius: 99px; background: var(--w-accent); }
 
-/* Marks: a bolder line */
+/* Marks: a bolder line, no grey axis */
 .widget-spark-line { stroke-width: 2.6; }
-.widget-spark-axis { stroke: var(--w-track); }
-.widget-spark-dot { fill: var(--w-tint); }
+.widget-spark-axis { stroke: none; }
+.widget-spark-dot { fill: var(--paper); }
+.widget-check.on { background: var(--w-accent); border-color: var(--w-accent); }

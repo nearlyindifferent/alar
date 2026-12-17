@@ -906,14 +906,18 @@ html[data-call] .tabs, html[data-call] .rail, html[data-call] .board-chips { dis
 .dict-cancel { color: var(--ink-2); }
 @media (prefers-reduced-motion: reduce) { .waveform i { transition: none; } }
 
-/* Subject cards wear their folder colour: a soft tint of it, picked automatically from the subject's colour. */
-.subject-card[data-subject], .subjects-grid .subject-make { background: color-mix(in oklch, var(--subj) 11%, #fff); }
-.subject-card[data-subject]:hover { background: color-mix(in oklch, var(--subj) 16%, #fff); }
-html[data-dark] .subject-card[data-subject], html[data-dark] .subject-make { background: color-mix(in oklch, var(--subj) 20%, #191919); }
-html[data-dark] .subject-card[data-subject]:hover { background: color-mix(in oklch, var(--subj) 27%, #191919); }
-
 /* New subject form: natural height (not the 4:3 card box, which cut off Cancel and Create), small folder, colours in an even 4 x 2 grid. */
 .subjects-grid .subject-make { aspect-ratio: auto; }
 .subject-make .subject-icon { width: 56px; }
 .subject-make .subj-colors { display: grid; grid-template-columns: repeat(4, 28px); justify-content: space-between; gap: 10px; width: 100%; }
 .subject-make .subj-colors button { width: 28px; height: 28px; }
+
+/* Subject cards, two colours only: the card is the subject's exact folder colour, with the folder and name in white. */
+.subject-card[data-subject], .subjects-grid .subject-make { background: var(--subj); color: #fff; }
+.subject-card[data-subject]:hover { background: var(--subj); }
+.subject-card[data-subject] .subject-icon, .subjects-grid .subject-make .subject-icon { color: #fff !important; }
+html[data-dark] .subject-card[data-subject], html[data-dark] .subjects-grid .subject-make { background: var(--subj); border: 0; color: #fff; }
+.subject-make .subj-colors button.on { box-shadow: 0 0 0 2px var(--subj), 0 0 0 4px #fff; }
+
+/* Tips banner: page colour with a Blob-colour outline, no tint */
+.tips { background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--accent); }
