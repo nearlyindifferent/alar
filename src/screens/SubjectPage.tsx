@@ -201,7 +201,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
   const query = q.trim().toLowerCase()
   const notes = query
     ? allNotes.filter((x) => x.title.toLowerCase().includes(query) || (x.chapter?.toLowerCase().includes(query) ?? false))
-    : allNotes
+    : allNotes.filter((x) => !files.includes(x)) // files live under Sources; search still finds them here
   const chapters = chaptersOf(subjectId, s)
   const chapterGroups = chapters
     .map((c) => ({ name: c, items: notes.filter((n) => n.chapter === c) }))
@@ -313,7 +313,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
       )}
 
       {/* Sources are only the files Blob reads (PDFs, photos, uploaded text), not the notes and chats you make. */}
-      {showSources && (
+      {(showSources || (!!openNote && files.includes(openNote))) && (
         <div className="src-files" aria-label="Sources">
           {files.map(row)}
           {!files.length && <div className="src-group-empty">No files yet. Add a PDF, photo or text file for Blob to read.</div>}
@@ -424,7 +424,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
         )}
 
         {!chapterGroups.length && !otherNotes.length && (
-          <div className="sb-empty">{query ? 'Nothing matches.' : 'No sources yet. Add a file or create a note.'}</div>
+          <div className="sb-empty">{query ? 'Nothing matches.' : 'No notes yet. Ask Blob, or make one with the compose button.'}</div>
         )}
 
         {newChapter !== null ? (
