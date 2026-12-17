@@ -1,5 +1,5 @@
 import { getState, setState, uid } from './store'
-import type { Source, Subject, ThemeName } from './types'
+import type { AppState, ChapterLook, Source, Subject, ThemeName } from './types'
 
 /** Students make their own subjects, chapters and notes. */
 export function addSubject(name: string, color: ThemeName): string {
@@ -36,4 +36,34 @@ export function chaptersOf(subjectId: string, s = getState()): string[] {
   const sub = s.subjects.find((x) => x.id === subjectId)
   const fromNotes = s.sources.filter((x) => x.subjectId === subjectId && x.chapter).map((x) => x.chapter!)
   return [...new Set([...(sub?.chapters ?? []), ...fromNotes])]
+}
+
+/** Rename a chapter everywhere it is used: the subject, its notes, work, what Blob knows, Learn progress and its look. */
+export function withChapterRenamed(s: AppState, subjectId: string, from: string, to: string): AppState {
+  const name = to.trim()
+  if (!name || name === from || chaptersOf(subjectId, s).includes(name)) return s
+  const swap = (c?: string) => (c === from ? name : c)
+  const journeys = Object.fromEntries(Object.entries(s.journeys ?? {}).map(([k, j]) =>
+    j.subjectId === subjectId && j.chapter === from ? [`${subjectId}::${name}`, { ...j, chapter: name }] : [k, j]))
+  return {
+    ...s,
+    subjects: s.subjects.map((x) => {
+      if (x.id !== subjectId) return x
+      const looks = x.looks && from in x.looks ? Object.fromEntries(Object.entries(x.looks).map(([k, v]) => [k === from ? name : k, v])) : x.looks
+      return { ...x, chapters: (x.chapters ?? []).map((c) => swap(c)!), ...(looks ? { looks } : {}) }
+    }),
+    sources: s.sources.map((x) => (x.subjectId === subjectId && x.chapter === from ? { ...x, chapter: name } : x)),
+    tasks: s.tasks.map((x) => (x.subjectId === subjectId && (x.chapter === from || x.chapters?.includes(from))
+      ? { ...x, chapter: swap(x.chapter), ...(x.chapters ? { chapters: x.chapters.map((c) => swap(c)!) } : {}) } : x)),
+    ...(s.understanding ? { understanding: s.understanding.map((u) => (u.subjectId === subjectId && u.chapter === from ? { ...u, chapter: name } : u)) } : {}),
+    journeys,
+  }
+}
+
+export function renameChapter(subjectId: string, from: string, to: string) {
+  setState((s) => withChapterRenamed(s, subjectId, from, to))
+}
+
+export function setChapterLook(subjectId: string, chapter: string, look: ChapterLook) {
+  setState((s) => ({ ...s, subjects: s.subjects.map((x) => (x.id === subjectId ? { ...x, looks: { ...x.looks, [chapter]: { ...x.looks?.[chapter], ...look } } } : x)) }))
 }

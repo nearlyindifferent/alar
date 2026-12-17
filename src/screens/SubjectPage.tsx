@@ -5,15 +5,16 @@ import { nod } from '../anim/blobGestures'
 import { tickTask } from '../anim/taskInk'
 import { FileGlyph } from '../anim/FileGlyph'
 import { addTask, toggleTask } from '../lib/actions'
-import { normalizeTaskKind } from '../lib/calendar'
+import { normalizeTaskKind, shortChapterName } from '../lib/calendar'
 import { ALL_NOTES_LABEL, getJourney, LEVEL_COUNT } from '../lib/journey'
 import { dueLabel, isOverdue, sortLearnUnits } from '../lib/planner'
-import { addChapter, addNote, addSource, chaptersOf } from '../lib/subjects'
+import { addChapter, addNote, addSource, chaptersOf, renameChapter, setChapterLook } from '../lib/subjects'
 import { libraryFor, libraryPdf } from '../lib/library'
 import { useAlar } from '../lib/store'
 import { dragKey } from '../lib/nav'
-import { accent } from '../lib/theme'
-import type { Task } from '../lib/types'
+import { accent, THEMES } from '../lib/theme'
+import type { ChapterLook, Task, ThemeName } from '../lib/types'
+import { ChapterMark, CHAPTER_SYMBOLS } from '../components/icons'
 import '../styles/sources.css'
 
 export function dueIn(due: number) {
@@ -44,6 +45,48 @@ function PanelHideIcon() {
       <path d="M9 4v16" />
       <path d="M16 9.5L13.5 12 16 14.5" />
     </svg>
+  )
+}
+
+function PencilIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
+    </svg>
+  )
+}
+
+/** Rename a chapter and pick its colour and symbol. Colour and symbol apply at once; the name on Done or Enter. */
+function ChapterEditor({ subjectId, name, look, onDone }: { subjectId: string; name: string; look?: ChapterLook; onDone: (to: string) => void }) {
+  const [v, setV] = useState(name)
+  const save = () => {
+    const to = v.trim()
+    const ok = !!to && to !== name && !chaptersOf(subjectId).includes(to)
+    if (ok) renameChapter(subjectId, name, to)
+    onDone(ok ? to : name)
+  }
+  const colour = look?.color ? accent(look.color) : undefined
+  return (
+    <div className="chapter-edit" role="group" aria-label={`Edit ${name}`}>
+      <form onSubmit={(e) => { e.preventDefault(); save() }}>
+        <input autoFocus value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') onDone(name) }} aria-label="Chapter name" />
+        <button type="submit" className="src-chapter-save">Done</button>
+      </form>
+      <div className="chapter-edit-row" role="group" aria-label="Colour">
+        {(Object.keys(THEMES) as ThemeName[]).map((c) => (
+          <button key={c} type="button" className="chapter-colour" style={{ background: accent(c) }} aria-pressed={look?.color === c} aria-label={THEMES[c].label} title={THEMES[c].label}
+            onClick={() => setChapterLook(subjectId, name, { color: c })} />
+        ))}
+      </div>
+      <div className="chapter-edit-row" role="group" aria-label="Symbol">
+        {CHAPTER_SYMBOLS.map((sym) => (
+          <button key={sym} type="button" className="chapter-symbol" aria-pressed={(look?.symbol ?? 'dot') === sym && !!look} aria-label={sym} title={sym}
+            onClick={() => setChapterLook(subjectId, name, { symbol: sym })}>
+            <ChapterMark symbol={sym} color={colour} size={16} />
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -111,6 +154,8 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
   const [q, setQ] = useState('')
   const [work, setWork] = useState('')
   const [newChapter, setNewChapter] = useState<string | null>(null)
+  const [tab, setTab] = useState<string | null>(null) // the chapter tab picked; null shows all
+  const [editing, setEditing] = useState<string | null>(null) // chapter whose name, colour and symbol are being changed
   const [library, setLibrary] = useState(false)
   const [foldedState, setFoldedState] = useState<{ subjectId: string; set: Set<string> }>(() => ({
     subjectId,
@@ -155,10 +200,17 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
     ? allNotes.filter((x) => x.title.toLowerCase().includes(query) || (x.chapter?.toLowerCase().includes(query) ?? false))
     : allNotes
   const chapters = chaptersOf(subjectId, s)
+  const activeTab = tab && chapters.includes(tab) && !query ? tab : null
   const chapterGroups = chapters
+    .filter((c) => !activeTab || c === activeTab)
     .map((c) => ({ name: c, items: notes.filter((n) => n.chapter === c) }))
     .filter((g) => !query || g.items.length > 0)
-  const otherNotes = notes.filter((n) => !n.chapter)
+  const otherNotes = activeTab ? [] : notes.filter((n) => !n.chapter)
+  const markOf = (c: string) => { const l = sub.looks?.[c]; return l && <ChapterMark symbol={l.symbol} color={l.color ? accent(l.color) : undefined} size={13} /> }
+  const doneEditing = (from: string, to: string) => {
+    setEditing(null)
+    if (tab === from) setTab(to)
+  }
   const otherLocked = openGroupKey === OTHER_CHAPTER_KEY
   const otherFolded = !otherLocked && !query && folded.has(OTHER_CHAPTER_KEY)
   const tasks = s.tasks
@@ -260,6 +312,17 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
       </div>
 
       <div className="sb-list">
+        {chapters.length > 1 && !query && (
+          <div className="chapter-tabs" role="tablist" aria-label="Chapters">
+            <button type="button" role="tab" aria-selected={!activeTab} onClick={() => setTab(null)}>All</button>
+            {chapters.map((c) => (
+              <button key={c} type="button" role="tab" aria-selected={activeTab === c} title={c} onClick={() => setTab(c)}>
+                {markOf(c)}
+                <span>{shortChapterName(c)}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {chapterGroups.map((group) => {
           const locked = openGroupKey === group.name
           const isFolded = !locked && !query && folded.has(group.name)
@@ -276,6 +339,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
                     onClick={e => toggleChapter(e.currentTarget, group.name, locked)}
                   >
                     <ChevronIcon />
+                    {markOf(group.name)}
                     <span className="src-group-name">{group.name}</span>
                     {isFolded && group.items.length > 0 && (
                       <span className="src-group-count" aria-label={`${group.items.length} note${group.items.length === 1 ? '' : 's'}`}>
@@ -284,6 +348,16 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
                     )}
                   </button>
                 </h3>
+                <button
+                  type="button"
+                  className="src-group-add src-group-edit"
+                  aria-expanded={editing === group.name}
+                  onClick={() => setEditing(editing === group.name ? null : group.name)}
+                  aria-label={`Edit ${group.name}`}
+                  title="Rename, colour and symbol"
+                >
+                  <PencilIcon />
+                </button>
                 <button
                   type="button"
                   className="src-group-add"
@@ -297,6 +371,9 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
                   <PlusIcon size={13} />
                 </button>
               </div>
+              {editing === group.name && (
+                <ChapterEditor subjectId={subjectId} name={group.name} look={sub.looks?.[group.name]} onDone={(to) => doneEditing(group.name, to)} />
+              )}
               <div className="src-group-body" inert={isFolded}>
                 <div className="src-group-items">
                   {group.items.map((n) => (
