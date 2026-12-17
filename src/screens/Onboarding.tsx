@@ -13,7 +13,7 @@ import { emptyState, sampleState } from '../lib/sample'
 import { readFile } from '../lib/readFile'
 import { keepFile } from '../lib/files'
 import { updateNote } from '../lib/subjects'
-import { libraryFor, libraryPdf } from '../lib/library'
+import { withSamples } from '../lib/sampleStudent'
 import { accent } from '../lib/theme'
 import { setSoundOn, soundOn } from '../lib/sound'
 import type { Subject, ThemeName } from '../lib/types'
@@ -105,19 +105,13 @@ export function Onboarding() {
     if (file) void keepFile(id, file).then(() => updateNote(id, { original: file.type || 'application/pdf' })).catch(() => {})
     filing.fileInto(mine.id)
   }
-  // Sample notes for Maths, Physics, Chemistry or Biology: the ready PDFs, filed into the new subject like a dropped file.
-  const hasSamples = /math|phys|chem|bio/i.test(mine.name)
+  // Use sample subjects: Mathematics, Physics, Chemistry and Biology with their ready PDF notes and a few weeks of
+  // pretend study (tests, marks, study time, shaky ideas), so every widget and report has something to show.
   const useSamples = () => {
     if (busy || filingNow) return
     cue('tap')
-    filing.remember()
-    setFilingNow(true)
-    const now = Date.now()
-    setState(() => ({
-      ...emptyState(now), settings: saved, subjects: [mine],
-      sources: libraryFor(mine.name).map((n, i) => ({ id: uid(), subjectId: mine.id, title: n.title, kind: 'pdf' as const, text: n.text, doc: libraryPdf(n), addedAt: now + i })),
-    }))
-    filing.fileInto(mine.id)
+    setState(() => withSamples(sampleState(Date.now()), saved, mine))
+    go('ready')
   }
   const take = async (f?: File) => {
     if (!f || busy || filingNow) return
@@ -214,9 +208,11 @@ export function Onboarding() {
               <span><b>PDF</b>textbook, worksheet</span>
               <span><b>TXT / MD</b>typed notes</span>
               <button type="button" disabled={disabled} onClick={() => { cue('tap'); go('paste') }}><b>Paste</b>copy from anywhere</button>
-              {hasSamples && <button type="button" disabled={disabled} onClick={useSamples}><b>Samples</b>ready {mine.name} notes</button>}
             </div>
-            <button type="button" disabled={disabled} className="onb-link" onClick={skip}>Skip for now</button>
+            <div className="onb-links">
+              <button type="button" disabled={disabled} className="onb-link" onClick={skip}>Skip for now</button>
+              <button type="button" disabled={disabled} className="onb-link" onClick={useSamples}>Use sample subjects</button>
+            </div>
           </>}
 
           {step === 'paste' && <>
@@ -230,13 +226,13 @@ export function Onboarding() {
               <li><b>My subjects</b> holds your notes. Open a subject to study it.</li>
               <li><b>My work</b> keeps homework and tests in one list, and I plan what to do first.</li>
               <li>Inside a subject, <b>ask</b> me anything, or play the <b>Learn</b> levels.</li>
-              <li>AI can make mistakes. Check important answers.</li>
             </ul>
           </>}
 
           {step !== 'notes' && <button className="onb-go" disabled={disabled}>
             {step === 'hello' ? 'Begin' : step === 'ready' ? 'Start studying' : 'Next'}<Arrow />
           </button>}
+          {step === 'ready' && <p className="onb-fine">AI can make mistakes. Check important answers.</p>}
           {step === 'hello' && <button type="button" className="onb-link" onClick={() => {
             cue('tap')
             location.hash = 'parent=enter'

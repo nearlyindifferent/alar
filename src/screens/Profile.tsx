@@ -903,6 +903,8 @@ export function Profile() {
         </div>
       </div>
 
+      <ParentSection />
+
       <dl className="stats profile-stats">
         <div>
           <dt>XP</dt>
@@ -1103,6 +1105,35 @@ const A11Y = [
 ] as const
 
 /** The end of Profile: accessibility, the parent view, and credits for everything we did not make ourselves. */
+/** Parent: a read-only view, and linking a parent's phone. Sits right under the profile card. */
+function ParentSection() {
+  return (
+    <section className="parent-section" aria-labelledby="parent-h">
+      <h2 id="parent-h">Parent</h2>
+      <button type="button" className="more-toggle parent" onClick={() => { location.hash = 'parent' }}>
+        <SettingIcon k="parent" /><span><b>Parent view</b><small>A read-only summary for a parent or teacher.</small></span>
+        <em aria-hidden>Open</em>
+      </button>
+      <LinkParentBlock />
+    </section>
+  )
+}
+
+const SETTING_ICONS: Record<string, string> = {
+  dark: 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z',
+  large: 'M4 19l5-14 5 14M6 14h6M15 19l3-8 3 8M16 16.5h4',
+  contrast: 'M12 3a9 9 0 100 18zM12 3a9 9 0 010 18',
+  calm: 'M9 6v12M15 6v12',
+  parent: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20a6 6 0 0112 0M17 11a2.5 2.5 0 100-5M21 20a5 5 0 00-4-4.9',
+}
+function SettingIcon({ k }: { k: string }) {
+  return (
+    <span className="setting-icon" aria-hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={SETTING_ICONS[k]} /></svg>
+    </span>
+  )
+}
+
 function MoreOptions() {
   const a11y = useAlar((s) => s.settings.a11y) ?? {}
   const dark = useAlar((s) => !!s.settings.dark)
@@ -1111,24 +1142,19 @@ function MoreOptions() {
   const flipDark = () => setState((s) => ({ ...s, settings: { ...s.settings, dark: !s.settings.dark } }))
   return (
     <section className="more-options" aria-labelledby="more-options-h">
-      <h2 id="more-options-h">More options</h2>
+      <h2 id="more-options-h">Settings</h2>
       <div className="more-grid">
         <button type="button" className={`more-toggle ${dark ? 'on' : ''}`} aria-pressed={dark} onClick={flipDark}>
-          <span><b>Dark mode</b><small>Soft dark pages and panels.</small></span>
+          <SettingIcon k="dark" /><span><b>Dark mode</b><small>Soft dark pages and panels.</small></span>
           <i aria-hidden />
         </button>
         {A11Y.map(([k, title, note]) => (
           <button key={k} type="button" className={`more-toggle ${a11y[k] ? 'on' : ''}`} aria-pressed={!!a11y[k]} onClick={() => flip(k)}>
-            <span><b>{title}</b><small>{note}</small></span>
+            <SettingIcon k={k} /><span><b>{title}</b><small>{note}</small></span>
             <i aria-hidden />
           </button>
         ))}
-        <button type="button" className="more-toggle parent" onClick={() => { location.hash = 'parent' }}>
-          <span><b>Parent view</b><small>A read-only summary for a parent or teacher.</small></span>
-          <em aria-hidden>Open</em>
-        </button>
       </div>
-      <LinkParentBlock />
       <details className="credits">
         <summary>Credits and how we used AI</summary>
         <p>Alar was built by team ARIS for the GlenTech Summit I AI Hackathon. The student in the app is sample data.</p>

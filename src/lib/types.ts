@@ -9,6 +9,7 @@ export interface Subject {
   mode: 'notes' | 'freeform'
   chapters?: string[] // student-made groups inside the subject, e.g. 'Chapter 1'
   looks?: Record<string, ChapterLook> // chapter name -> its colour and symbol
+  learnReady?: boolean // Learn has been started: Blob made the first study notes (lib/learnNotes.ts)
 }
 
 export type ChapterSymbol = 'dot' | 'star' | 'leaf' | 'flask' | 'atom' | 'book' | 'sigma' | 'globe' | 'bolt'

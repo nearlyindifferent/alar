@@ -272,3 +272,9 @@ html[data-calm] .onb, html[data-calm] .onb-back { animation: onb-fade 155ms back
   .onb { animation: onb-fade 155ms backwards; }
 }
 .onb-name::selection { background: #eaeaea; color: black; }
+
+/* Notes step: Skip and sample subjects side by side; the AI note sits under Start studying */
+.onb-links { display: flex; justify-content: center; gap: 22px; flex-wrap: wrap; }
+.onb-fine { margin: 10px 0 0; font-size: 12.5px; color: var(--ink-2); text-align: center; }
+.onb-links .onb-link, .onb .onb-links .onb-link + .onb-link { margin: 18px 0 0; font-size: 16px; color: #000; }
+.onb-how li:last-child { font-size: inherit; color: inherit; } /* the AI note moved under Start studying; every line is equal now */

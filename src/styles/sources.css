@@ -1041,3 +1041,18 @@ html[data-dark] .src-files { background: rgb(255 255 255 / 0.05); }
 @keyframes src-file-in { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .src-files, .src-files > * { animation: none; } }
 html[data-calm] .src-files, html[data-calm] .src-files > * { animation: none; }
+
+/* Learn before it starts: Blob, one line, one button */
+.learn-start { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 70vh; text-align: center; padding: 24px; }
+.learn-start h2 { margin: 8px 0 0; font-size: clamp(24px, 2vw + 10px, 34px); font-weight: 500; letter-spacing: -0.04em; max-width: 22ch; text-wrap: balance; }
+.learn-start p { margin: 0; color: var(--ink-2); font-size: 15px; max-width: 42ch; }
+.learn-start-btn { margin-top: 14px; border: 0; border-radius: 999px; padding: 14px 30px; background: var(--accent); color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; transition: transform 150ms ease; }
+.learn-start-btn:hover { transform: translateY(-2px); }
+.learn-start-btn:active { transform: scale(0.98); }
+
+/* Two colours only: chapter headers are brand-blue text with a blue rule, no tinted box; Learn keeps its exact colour on hover and when open. */
+.src-group:not(.src-group-other) .src-group-head, html[data-dark] .src-group:not(.src-group-other) .src-group-head { background: none; border-radius: 0; box-shadow: inset 0 -1.5px 0 #1737e0; }
+.src-group:not(.src-group-other) .src-group-name { color: #1737e0; font-weight: 650; }
+html[data-dark] .src-group:not(.src-group-other) .src-group-head { box-shadow: inset 0 -1.5px 0 #1737e0; }
+.ws-side .ws-learn:hover, .ws-side .ws-learn.on, .ws-side .ws-learn.on:hover,
+html[data-dark] .ws-side .ws-learn.ws-learn:hover, html[data-dark] .ws-side .ws-learn.ws-learn.on, html[data-dark] .ws-side .ws-learn.ws-learn.on:hover { background: var(--accent); }

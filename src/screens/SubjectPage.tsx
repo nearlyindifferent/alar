@@ -4,6 +4,8 @@ import { fold } from '../anim/startMotion'
 import { nod } from '../anim/blobGestures'
 import { tickTask } from '../anim/taskInk'
 import { FileGlyph } from '../anim/FileGlyph'
+import { LiquidBlob } from '../anim/LiquidBlob'
+import { makeLearnNotes } from '../lib/learnNotes'
 import { addTask, toggleTask } from '../lib/actions'
 import { normalizeTaskKind, shortChapterName } from '../lib/calendar'
 import { ALL_NOTES_LABEL, getJourney, LEVEL_COUNT } from '../lib/journey'
@@ -201,7 +203,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
   const query = q.trim().toLowerCase()
   const notes = query
     ? allNotes.filter((x) => x.title.toLowerCase().includes(query) || (x.chapter?.toLowerCase().includes(query) ?? false))
-    : allNotes.filter((x) => !files.includes(x)) // files live under Sources; search still finds them here
+    : allNotes.filter((x) => !files.includes(x) || !!x.chapter) // unfiled files live only under Sources; filed ones also sit in their chapter
   const chapters = chaptersOf(subjectId, s)
   const chapterGroups = chapters
     .map((c) => ({ name: c, items: notes.filter((n) => n.chapter === c) }))
@@ -504,7 +506,23 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
     press.current = window.setTimeout(() => onPlay(chapter), 230)
   }
   const sub = s.subjects.find((x) => x.id === subjectId)
+  const [making, setMaking] = useState<'idle' | 'busy' | 'failed'>('idle')
   if (!sub) return null
+  // Learn starts empty: one button, and Blob writes the first study notes the levels are built from.
+  if (!sub.learnReady) {
+    const begin = () => {
+      setMaking('busy')
+      makeLearnNotes(subjectId).then(() => setMaking('idle'), () => setMaking('failed'))
+    }
+    return (
+      <div className="learn learn-start">
+        <LiquidBlob mood={making === 'busy' ? 'thinking' : 'idle'} size={200} expressive />
+        <h2>{making === 'busy' ? `${s.settings.blobName || 'Blob'} is writing your ${sub.name} notes...` : `Learn ${sub.name} with levels and quizzes`}</h2>
+        <p>{making === 'busy' ? 'This takes about half a minute.' : making === 'failed' ? 'That did not work. Check your connection and try again.' : `${s.settings.blobName || 'Blob'} writes short study notes${s.sources.some((n) => n.subjectId === subjectId) ? ' from your files' : ''}, then turns them into levels.`}</p>
+        {making !== 'busy' && <button type="button" className="learn-start-btn" onClick={begin}>{making === 'failed' ? 'Try again' : 'Start learning'}</button>}
+      </div>
+    )
+  }
   const chapters = chaptersOf(subjectId, s)
   const loose = s.sources.some((n) => n.subjectId === subjectId && !n.chapter)
   const rawUnits: (string | undefined)[] = [...chapters, ...(loose || !chapters.length ? [undefined] : [])]
