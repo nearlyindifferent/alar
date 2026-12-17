@@ -45,10 +45,14 @@ export function toPcm16k(f: Float32Array, rate: number): Int16Array {
 
 const WORKLET = `class M extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0}process(i){const c=i[0][0];if(c){this.b.push(new Float32Array(c));this.n+=c.length;if(this.n>=2048){const o=new Float32Array(this.n);let k=0;for(const x of this.b){o.set(x,k);k+=x.length}this.port.postMessage(o,[o.buffer]);this.b=[];this.n=0}}return true}}registerProcessor('alar-mic',M)`
 
-/** Start a conversation. Resolves to a stop function; throws with a plain message if Blob cannot talk now. */
-export async function startLive(context: string, on: (e: LiveEvent) => void): Promise<() => void> {
+export interface LiveCall { stop: () => void; send: (text: string) => void; mute: (off: boolean) => void }
+/** Blob asked to draw on the board; returns what to tell Blob (drawing now, or busy). */
+export type DrawHandler = (request: string) => string
+
+/** Start a conversation on the board. Throws with a plain message if Blob cannot talk now. */
+export async function startLive(context: string, on: (e: LiveEvent) => void, onDraw?: DrawHandler): Promise<LiveCall> {
   on({ kind: 'state', state: 'connecting' })
-  const r = await fetch('/api/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ context, code: sessionStorage.getItem(PITCH) ?? '' }) }).catch(() => null)
+  const r = await fetch('/api/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ context, code: sessionStorage.getItem(PITCH) ?? '', board: !!onDraw }) }).catch(() => null)
   const j = await r?.json().catch(() => ({})) as { token?: string; model?: string; seconds?: number; error?: string } | undefined
   if (!r?.ok || !j?.token) throw new Error(j?.error && r?.status === 429 ? j.error : 'Blob cannot talk right now. Try again in a moment.')
   const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
@@ -57,7 +61,7 @@ export async function startLive(context: string, on: (e: LiveEvent) => void): Pr
   const ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(j.token)}`)
   const inCtx = new AudioContext(), outCtx = new AudioContext({ sampleRate: 24000 })
   const playing = new Set<AudioBufferSourceNode>()
-  let nextAt = 0, done = false, timer = 0, left = j.seconds ?? 120
+  let nextAt = 0, done = false, timer = 0, left = j.seconds ?? 120, muted = false
 
   const stop = (reason?: string) => {
     if (done) return
@@ -95,6 +99,7 @@ export async function startLive(context: string, on: (e: LiveEvent) => void): Pr
     node.port.onmessage = (e) => {
       if (done || ws.readyState !== 1) return
       const pcm = toPcm16k(e.data as Float32Array, inCtx.sampleRate)
+      if (muted) pcm.fill(0) // silence keeps the session open while the mic is off
       ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(new Uint8Array(pcm.buffer)), mimeType: 'audio/pcm;rate=16000' } } }))
     }
     on({ kind: 'state', state: 'listening' })
@@ -106,6 +111,15 @@ export async function startLive(context: string, on: (e: LiveEvent) => void): Pr
   ws.onmessage = async (e) => {
     const msg = JSON.parse(typeof e.data === 'string' ? e.data : await (e.data as Blob).text())
     if (msg.setupComplete) return void startMic().catch(() => stop('mic'))
+    // Blob wants something on the board: the board's own brain draws it; Blob hears back straight away and keeps talking.
+    if (msg.toolCall) {
+      const functionResponses = ((msg.toolCall.functionCalls ?? []) as { id: string; name: string; args?: { request?: unknown } }[]).map((fc) => ({
+        id: fc.id, name: fc.name,
+        response: { result: fc.name === 'draw_on_board' && typeof fc.args?.request === 'string' && onDraw ? onDraw(fc.args.request) : 'You cannot draw right now.' },
+      }))
+      if (ws.readyState === 1) ws.send(JSON.stringify({ toolResponse: { functionResponses } }))
+      return
+    }
     const sc = msg.serverContent
     if (sc?.interrupted) flush()
     for (const p of sc?.modelTurn?.parts ?? []) if (p.inlineData?.data) play(p.inlineData.data)
@@ -115,5 +129,13 @@ export async function startLive(context: string, on: (e: LiveEvent) => void): Pr
   }
   ws.onerror = () => stop('error')
   ws.onclose = () => stop(left <= 1 ? 'time' : 'closed')
-  return () => stop()
+  return {
+    stop: () => stop(),
+    send: (text) => {
+      if (done || ws.readyState !== 1 || !text.trim()) return
+      on({ kind: 'you', text: text.trim() })
+      ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: text.trim() }] }], turnComplete: true } }))
+    },
+    mute: (off) => { muted = off },
+  }
 }

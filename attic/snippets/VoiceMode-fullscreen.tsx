@@ -44,3 +44,15 @@ export function VoiceMode({ subjectId, onClose }: { subjectId?: string; onClose:
     </div>
   )
 }
+
+/* CSS from index.css
+.voice-mode { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px; background: var(--paper); }
+.voice-state { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -0.02em; color: var(--ink); }
+.voice-lines { width: min(560px, 100%); min-height: 120px; max-height: 32vh; overflow-y: auto; display: grid; gap: 8px; align-content: end; }
+.voice-lines p { margin: 0; font-size: 16px; line-height: 1.5; }
+.voice-lines .you { color: var(--ink-2); text-align: right; }
+.voice-lines .blob { color: var(--ink); }
+.voice-foot { display: flex; align-items: center; gap: 16px; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.voice-foot button { padding: 10px 22px; border-radius: 999px; border: 1px solid rgb(0 0 0 / 0.14); background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.voice-foot .voice-end { background: var(--ink); color: #fff; border-color: var(--ink); }
+*/

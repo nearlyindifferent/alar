@@ -9,12 +9,11 @@ import { profileBloom, type Bloom } from '../anim/profileBloom'
 import { slidePage, slidePanel } from '../anim/startMotion'
 import { changeSubject, fitBoard, openSource, openLearn } from '../anim/workspaceMotion'
 import { tabDrag, menuOrigin, dismissMenu, changeSplit, openMerged } from '../anim/combineMotion'
-import { setState, useAlar } from '../lib/store'
+import { getState, setState, useAlar } from '../lib/store'
 import { addNote, addSource, updateNote } from '../lib/subjects'
 import { keepFile, openFile } from '../lib/files'
 import { mergeNotes } from '../lib/combine'
 import { pitchCommand } from '../lib/live'
-import { VoiceMode } from '../components/VoiceMode'
 import { dragKey } from '../lib/nav'
 import type { Source } from '../lib/types'
 import { readFile } from '../lib/readFile'
@@ -64,7 +63,7 @@ export function Home() {
   const [profileClosing, setProfileClosing] = useState(false)
   const [tips, setTips] = useState(() => !localStorage.getItem('alar.tips.seen'))
   const [learn, setLearn] = useState(false) // false: Blob waits in the middle; true: the Learn path
-  const [firstAsk, setFirstAsk] = useState<{ id: string; q: string; spoken?: boolean; focus?: number } | null>(null) // started on the start page before its board existed
+  const [firstAsk, setFirstAsk] = useState<{ id: string; q: string; spoken?: boolean; focus?: number; call?: boolean } | null>(null) // started on the start page before its board existed
   const [parentView, setParentView] = useState(() => location.hash === '#parent')
   const shellRef = useRef<HTMLDivElement>(null)
   const bloom = useRef<Bloom | null>(null)
@@ -243,10 +242,11 @@ export function Home() {
     if (open === id) setOpen(rest[subTabs.indexOf(id) - 1] ?? rest[0] ?? null)
   }
   // Asking from the middle starts a new board named after the question; Blob answers on it.
-  const newBoard = (q: string, spoken = false, focus?: number) => enterBoard(() => {
+  const newBoard = (q: string, spoken = false, focus?: number, call = false) => enterBoard(() => {
     const id = addNote(sub.id)
     if (q) updateNote(id, { title: q.length > 48 ? q.slice(0, 47).trimEnd() + '…' : q })
-    setFirstAsk({ id, q, spoken, focus })
+    else if (call) updateNote(id, { title: 'Talking with ' + (getState().settings.blobName || 'Blob') })
+    setFirstAsk({ id, q, spoken, focus, call })
     openNote(id)
   }, !!focus)
 
@@ -290,7 +290,7 @@ export function Home() {
           {n.original && <button type="button" className="note-original" onClick={() => void openFile(n.id)}>View original</button>}
         </div>
         <Suspense fallback={<div className="draw" />}>
-          <Draw note={n} subjectName={sub.name} {...(main && firstAsk?.id === n.id ? { firstAsk: firstAsk.q || undefined, firstSpoken: firstAsk.spoken, firstFocus: firstAsk.focus, onFirstAskDone: () => setFirstAsk(null) } : {})} />
+          <Draw note={n} subjectName={sub.name} {...(main && firstAsk?.id === n.id ? { firstAsk: firstAsk.q || undefined, firstSpoken: firstAsk.spoken, firstFocus: firstAsk.focus, firstCall: firstAsk.call, onFirstAskDone: () => setFirstAsk(null) } : {})} />
         </Suspense>
       </div>
     ) : (
@@ -398,7 +398,7 @@ export function Home() {
 
 /** Opening a subject: Blob waits in the middle. Asking starts a new board with Blob's answer written on it. */
 /** The same ask bar as a board: talk to Blob, start focus, read answers aloud. Anything started here opens a new board. */
-function SubjectHome({ name, subjectId, onAsk, onCustomise }: { name: string; subjectId: string; onAsk: (t: string, spoken?: boolean, focus?: number) => void; onCustomise: () => void }) {
+function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: string; onAsk: (t: string, spoken?: boolean, focus?: number, call?: boolean) => void; onCustomise: () => void }) {
   const blobName = useAlar((s) => s.settings.blobName)
   const [text, setText] = useState('')
   const [docked, setDocked] = useState(false)
@@ -411,7 +411,6 @@ function SubjectHome({ name, subjectId, onAsk, onCustomise }: { name: string; su
   const [hearing, setHearing] = useState<(() => void) | null>(null)
   const [micError, setMicError] = useState('')
   const [picking, setPicking] = useState(false)
-  const [calling, setCalling] = useState(false) // talking with Blob out loud
   const [note, setNote] = useState('')
   const toggleVoice = () => ((v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } })))(!voice)
   const talk = () => {
@@ -463,11 +462,10 @@ function SubjectHome({ name, subjectId, onAsk, onCustomise }: { name: string; su
         )}
         {text.trim()
           ? <button className="round-send" aria-label="Send"><ArrowUp /></button>
-          : <button type="button" className="round-send voice-call" onClick={() => setCalling(true)} aria-label={`Talk with ${blobName}`} title={`Talk with ${blobName}`}>
+          : <button type="button" className="round-send voice-call" onClick={() => onAsk('', false, undefined, true)} aria-label={`Talk with ${blobName}`} title={`Talk with ${blobName}`}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" /></svg>
             </button>}
       </form>
-      {calling && <VoiceMode subjectId={subjectId} onClose={() => setCalling(false)} />}
       <div className="warn">{note && <b className="mic-error">{note} </b>}{micError && <b className="mic-error">{micError} </b>}{blobName} answers on a new board you can draw on.</div>
     </div>
   )
