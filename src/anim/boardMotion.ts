@@ -4,29 +4,11 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import { centre, play, reduced } from './motion'
 import { smooth, useMotionFrame } from './Gooey'
-import { drawWithPen } from './boardPen'
-import { margin, returnToIdle } from './boardHand'
+import { writeInk } from './boardPen'
 
-type Flight = { api: ExcalidrawImperativeAPI; x: number; y: number; start: number; animations?: Animation[] }
+type Flight = { api: ExcalidrawImperativeAPI; x: number; y: number; start: number; ink?: ReturnType<typeof writeInk> }
 const padding = 8
-
-function reveal(svg: SVGSVGElement, blob: SVGSVGElement, anchor: DOMPoint, delay: number) {
-  const groups = Array.from(svg.querySelectorAll<SVGGElement>(':scope > g'))
-  const lines = Array.from(groups[0].querySelectorAll('text'))
-  const widths = lines.map(line => Math.max(24, line.getComputedTextLength()))
-  const total = widths.reduce((sum, w) => sum + w, 0)
-  const duration = Math.min(2000, 1050 + total * .32)
-  lines.forEach((line, i) => {
-    const time = duration * widths[i] / total
-    line.animate([
-      { clipPath: 'inset(-30% 100% -30% -5%) fill-box' },
-      { clipPath: 'inset(-30% -5% -30% -5%) fill-box' },
-    ], { delay, duration: time, fill: 'backwards' })
-    delay += time
-  })
-
-  drawWithPen(svg, groups.slice(1), delay, blob, anchor)
-}
+const margin = { x: -30, y: 12 }
 
 export function useBoardMotion() {
   const home = useRef<HTMLSpanElement>(null)
@@ -35,11 +17,37 @@ export function useBoardMotion() {
 
   // Leave space for Blob and the selected shape's formatting panel. Keep the
   // student's zoom unless the new content would run off the visible board.
-  function focus(api: ExcalidrawImperativeAPI, elements: ExcalidrawElement[]) {
+  function focus(api: ExcalidrawImperativeAPI, elements: readonly ExcalidrawElement[]) {
     const { zoom, height, width } = api.getAppState()
     const panel = layer.current?.parentElement?.querySelector<HTMLElement>('.App-menu__left')
     const side = panel?.offsetWidth ?? 0
     const narrow = width - side < 700
+    if (elements[0]?.customData?.questions) {
+      // Fit as many complete questions as remain legible. A ten-question
+      // overview can be as small as 10%. Start at the top, finish at the score.
+      const mobile = width <= 730
+      const offsets = { left: mobile ? 32 : 60, right: mobile ? 12 : 60, top: 28, bottom: mobile ? 260 : 160 }
+      const [left, top, right, bottom] = getCommonBounds(elements)
+      const available = height - offsets.top - offsets.bottom
+      const scale = Math.min(.65, (width - offsets.left - offsets.right) / (right - left))
+      let visible = elements
+      if ((bottom - top) * scale > available) {
+        const span = available / scale
+        if (elements.at(-1)?.customData?.feedback) {
+          const prompts = elements.filter(e => e.customData?.prompt != null)
+          const first = prompts.find(e => e.y >= bottom - span) ?? prompts.at(-1)
+          if (first) visible = elements.filter(e => e.y >= first.y)
+        } else {
+          const boxes = elements.filter(e => e.customData?.working != null)
+          const last = boxes.findLast(e => e.y + e.height <= top + span) ?? boxes[0]
+          if (last) visible = elements.filter(e => e.y < last.y + last.height)
+        }
+      }
+      api.scrollToContent(visible, {
+        animate: !reduced(), duration: 580, fitToViewport: true, maxZoom: Math.max(1, zoom.value), canvasOffsets: offsets,
+      })
+      return
+    }
     const [, top, , bottom] = getCommonBounds(elements)
     const tall = (bottom - top) * zoom.value > height - 300
     api.scrollToContent(elements, {
@@ -60,7 +68,7 @@ export function useBoardMotion() {
     const { scrollX, scrollY, zoom } = trip.api.getAppState()
     const from = centre(home.current.getBoundingClientRect())
     const board = layer.current.getBoundingClientRect()
-    const p = smooth((performance.now() - trip.start) / 900)
+    const p = smooth((performance.now() - trip.start) / 520)
     const dx = board.left + (trip.x + scrollX) * zoom.value + margin.x - from.x
     const dy = board.top + (trip.y + scrollY) * zoom.value + margin.y - from.y
     const blob = home.current.firstElementChild as SVGElement
@@ -75,14 +83,14 @@ export function useBoardMotion() {
   }
 
   function finish(instant = false) {
-    flight.current?.animations?.forEach(a => a.cancel())
+    flight.current?.ink?.stop?.()
+    flight.current?.ink?.animations.forEach(a => a.cancel())
     flight.current = null
     const blob = home.current?.firstElementChild as SVGSVGElement | null
     if (blob?.style.transform) {
       const transform = blob.style.transform
       blob.style.removeProperty('transform')
       if (!instant && !reduced()) {
-        if (layer.current?.querySelector('.board-pen')) returnToIdle(blob)
         play(blob, [{ transform }, { transform: 'none' }], 760)
       }
     }
@@ -92,7 +100,8 @@ export function useBoardMotion() {
   useLayoutEffect(() => {
     const blob = home.current?.firstElementChild
     return () => {
-      flight.current?.animations?.forEach(a => a.cancel())
+      flight.current?.ink?.stop?.()
+      flight.current?.ink?.animations.forEach(a => a.cancel())
       flight.current = null
       blob?.getAnimations({ subtree: true }).forEach(a => a.cancel())
     }
@@ -110,30 +119,39 @@ export function useBoardMotion() {
     matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', skip, { signal })
     window.addEventListener('pointerdown', skip, { signal, capture: true })
     window.addEventListener('keydown', skip, { signal, capture: true })
+    document.addEventListener('visibilitychange', skip, { signal })
     try {
-      const svg = await exportToSvg({
-        elements: answer, files: null, exportPadding: padding, skipInliningFonts: true,
-        // Keep SVG units in scene pixels even on a high-DPI display.
-        appState: { exportScale: 1, exportBackground: true, viewBackgroundColor: '#fff' },
-      })
-      if (!layer.current || !home.current || reduced() || trip !== flight.current) return
-      const [left, top] = getCommonBounds(answer)
+      const [left, top, right, bottom] = getCommonBounds(answer)
       trip.x = answer[0].x
       trip.y = answer[0].y
-      const anchor = new DOMPoint(trip.x - left + padding, trip.y - top + padding)
+      // Cover the committed ink synchronously, before the first await. For
+      // feedback only cover each mark, leaving the student's working visible.
+      const page = document.createElement('div')
+      const cover = (x: number, y: number, r: number, b: number) => {
+        const paper = document.createElement('div')
+        Object.assign(paper.style, { position: 'absolute', background: 'white',
+          left: `${x - left}px`, top: `${y - top}px`,
+          width: `${r - x + 2 * padding}px`, height: `${b - y + 2 * padding}px` })
+        page.append(paper)
+      }
+      if (answer[0].customData?.feedback) {
+        for (const e of answer) cover(...getCommonBounds([e]))
+      } else cover(left, top, right, bottom)
       const position = () => {
         const { scrollX, scrollY, zoom } = trip.api.getAppState()
-        svg.style.setProperty('--pen-scale', String(1 / zoom.value))
-        svg.style.transform = `scale(${zoom.value}) translate(${left - padding + scrollX}px, ${top - padding + scrollY}px)`
+        page.style.transform = `scale(${zoom.value}) translate(${left - padding + scrollX}px, ${top - padding + scrollY}px)`
       }
       position()
       unsubscribe = trip.api.onScrollChange(position)
-      layer.current.append(svg)
-      // Even an instant offline reply gives Blob time to arrive and settle.
-      const blob = home.current.firstElementChild as SVGSVGElement
-      reveal(svg, blob, anchor, Math.max(380, trip.start + 1120 - performance.now()))
-      trip.animations = [...svg.getAnimations({ subtree: true }), ...blob.getAnimations({ subtree: true })]
-      await Promise.allSettled(trip.animations.map(a => a.finished))
+      layer.current?.append(page)
+      const svg = await exportToSvg({
+        elements: answer, files: null, exportPadding: padding, skipInliningFonts: true,
+        appState: { exportScale: 1, exportBackground: false },
+      })
+      if (!layer.current || reduced() || trip !== flight.current) return
+      page.append(svg)
+      trip.ink = writeInk(svg)
+      await Promise.allSettled(trip.ink.animations.map(a => a.finished))
     } catch {
       // If SVG export or animation isn't available, show the real canvas immediately.
     } finally {
@@ -143,5 +161,5 @@ export function useBoardMotion() {
     }
   }
 
-  return { layer, home, focus, think, write }
+  return { layer, home, focus, think, write, finish }
 }
