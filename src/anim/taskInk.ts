@@ -21,7 +21,7 @@ export function tickTask(control: HTMLElement, change: () => void) {
     tray.setAttribute('aria-hidden', 'true')
     const panel = host.getBoundingClientRect()
     const scale = host.offsetWidth / panel.width
-    Object.assign(tray.style, { position: 'absolute', pointerEvents: 'none', zIndex: 1, background: week ? 'var(--paper-2)' : 'white',
+    Object.assign(tray.style, { position: 'absolute', pointerEvents: 'none', zIndex: 1, background: week ? 'var(--paper-2)' : 'var(--paper)',
       left: (rect.x - panel.x) * scale + 'px', top: (rect.y - panel.y) * scale + host.scrollTop + 'px',
       width: rect.width * scale + 'px' })
     const copy = row.cloneNode(true) as HTMLElement

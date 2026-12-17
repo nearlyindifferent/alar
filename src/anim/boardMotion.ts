@@ -138,6 +138,7 @@ export function useBoardMotion() {
       // Cover the committed ink synchronously, before the first await. For
       // feedback only cover each mark, leaving the student's working visible.
       const page = document.createElement('div')
+      page.className = 'board-ink-page'
       const cover = (x: number, y: number, r: number, b: number) => {
         const paper = document.createElement('div')
         Object.assign(paper.style, { position: 'absolute', background: 'white',

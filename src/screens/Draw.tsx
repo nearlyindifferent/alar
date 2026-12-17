@@ -235,6 +235,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const [picked, setPicked] = useState(0)
   // Read aloud is settings.voice, the same switch as Voice in Customise Blob.
   const voice = useAlar((s) => s.settings.voice)
+  const dark = useAlar((s) => !!s.settings.dark)
   const setVoice = (v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } }))
   const [offline, setOffline] = useState(false)
   const [study, setStudy] = useState<Extract<Card, { kind: 'flashcards' }> | null>(null)
@@ -521,6 +522,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           }
         }}
         initialData={initial}
+        theme={dark ? 'dark' : 'light'}
         UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false }, tools: { image: false } }}
         onChange={(elements, appState, files) => {
           setTool(appState.activeTool.type)

@@ -1669,3 +1669,8 @@ html[data-dark][data-contrast] .composer,
 html[data-dark][data-contrast] .more-toggle {
   box-shadow: inset 0 0 0 1px #707070;
 }
+
+/* The writing animation is a copy of light-theme ink; filter it like Excalidraw filters its dark canvas so it matches exactly. */
+html[data-dark] .board-ink-page { filter: invert(93%) hue-rotate(180deg); }
+/* Pen swatches show the colour the ink really renders on the dark board. */
+html[data-dark] .ink-dot { filter: invert(93%) hue-rotate(180deg); }
