@@ -3,11 +3,14 @@ vi.mock('@excalidraw/excalidraw', () => ({}))
 vi.mock('@excalidraw/excalidraw/index.css', () => ({}))
 import { plainMaths } from './Draw'
 
-test('maths becomes plain text the hand-drawn font can show', () => {
-  expect(plainMaths('multiply to $6$ and $x = \\dfrac{5 \\pm \\sqrt{1}}{2}$')).toBe('multiply to 6 and x = (5 ± sqrt(1))/(2)')
-  expect(plainMaths('x = (−b ± √(b² − 4ac)) / 2a')).toBe('x = (−b ± sqrt(b² − 4ac)) / 2a')
+test('maths is written as maths, not code', () => {
+  expect(plainMaths('multiply to $6$ and $x = \\dfrac{5 \\pm \\sqrt{1}}{2}$')).toBe('multiply to 6 and x = (5 ± √(1))/(2)')
+  expect(plainMaths('x = (−b ± sqrt(b^2 − 4ac)) / 2a')).toBe('x = (−b ± √(b² − 4ac)) / 2a')
+  expect(plainMaths('x^2 + y^(n+1) = 10^-3 and a^{2m}')).toBe('x² + yⁿ⁺¹ = 10⁻³ and a²ᵐ')
+  expect(plainMaths('\\frac{3}{4} of 1/2, but a \\ne 0')).toBe('³⁄₄ of ¹⁄₂, but a ≠ 0')
 })
 
-test('raised letters the hand font lacks become ^ powers', () => {
-  expect(plainMaths('aᵐ × aⁿ = aᵐ⁺ⁿ and a⁻ⁿ')).toBe('a^m × a^n = a^m+n and a^-n')
+test('things that only look like maths are left alone', () => {
+  expect(plainMaths('speed in m/s on 17/12/2026, 0.5/2.5 and x^{too long here}')).toBe('speed in m/s on 17/12/2026, 0.5/2.5 and x^{too long here}')
+  expect(plainMaths('aᵐ × aⁿ = aᵐ⁺ⁿ')).toBe('aᵐ × aⁿ = aᵐ⁺ⁿ')
 })

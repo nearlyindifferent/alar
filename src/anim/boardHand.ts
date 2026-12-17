@@ -1,10 +1,21 @@
-/** Maths written for KaTeX ($x^2$, \\dfrac, \\sqrt) turned into plain text the hand-drawn font can show. */
+// Maths as real maths, not code: x^2 -> x², x^(n+1) -> xⁿ⁺¹, sqrt(x) -> √(x), 3/4 -> ³⁄₄, LaTeX removed.
+// The hand font lacks some of these signs; the canvas draws them in a fallback font and fit() measures that.
+const SUP: Record<string, string> = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '+': '⁺', '-': '⁻', '−': '⁻', '=': '⁼', '(': '⁽', ')': '⁾', n: 'ⁿ', i: 'ⁱ', x: 'ˣ', y: 'ʸ', m: 'ᵐ', a: 'ᵃ', b: 'ᵇ', c: 'ᶜ', k: 'ᵏ', t: 'ᵗ' }
+const SUB = '₀₁₂₃₄₅₆₇₈₉'
+/** Raised text, or null if a character has no raised form (then the ^ stays, so nothing is lost). */
+const raise = (t: string) => ([...t].every((c) => c in SUP) ? [...t].map((c) => SUP[c]).join('') : null)
+const power = (m: string, p: string) => { const r = raise(p.replace(/\s/g, '')); return r ?? m }
 export const plainMaths = (t: string) => t
-  .replace(/\\sqrt\{([^}]*)\}/g, 'sqrt($1)').replace(/√/g, 'sqrt') // before frac: roots sit inside fractions
+  .replace(/\\sqrt\{([^}]*)\}/g, '√($1)').replace(/\bsqrt\(/g, '√(') // before frac: roots sit inside fractions
+  .replace(/\\d?frac\{(\d{1,3})\}\{(\d{1,3})\}/g, '$1/$2')
   .replace(/\\d?frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
-  .replace(/\\pm/g, '±').replace(/\\times/g, '×').replace(/\\cdot/g, '·').replace(/\\(left|right)/g, '')
+  .replace(/\\pm/g, '±').replace(/\\times/g, '×').replace(/\\cdot/g, '·').replace(/\\ne(q)?\b/g, '≠').replace(/\\(le|leq)\b/g, '≤').replace(/\\(ge|geq)\b/g, '≥').replace(/\\(left|right)/g, '')
   .replace(/\$([^$]+)\$/g, '$1')
-  .replace(/[ᵐⁿⁱˣʸ⁺⁻]+/g, (m) => '^' + [...m].map((c) => 'mnixy+-'['ᵐⁿⁱˣʸ⁺⁻'.indexOf(c)]).join('')) // the hand font has no raised letters
+  .replace(/\^\{([^}]{1,8})\}/g, (m, p) => power(m, p))
+  .replace(/\^\(([^()]{1,8})\)/g, (m, p) => power(m, p))
+  .replace(/\^([−-]?[0-9a-z]{1,3})/g, (m, p) => power(m, p))
+  // small numeric fractions (not dates, not 1/2/3 lists, not decimals): 3/4 -> ³⁄₄
+  .replace(/(?<![\d/.])(\d{1,3})\/(\d{1,3})(?![\d/.])/g, (_, a: string, b: string) => raise(a) + '⁄' + [...b].map((d) => SUB[+d]).join(''))
 
 /** Excalidraw measures text with Excalifont only, but draws missing glyphs (×, ±, …) in a fallback font, so long
  * lines got cut off. Re-measure each text block the way the canvas will draw it, and never let it be narrower. */
