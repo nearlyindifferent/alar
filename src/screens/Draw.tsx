@@ -3,9 +3,11 @@ import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToB
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import '@excalidraw/excalidraw/index.css'
 import { LiquidBlob } from '../anim/LiquidBlob'
+import { QuizCard } from '../anim/QuizCard'
+import { FlashCards } from '../anim/FlashCards'
 import { useBoardMotion } from '../anim/boardMotion'
 import '../anim/board.css'
-import { askBoard, makePicture, type Diagram } from '../lib/blob'
+import { askBoard, makePicture, type Card, type Diagram } from '../lib/blob'
 import { drawingSkeleton, INKS, type Drawing } from '../lib/sketch'
 import { setState, uid, useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
@@ -237,6 +239,21 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const voice = useAlar((s) => s.settings.voice)
   const setVoice = (v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } }))
   const [offline, setOffline] = useState(false)
+  const [study, setStudy] = useState<{ card: Card; intro: El } | null>(null)
+
+  function recordScore(score: number, total: number) {
+    const a = api.current
+    if (!a || !study) return
+    const { x, y, height } = study.intro
+    const scene = a.getSceneElements()
+    const line = lock(answerElements(`Quiz: ${score} out of ${total}`, undefined, x, y + height + 18))
+    const dy = drop(line, scene, 18)
+    const placed = dy ? line.map(e => newElementWith(e, { y: e.y + dy })) : line
+    a.updateScene({ elements: [...scene, ...placed], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
+    motion.focus(a, placed)
+    motion.think(a, x, placed[0].y)
+    void motion.write(placed)
+  }
 
   // Talking to Blob: speak, the words appear in the box, then Blob answers on the board and out loud.
   const [hearing, setHearing] = useState<(() => void) | null>(null)
@@ -288,7 +305,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     motion.think(a, x, y)
     try {
       const reply = await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus))
-      await handFont(plainMaths(reply.text) + JSON.stringify(reply.diagram ?? reply.drawing ?? ''))
+      const scoreText = reply.card?.kind === 'quiz' ? 'Quiz: 012345 out of' : ''
+      await handFont(plainMaths(reply.text) + scoreText + JSON.stringify(reply.diagram ?? reply.drawing ?? ''))
       // The board may have changed while Blob thought (a picture landed, the student drew): place the answer
       // where it is clear now, and take the question down with it.
       const mine = new Set(you.map((e) => e.id))
@@ -302,6 +320,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       if (voice || spoken) say(reply.text, () => {}, () => {})
       if (reply.picture) void paint(a, reply.picture, ans) // reserves its space now, so the next answer goes around it
       await motion.write(ans)
+      if (reply.card) setStudy({ card: reply.card, intro: ans[0] })
     } finally {
       running.current = false
       setBusy(false)
@@ -483,7 +502,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
             <p>Ask {blobName}, or click anywhere on the board to write.</p>
           </div>
         )}
-        {!busy && !empty && !arriving && (
+        {!busy && !empty && !arriving && !study && (
           <div className="board-chips">
             {picked > 0
               ? <span className="board-hint">Asking about the {picked} thing{picked === 1 ? '' : 's'} you selected</span>
@@ -518,6 +537,12 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         </form>
         <div className="warn">{micError && <b className="mic-error">{micError} </b>}{blobName} can make mistakes. Check important answers.{offline && ' Last answer: offline mode.'}</div>
       </div>
+      {study?.card.kind === 'quiz' && (
+        <QuizCard questions={study.card.questions} home={motion.home} onScore={recordScore} onClose={() => setStudy(null)} />
+      )}
+      {study?.card.kind === 'flashcards' && (
+        <FlashCards cards={study.card.cards} home={motion.home} onClose={() => setStudy(null)} />
+      )}
     </div>
   )
 }

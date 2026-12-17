@@ -1,0 +1,184 @@
+.study-panel {
+  --ease: cubic-bezier(.22, .65, .32, 1);
+  --pad: clamp(16px, 4vw, 28px);
+  position: fixed;
+  width: 520px;
+  margin: auto;
+  padding: 0 var(--pad) var(--pad);
+  color: #000;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.study-panel::backdrop { background: rgb(255 255 255 / .74); }
+/* Alar's reduced-motion reset gives all properties a tiny duration. Only
+   transition properties explicitly enabled in the motion rules below. */
+.study-panel * { transition-property: none; }
+.study-panel button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 8px 20px;
+  color: #000;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.study-panel button:focus-visible { outline: 1.5px solid #000; outline-offset: 3px; }
+.study-panel .study-flip:focus-visible { outline: none; }
+.study-flip:focus-visible .study-face { border-color: #000; }
+.study-panel:focus, .study-panel h2:focus { outline: none; }
+.study-panel button:disabled { cursor: default; opacity: 1; }
+.study-panel .study-primary { background: var(--accent); color: #fff; border-color: transparent; }
+.study-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding-top: 4px;
+}
+.study-head b { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+.study-head span, .study-hint { color: var(--ink-2); font-size: 13px; font-weight: 500; }
+.study-hint svg { margin-right: 8px; vertical-align: middle; }
+.study-head button { width: 44px; min-height: 44px; padding: 0; margin: 0 -11px 0 auto; border: 0; }
+.study-track { height: 3px; background: var(--line); border-radius: 2px; }
+.study-track div { height: 100%; background: var(--accent); border-radius: inherit; transform-origin: left; }
+.study-panel h2, .study-face {
+  font-size: clamp(21px, 4vw, 26px);
+  font-weight: 600;
+  letter-spacing: -.035em;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+.study-question h2 { margin: 24px 0 20px; }
+.study-choices { display: grid; gap: 9px; }
+.study-choices button {
+  justify-content: start;
+  text-align: left;
+  gap: 14px;
+  min-height: 56px;
+  padding: 10px 16px 10px 12px;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 500;
+}
+.study-choices b {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--paper-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+.study-choices [data-mark="right"] { --mark: #147242; background: #effaf3; }
+.study-choices [data-mark="wrong"] { --mark: #b02f29; background: #fff3f1; }
+.study-choices [data-mark] { color: var(--mark); border-color: var(--mark); }
+.study-choices [data-mark] b { color: #fff; background: var(--mark); }
+.study-choices svg { margin-left: auto; flex: none; }
+.study-feedback { display: flex; gap: 18px; align-items: center; margin-top: 20px; min-height: 46px; }
+.study-feedback:has(small) { justify-content: center; }
+.study-feedback p { margin: 0; }
+.study-feedback button { margin-left: auto; flex: none; white-space: nowrap; }
+.study-actions { display: flex; justify-content: center; align-items: center; min-height: 46px; gap: 12px; }
+.study-actions button { min-width: 112px; }
+.study-result { padding: 30px 0 4px; text-align: center; }
+.study-result h2 { margin: 12px 0 28px; font-size: 36px; letter-spacing: -.045em; }
+
+/* Both faces share one grid cell. The longer face sets the height before
+   the turn starts, so the pile stays still as the card goes edge-on. */
+.study-stack { position: relative; margin: 24px 0 34px; perspective: 1150px; }
+.study-stack:not([data-layers="1"])::after, .study-stack[data-layers="3"]::before {
+  content: '';
+  position: absolute;
+  inset: 12px 9px -6px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+}
+.study-stack[data-layers="3"]::before { inset: 18px 18px -12px; }
+.study-stack .study-flip {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 18px;
+  background: transparent;
+  transform-style: preserve-3d;
+}
+.study-flip[aria-pressed="true"] { transform: rotateY(180deg); }
+.study-face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  min-height: clamp(152px, 100dvh - 490px, 260px);
+  padding: 32px 24px;
+  background: #fff;
+  border-radius: inherit;
+  border: 1px solid var(--line);
+  backface-visibility: hidden;
+}
+/* Keep a short prompt in view even when a long answer on the reverse
+   makes the card taller than a phone screen. */
+.study-face::before, .study-face::after { content: ''; flex: 1; }
+.study-face::before { max-height: clamp(30px, 100dvh - 600px, 90px); }
+.study-back { transform: rotateY(180deg); font-size: 21px; font-weight: 500; letter-spacing: -.02em; }
+.study-deck .study-actions button { flex: 1; }
+
+@media (hover: hover) {
+  .study-panel button:enabled:not(.study-primary, .study-flip):hover { background: var(--paper-2); }
+  .study-choices button:enabled:hover, .study-flip:hover .study-face { border-color: #969696; }
+}
+@media (pointer: coarse), (max-width: 480px), (max-height: 740px) {
+  .study-hint span, .study-feedback:has(small) { display: none; }
+}
+@media (max-width: 480px), (max-height: 740px) {
+  .study-panel { --pad: 16px; border-radius: 18px; }
+  .study-head { min-height: 48px; }
+  .study-choices { gap: 6px; }
+  .study-choices button { min-height: 48px; padding: 8px 10px; font-size: 16px; }
+  .study-question h2 { margin: 16px 0; font-size: 21px; }
+  .study-feedback { gap: 10px; flex-wrap: wrap; font-size: 14px; margin-top: 14px; }
+  .study-stack { margin: 16px 0 26px; }
+}
+@media (max-height: 700px) {
+  .study-question h2 { margin: 10px 0 12px; font-size: 19px; }
+  .study-choices button { min-height: 44px; padding-block: 6px; }
+}
+
+@keyframes study-settle { from { opacity: 0; transform: translateY(10px); } }
+@keyframes study-stamp {
+  from { opacity: 0; transform: scale(.55) rotate(-14deg); }
+  65% { transform: scale(1.15) rotate(3deg); }
+}
+@keyframes study-draw { from { opacity: 0; transform: translateY(8px) rotate(-1.4deg) scale(.97); } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm]) .study-panel {
+    .study-track div { transition: transform 380ms var(--ease); }
+    .study-choices button {
+      animation: study-settle 380ms var(--ease) backwards;
+      transition: background-color 180ms, border-color 180ms;
+    }
+    .study-choices button:nth-child(2) { animation-delay: 65ms; }
+    .study-choices button:nth-child(3) { animation-delay: 130ms; }
+    .study-choices button:nth-child(4) { animation-delay: 195ms; }
+    .study-choices [data-mark] svg { animation: study-stamp 280ms var(--ease); }
+    .study-feedback p, .study-feedback button, .study-result { animation: study-settle 310ms var(--ease) backwards; }
+    .study-stack { animation: study-draw 360ms var(--ease); }
+    .study-flip { transition: transform 590ms cubic-bezier(.35, .02, .18, 1.08); }
+    .study-deck .study-actions button { animation: study-settle 320ms 220ms var(--ease) backwards; }
+  }
+}
