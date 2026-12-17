@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Alar prototype: subject folders</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&display=swap" rel="stylesheet" />
+<style>
+  :root { --paper: #fff; --ink: #111; --ink-2: #555; --line: #e6e6e3; --sheet: #fff; }
+  html.dark { --paper: #121212; --ink: #f2f2f2; --ink-2: #a3a3a3; --line: #2c2c2c; --sheet: #f4f4f2; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: 'Space Grotesk', system-ui, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 56px 24px 80px; }
+  .bar { display: flex; gap: 8px; margin-bottom: 40px; }
+  .bar button { font: inherit; font-size: 14px; font-weight: 500; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--ink); cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  h1 { font-size: 44px; font-weight: 600; letter-spacing: -0.04em; margin: 0 0 8px; }
+  h2 { font-size: 13px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); margin: 40px 0 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; }
+  .folder { all: unset; cursor: pointer; display: block; position: relative; }
+  .folder svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .folder .sheets { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .folder:hover .sheets, .folder:focus-visible .sheets { transform: translateY(-8px); }
+  .folder .body { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: 50% 100%; }
+  .folder:hover .body { transform: scaleY(0.985); }
+  .folder:focus-visible { outline: 2px solid var(--ink); outline-offset: 6px; border-radius: 20px; }
+  .name { position: absolute; left: 0; right: 0; top: 27%; bottom: 0; display: grid; place-items: center; color: #fff; font-size: clamp(20px, 2.4vw, 28px); font-weight: 600; letter-spacing: -0.03em; pointer-events: none; }
+  .add .name { color: var(--ink-2); font-size: 17px; font-weight: 500; }
+  .add .name span::before { content: '+'; display: block; text-align: center; font-size: 28px; font-weight: 400; line-height: 1; margin-bottom: 4px; }
+  @media (prefers-reduced-motion: reduce) { .folder .sheets, .folder .body { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <button id="dark" aria-pressed="false">Dark</button>
+  </div>
+  <h1>My subjects</h1>
+  <h2>A. Folder with paper</h2>
+  <div class="grid" id="paper"></div>
+  <h2>B. Folder only</h2>
+  <div class="grid" id="plain"></div>
+</main>
+<script>
+  // Same colours as the app's subject themes (lightness 0.48, chroma per hue).
+  const SUBJECTS = [
+    ['Mathematics', 'oklch(0.48 0.27 266)'],
+    ['Physics', 'oklch(0.48 0.25 295)'],
+    ['Chemistry', 'oklch(0.48 0.13 195)'],
+    ['Biology', 'oklch(0.48 0.17 150)'],
+  ]
+  // Folder front: raised tab on the left, dips to the main edge, rounded corners. Box 240 x 180.
+  const FRONT = 'M0 38 Q0 20 18 20 L70 20 Q82 20 88 30 L94 40 Q99 48 112 48 L222 48 Q240 48 240 66 L240 162 Q240 180 222 180 L18 180 Q0 180 0 162 Z'
+  const sheets = (c) => `<g class="sheets">
+      <rect x="112" y="4" width="108" height="70" rx="9" fill="var(--sheet)" stroke="${c}" stroke-width="3"/>
+      <rect x="100" y="12" width="108" height="70" rx="9" fill="var(--sheet)" stroke="${c}" stroke-width="3"/>
+    </g>`
+  const folder = (name, c, paper) => `<button class="folder" aria-label="${name}">
+      <svg viewBox="0 0 240 180" aria-hidden="true">${paper ? sheets(c) : ''}<path class="body" d="${FRONT}" fill="${c}"/></svg>
+      <span class="name">${name}</span></button>`
+  const add = `<button class="folder add" aria-label="New subject">
+      <svg viewBox="0 0 240 180" aria-hidden="true"><path d="${FRONT}" fill="none" stroke="var(--line)" stroke-width="2.5" stroke-dasharray="8 7" transform="translate(1.25 1.25) scale(0.9896)"/></svg>
+      <span class="name"><span>New subject</span></span></button>`
+  for (const [id, paper] of [['paper', true], ['plain', false]])
+    document.getElementById(id).innerHTML = SUBJECTS.map(([n, c]) => folder(n, c, paper)).join('') + add
+  const dark = document.getElementById('dark')
+  dark.onclick = () => dark.setAttribute('aria-pressed', document.documentElement.classList.toggle('dark'))
+</script>
+</body>
+</html>
