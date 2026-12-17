@@ -7,7 +7,8 @@ import { addTask, toggleTask } from '../lib/actions'
 import { normalizeTaskKind } from '../lib/calendar'
 import { ALL_NOTES_LABEL, getJourney, LEVEL_COUNT } from '../lib/journey'
 import { dueLabel, isOverdue, sortLearnUnits } from '../lib/planner'
-import { addChapter, addNote, chaptersOf } from '../lib/subjects'
+import { addChapter, addNote, addSource, chaptersOf } from '../lib/subjects'
+import { libraryFor } from '../lib/library'
 import { useAlar } from '../lib/store'
 import { dragKey } from '../lib/nav'
 import { accent } from '../lib/theme'
@@ -109,6 +110,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
   const [q, setQ] = useState('')
   const [work, setWork] = useState('')
   const [newChapter, setNewChapter] = useState<string | null>(null)
+  const [library, setLibrary] = useState(false)
   const [foldedState, setFoldedState] = useState<{ subjectId: string; set: Set<string> }>(() => ({
     subjectId,
     set: readFoldedChapters(subjectId),
@@ -226,6 +228,27 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
           <span>Create note</span>
         </button>
       </div>
+
+      <button type="button" className="src-library-toggle" aria-expanded={library} onClick={() => setLibrary((v) => !v)}>
+        {library ? 'Hide sample notes' : 'Sample notes'}
+      </button>
+      {library && (() => {
+        const left = libraryFor(sub.name).filter((n) => !allNotes.some((x) => x.title === n.title))
+        return left.length ? (
+          <ul className="src-library" aria-label="Sample notes">
+            {left.map((n) => (
+              <li key={n.title}>
+                <button type="button" onClick={(e) => {
+                  setLibrary(false)
+                  onOpen(addSource(subjectId, { title: n.title, kind: 'text', text: n.text }), e.currentTarget)
+                }}>
+                  <b>{n.title}</b><span>{n.subject} · notes and practice questions</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="src-library-empty">All the sample notes are already here.</p>
+      })()}
 
       <div className="src-search-wrap">
         <SearchIcon />
