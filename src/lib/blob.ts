@@ -213,7 +213,37 @@ export function clozeQuiz(text: string, subjectId: string, title: string): QuizQ
 
 // ---------- The board is the chat: Blob answers on the student's freeform board ----------
 export interface Diagram { nodes: { id: string; label: string }[]; edges: { from: string; to: string; label?: string }[] }
-export interface BoardReply { text: string; diagram?: Diagram; drawing?: Drawing; picture?: string; brain: 'openrouter' | 'codex' | 'rules' }
+/** A ready-made card on the board: the AI writes only the content, the card does the look, motion and marking. */
+export type CardQuestion = { q: string; options: string[]; answer: number; why: string }
+export type Card = { kind: 'quiz'; questions: CardQuestion[] } | { kind: 'flashcards'; cards: { front: string; back: string }[] }
+export interface BoardReply { text: string; diagram?: Diagram; drawing?: Drawing; picture?: string; card?: Card; brain: 'openrouter' | 'codex' | 'rules' }
+
+const str = (x: unknown, max: number) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : '')
+/** A card from the AI, or undefined if it is not a usable one. Quiz: 4 different options and a valid answer; at most 5 questions. */
+export function cleanCard(c: unknown): Card | undefined {
+  if (!c || typeof c !== 'object') return undefined
+  const o = c as Record<string, unknown>
+  if (o.kind === 'quiz' && Array.isArray(o.questions)) {
+    const questions = o.questions.flatMap((x): CardQuestion[] => {
+      const v = (x ?? {}) as Record<string, unknown>
+      const options = Array.isArray(v.options) ? v.options.map((y) => str(String(y ?? ''), 80)) : []
+      const answer = Number(v.answer)
+      const q = str(v.q, 300)
+      if (!q || options.length !== 4 || options.some((y) => !y) || new Set(options).size !== 4 || !Number.isInteger(answer) || answer < 0 || answer > 3) return []
+      return [{ q, options, answer, why: str(v.why, 300) }]
+    }).slice(0, 5)
+    return questions.length ? { kind: 'quiz', questions } : undefined
+  }
+  if (o.kind === 'flashcards' && Array.isArray(o.cards)) {
+    const cards = o.cards.flatMap((x) => {
+      const v = (x ?? {}) as Record<string, unknown>
+      const front = str(v.front, 160), back = str(v.back, 300)
+      return front && back ? [{ front, back }] : []
+    }).slice(0, 12)
+    return cards.length ? { kind: 'flashcards', cards } : undefined
+  }
+  return undefined
+}
 
 /** Keep only a well-formed, small diagram from whatever the model returned. */
 export function cleanDiagram(d: unknown): Diagram | undefined {
@@ -235,7 +265,8 @@ You are answering on the student's freeform board (like a whiteboard), not in a 
 What is already on the board:
 """${board.slice(-3000)}"""
 ${image ? 'The image shows their drawing (or the part they selected). Read handwriting, sums and diagrams in it.' : ''}
-Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}, "drawing": null or {"parts": [...]}, "svg": null or string, "picture": null or string}.
+Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}, "drawing": null or {"parts": [...]}, "svg": null or string, "picture": null or string, "card": null or a card}.
+card: the app has ready-made cards; you only write their content. When the student asks to be quizzed or tested ("quiz me", "test me", "give me questions"), give {"kind": "quiz", "questions": [{"q": string, "options": [4 short strings], "answer": index 0 to 3 of the correct option, "why": one sentence}]} with 3 to 5 questions on what they are studying, O Level style, one clearly correct option and three believable wrong ones (common mistakes), the correct one in a random position. When they ask for flashcards, give {"kind": "flashcards", "cards": [{"front": a term or question, "back": a short answer}]} with 6 to 10 cards. With a card, text is one short line introducing it and diagram, drawing, svg and picture are null. Otherwise card is null.
 text: under 90 words, plain words, no markdown, no LaTeX (write x^2, sqrt(x), a/b). No [n] citation numbers on the board: say "your notes say" instead. Do not talk about sources being empty or missing; just teach.
 diagram: you are a visual tutor, so draw one whenever the answer has steps, a process, a cycle, cause and effect, a comparison, a classification or parts of something (most explanations do). Use null only for a single fact, a yes/no, a greeting or one short sum. Nodes are short labels (under 5 words) in reading order; edges show the order or the link, with a 1 to 3 word label when it helps ("leads to", "needs", "then"). Even when you teach with a guiding question instead of the full answer, still draw the diagram: it is the hint. At most 6 nodes. The text then explains the diagram in words; do not repeat every label.
 drawing: you can also draw by hand, like a teacher with a pen. Draw when the student asks you to draw, sketch, plot or show something, or when a sketch explains it better than boxes: a graph (y = x^2, a speed-time graph), geometry (a triangle with its angles, a circle with its radius), a number line, a fraction bar. For real things use svg instead.
@@ -252,6 +283,8 @@ picture: a generated illustration, which is costly. Leave it null unless the stu
       if (typeof j.text === 'string') {
         const drawing = (typeof j.svg === 'string' ? svgDrawing(j.svg) : undefined) ?? cleanDrawing(j.drawing)
         const picture = typeof j.picture === 'string' && j.picture.trim() ? j.picture.trim().slice(0, 300) : undefined
+        const card = cleanCard(j.card)
+        if (card) return { text: j.text, card, brain: r.brain }
         return { text: j.text, ...(drawing ? { drawing } : { diagram: cleanDiagram(j.diagram) }), ...(picture ? { picture } : {}), brain: r.brain }
       }
     } catch {
@@ -261,6 +294,12 @@ picture: a generated illustration, which is costly. Leave it null unless the stu
     }
     return { text: r.text, brain: r.brain }
   } catch {
+    // Offline: "quiz me" still gets a real quiz card, made from the sentences on the board and in the notes.
+    if (/quiz me|test me/i.test(question)) {
+      const notes = [board, ...s.sources.filter((x) => !subjectId || x.subjectId === subjectId).map((x) => x.text)].join('\n')
+      const questions = clozeQuiz(notes, subjectId ?? '', 'Board').slice(0, 5).map(({ q, options, answer, why }) => ({ q, options, answer, why }))
+      if (questions.length) return { text: 'Here is a quick quiz from your notes.', card: { kind: 'quiz', questions }, brain: 'rules' }
+    }
     return { text: await boardRules(question, board, s, subjectId, chapter), brain: 'rules' }
   }
 }
