@@ -1,7 +1,8 @@
 import { smooth } from './Gooey'
 import type { BlobLook } from '../lib/blobLook'
 
-type Moment = 'stretch' | 'nod' | 'adjust'
+export type JobPose = { name: 'shrug' | 'calendar' | 'chapters'; duration: number }
+type Moment = 'stretch' | 'nod' | 'adjust' | JobPose['name']
 type Pose = {
   x: number; y: number; gazeX: number; gazeY: number; tilt: number; strain: number
   leftY: number; rightY: number
@@ -18,6 +19,7 @@ export function nod() {
 export function gestures() {
   let moment: Moment | undefined
   let time = 0
+  let working = 0
   let slot: keyof BlobLook | undefined
   let pieces: Element[] = []
   function clear() {
@@ -31,6 +33,13 @@ export function gestures() {
     if (now < nextMoment || slot || document.hidden) return
     nextMoment = now + 25000
     moment = name
+    time = 0
+  }
+  // Direct responses to a plan don't consume the occasional idle gesture.
+  function job({ name, duration }: JobPose) {
+    if (slot) return
+    moment = name
+    working = duration / 1000
     time = 0
   }
   function fit(svg: SVGSVGElement, key: keyof BlobLook) {
@@ -71,6 +80,24 @@ export function gestures() {
       p.leftY -= 10 * wiggle
       p.rightY += 10 * wiggle
       if (time >= 1) clear()
+    } else if (moment === 'shrug') {
+      const lift = pulse(.36, .51, .67, .8)
+      p.leftY -= 45 * lift
+      p.rightY -= 48 * lift
+      p.gazeY = -.85 * lift
+      squint = .3 * lift
+      if (time >= .8) clear()
+    } else if (moment === 'calendar' || moment === 'chapters') {
+      const focus = pulse(0, .26, working - .55, working - .32)
+      if (moment === 'calendar') {
+        p.gazeY = focus
+        p.leftY += 28 * focus
+        p.rightY += 28 * focus
+      } else {
+        p.gazeX = -focus
+        p.leftY -= 14 * focus
+      }
+      if (time >= working) clear()
     } else if (moment === 'nod') {
       const dip = pulse(.12, .33, .38, .74)
       p.gazeY = dip
@@ -97,5 +124,5 @@ export function gestures() {
     }
     return { acting: !!(slot || moment), push, squint }
   }
-  return { fit, cue, paint, clear }
+  return { fit, cue, job, paint, clear }
 }

@@ -5,6 +5,8 @@ import '@excalidraw/excalidraw/index.css'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { FlashCards } from '../anim/FlashCards'
 import { useBoardMotion } from '../anim/boardMotion'
+import { useJobMotion } from '../anim/jobMotion'
+import { nameBoard } from '../anim/nameBoard'
 import { BLOB_INK, fit, handFont, plainMaths, YOU_INK } from '../anim/boardHand'
 import { currentQuiz, markElements, markingRequest, quizButtons, quizElements, quizzesOn, readMarks } from '../anim/boardQuiz'
 import '../anim/board.css'
@@ -236,11 +238,13 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const [locks, setLocks] = useState<ReturnType<typeof quizButtons>>([])
   const [markError, setMarkError] = useState('')
   const [jobs, setJobs] = useState<ReturnType<typeof jobButtons>>([])
+  const startJob = useJobMotion(motion.home, jobs, busy)
   // Approve, Not now or Undo on a plan card. Kept out of the board's undo history: the calendar change is real.
   const actJob = (id: string, act: 'approve' | 'decline' | 'undo') => {
     const a = api.current
     const box = a?.getSceneElements().find((e) => e.id === id)
     if (!a || !box?.customData?.jobId) return
+    startJob(id, act)
     const data = actOnJob(box.customData as JobData, act)
     a.updateScene({ elements: a.getSceneElements().map((e) => (e.id === id ? newElementWith(e, { customData: data }) : e)), captureUpdate: CaptureUpdateAction.NEVER })
   }
@@ -321,7 +325,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       const reply = proposal
         ? { text: plan ? 'Here is my plan. Approve it on the board if it looks right.' : proposal as string, brain: 'openrouter' as const }
         : await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus), !!note.autoTitle)
-      if (note.autoTitle && (reply.title || plan)) updateNote(note.id, { title: reply.title ?? (plan?.what === 'calendar' ? 'Calendar plan' : 'Sorting my notes'), autoTitle: undefined }) // named once, at the start
+      if (note.autoTitle && (reply.title || plan)) nameBoard(motion.home.current, note.id, () =>
+        updateNote(note.id, { title: reply.title ?? (plan?.what === 'calendar' ? 'Calendar plan' : 'Sorting my notes'), autoTitle: undefined }))
       const quiz = reply.card?.kind === 'quiz' ? reply.card.questions : null
       const content = quiz
         ? 'Quiz: 0123456789 questions ABCD) Your working ' + quiz.map(q => [q.q, ...(q.options ?? [])].join(' ')).join(' ')
@@ -509,7 +514,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           setTool(appState.activeTool.type)
           const buttons = quizButtons(elements, appState)
           const plans = jobButtons(elements, appState)
-          setJobs(prev => prev.length === plans.length && plans.every((b, i) => b.id === prev[i].id && b.x === prev[i].x && b.y === prev[i].y && b.data.status === prev[i].data.status) ? prev : plans)
+          setJobs(prev => prev.length === plans.length && plans.every((b, i) => b.id === prev[i].id && b.x === prev[i].x && b.y === prev[i].y && b.top === prev[i].top && b.edge === prev[i].edge && b.data.status === prev[i].data.status) ? prev : plans)
           setLocks(prev => prev.length === buttons.length && buttons.every((b, i) => {
             const p = prev[i]
             return b.id === p.id && b.x === p.x && b.y === p.y && b.locked === p.locked && b.compact === p.compact
@@ -545,7 +550,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       ))}
 
       {jobs.map(({ id, data, x, y }) => (
-        <div className="job-actions" key={id} style={{ left: x, top: y }}>
+        <div className="job-actions" key={id} data-job={id} style={{ left: x, top: y }}>
           {data.status === 'waiting' ? <>
             <button type="button" className="job-go" onClick={() => actJob(id, 'approve')}>Approve</button>
             <button type="button" onClick={() => actJob(id, 'decline')}>Not now</button>

@@ -1,0 +1,61 @@
+/* A separate stroke per wrapped line. The text stays selectable. */
+.ws-side .src-due-item.done .src-due-title:has(.task-ink),
+.work-page .work-plan-row.is-done .work-plan-title,
+.work-done-list .work-done-title,
+.work-agenda-row.is-done .work-agenda-body b,
+.work-study-row.is-done .work-study-copy b,
+.work-drawer-card.is-done .work-drawer-card-copy b:has(.task-ink) {
+  text-decoration: none;
+}
+body span.task-ink {
+  font: inherit;
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 7' preserveAspectRatio='none'%3E%3Cpath d='M1 4.9 Q40 2 68 3 T119 2.1' stroke='%23141414' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") left 53% / 0% 7px no-repeat;
+}
+:is(.src-due-item.done, .is-done, .work-done-list) .task-ink { background-size: 100% 7px; }
+
+@media (forced-colors: none) {
+  .ws-side .src-due-item input[type="checkbox"] {
+    appearance: none;
+    border: 1.4px solid #81817e;
+    border-radius: 4px;
+    display: grid;
+    place-items: center;
+  }
+  .ws-side .src-due-item input:checked { border-color: #141414; }
+  .src-due-item input::before {
+    content: '';
+    width: 17px;
+    height: 17px;
+    margin: -1px;
+    border-radius: 4px;
+    background: #141414 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M4 9l3 3 6-7' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    transform: scale(0);
+  }
+  .src-due-item input:checked::before { transform: scale(1); }
+}
+.work-page .done-ring.on, .work-page .done-ring:hover { border-color: #141414; }
+.work-page .done-ring-fill { background: #141414; }
+
+@keyframes task-strike { from { background-size: 0% 7px; } }
+@keyframes task-pop {
+  0% { transform: scale(.05); }
+  65% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm]) .task-ink { transition: background-size 290ms cubic-bezier(.35,.05,.25,1); }
+  html:not([data-calm]) .src-due-item input::before { transition: transform 210ms cubic-bezier(.22,1.8,.4,1); }
+  html:not([data-calm]) .checking .task-ink { animation: task-strike 290ms ease-in-out; }
+  html:not([data-calm]) .checking .done-ring-fill,
+  html:not([data-calm]) .checking input::before { animation: task-pop 240ms both; }
+}
+html[data-calm] .done-ring, html[data-calm] .done-ring-fill { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .done-ring, .done-ring-fill { transition: none; }
+}
+@media (forced-colors: active) {
+  :is(.src-due-item.done, .is-done, .work-done-list) .task-ink { text-decoration: line-through; }
+}

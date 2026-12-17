@@ -1,0 +1,14 @@
+**A24 is complete and committed** on branch `A24` as `6e91197`.
+
+- Blob waits beside plans, marks calendar dates, sends chapter balls into the sidebar, nods when declined and shrugs on Undo.
+- Task completion has a hand-drawn strike-through, checkbox pop and reverse animation.
+- Board titles animate letter by letter in both the header and tab.
+
+All motion is silent and respects reduced motion and Calm mode.
+
+**Verified:** TypeScript passed, all 90 tests passed, and Chrome walkthroughs passed using mocked AI responses.
+
+[Calendar animation](scratchpad/A24-calendar.png) · [Chapter flight](scratchpad/A24-flight.png) · [Title animation](scratchpad/A24-name.png) · [Full report](scratchpad/A24-result.txt)
+
+The dev server is running at [localhost:5192](http://localhost:5192).
+

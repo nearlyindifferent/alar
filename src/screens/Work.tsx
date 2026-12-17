@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import { completeRow, fold, still } from '../anim/startMotion'
+import { tickTask } from '../anim/taskInk'
 import { TodaySummary } from '../anim/TodaySummary'
 import { ArrowRight, Check, Close } from '../components/icons'
 import { addCalendarTask, addTask, parseTask, removeTask, setTaskBlob, toggleTask } from '../lib/actions'
@@ -102,7 +103,8 @@ function DoneButton({
       aria-label={done ? `Mark ${label} not done` : `Mark ${label} done`}
       onClick={(e) => {
         e.stopPropagation()
-        onToggle(e.currentTarget)
+        const button = e.currentTarget
+        tickTask(button, () => onToggle(button))
       }}
     >
       <span className="done-ring-fill" aria-hidden>
@@ -715,7 +717,7 @@ export function Work({
                           else onOpenSubject(item.subjectId)
                         }}
                       >
-                        <span className="work-plan-title">{item.title}</span>
+                        <span className="work-plan-title"><span className="task-ink">{item.title}</span></span>
                         <span className={`work-plan-meta ${item.late ? 'is-late' : ''}`}>
                           <i className="work-sub-dot" style={{ background: color }} aria-hidden />
                           <span>{item.context}</span>
@@ -771,7 +773,7 @@ export function Work({
                     return (
                       <li key={t.id}>
                         <DoneButton done={t.done} label={formatReadableTitle(t.title)} onToggle={(el) => handleToggleDone(t.id, el)} />
-                        <span className="work-done-title">{formatReadableTitle(t.title)}</span>
+                        <span className="work-done-title"><span className="task-ink">{formatReadableTitle(t.title)}</span></span>
                         <span className="work-done-sub">{sub?.name}</span>
                       </li>
                     )
@@ -1142,7 +1144,7 @@ export function Work({
                             className="work-agenda-body"
                             onClick={() => openDayPanel(mobileDayKey, t.id)}
                           >
-                            <b>{readableTitle}</b>
+                            <b><span className="task-ink">{readableTitle}</span></b>
                             <span className="work-meta-line">
                               <span className="work-subj-inline">
                                 <i className="work-sub-dot" style={{ background: color }} />
@@ -1173,7 +1175,7 @@ export function Work({
                             className="work-agenda-body"
                             onClick={() => onStartLearn(t.subjectId, taskChapters(t)[0])}
                           >
-                            <b>{cleanTitle ? `Revise ${cleanTitle}` : formatReadableTitle(t.title)}</b>
+                            <b><span className="task-ink">{cleanTitle ? `Revise ${cleanTitle}` : formatReadableTitle(t.title)}</span></b>
                             <span className="work-meta-line">
                               <i className="work-sub-dot" style={{ background: color }} aria-hidden />
                               <span>{reason}</span>
@@ -1288,7 +1290,7 @@ export function Work({
                           <div className="work-drawer-card-top">
                             <DoneButton done={t.done} label={formatReadableTitle(t.title)} onToggle={(el) => handleToggleDone(t.id, el)} />
                             <div className="work-drawer-card-copy">
-                              <b>{formatReadableTitle(t.title)}</b>
+                              <b><span className="task-ink">{formatReadableTitle(t.title)}</span></b>
                               <span className="work-drawer-meta">
                                 <span className="work-subj-inline">
                                   <i className="work-sub-dot" style={{ background: color }} />
@@ -1391,7 +1393,7 @@ export function Work({
                         <li key={sess.id} className={`work-study-row ${sess.done ? 'is-done' : ''}`}>
                           <DoneButton done={sess.done} label={cleanTitle || sess.title} onToggle={(el) => handleToggleDone(sess.id, el)} />
                           <div className="work-study-copy">
-                            <b>{cleanTitle ? `Revise ${cleanTitle}` : formatReadableTitle(sess.title)}</b>
+                            <b><span className="task-ink">{cleanTitle ? `Revise ${cleanTitle}` : formatReadableTitle(sess.title)}</span></b>
                             <span className="work-meta-line">
                               <i className="work-sub-dot" style={{ background: color }} aria-hidden />
                               <span>{reason}</span>

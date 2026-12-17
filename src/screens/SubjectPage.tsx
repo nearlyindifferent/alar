@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { reduced } from '../anim/motion'
 import { fold } from '../anim/startMotion'
 import { nod } from '../anim/blobGestures'
+import { tickTask } from '../anim/taskInk'
 import { FileGlyph } from '../anim/FileGlyph'
 import { addTask, toggleTask } from '../lib/actions'
 import { normalizeTaskKind } from '../lib/calendar'
@@ -299,7 +300,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
               <div className="src-group-body" inert={isFolded}>
                 <div className="src-group-items">
                   {group.items.map((n) => (
-                    <button key={n.id} type="button" {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
+                    <button key={n.id} data-source={n.id} type="button" {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
                       <FileGlyph kind="file" height={18} />
                       <span className="grow">{n.title}</span>
                       {n.reading
@@ -339,7 +340,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
             <div className="src-group-body" inert={otherFolded}>
               <div className="src-group-items">
                 {otherNotes.map((n) => (
-                  <button key={n.id} type="button" {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
+                  <button key={n.id} data-source={n.id} type="button" {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
                     <FileGlyph kind="file" height={18} />
                     <span className="grow">{n.title}</span>
                     {n.kind === 'pdf' && <span className="src-kind-pill">PDF</span>}
@@ -392,13 +393,13 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
               const late = !t.done && isOverdue(t.due)
               const isToday = !t.done && when === 'Today'
               return (
-                <label key={t.id} className={`subj-task src-due-item ${t.done ? 'done' : ''}`}>
-                  <input type="checkbox" checked={t.done} onChange={() => {
+                <label key={t.id} data-task={t.id} className={`subj-task src-due-item ${t.done ? 'done' : ''}`}>
+                  <input type="checkbox" checked={t.done} onChange={(e) => {
                     if (!t.done) nod()
-                    toggleTask(t.id)
+                    tickTask(e.currentTarget, () => toggleTask(t.id))
                   }} />
                   <span className="src-due-body">
-                    <span className="src-due-title">{t.title}</span>
+                    <span className="src-due-title"><span className="task-ink">{t.title}</span></span>
                     <span className="src-due-meta">
                       <span className={`src-due-kind tone-${kind.tone}`}>{kind.label}</span>
                       <span className={`subj-due src-due-when ${late ? 'late' : isToday ? 'is-today' : ''}`}>{when}</span>
