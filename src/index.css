@@ -848,3 +848,8 @@ html[data-focus] .ws-main { margin: 0; border-radius: 0; box-shadow: none; }
 .combine-menu .combine-cancel { font-weight: 500; color: var(--quiet, #676767); }
 .tab[draggable="true"] { cursor: grab; }
 .note-split-pane:last-child .note-head { padding-right: 132px; }
+
+/* The board's last fallback font is Segoe UI Emoji, which draws √ as Ã, ≠ as -, ∞ as °. Keep it for emoji,
+   but send maths signs and arrows to a font that has them (later faces win for their range). */
+@font-face { font-family: 'Segoe UI Emoji'; src: local('Segoe UI Emoji'); }
+@font-face { font-family: 'Segoe UI Emoji'; src: local('Segoe UI Symbol'), local('Cambria Math'), local('Segoe UI'), local('Arial'); unicode-range: U+2044, U+2190-21FF, U+2200-22FF; }
