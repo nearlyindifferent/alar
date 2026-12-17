@@ -4,6 +4,7 @@
 // Order: OpenRouter (fast, needs OPENROUTER_API_KEY in .env) -> Codex CLI (slow, local login) -> 503 (client uses rules mode).
 // The key never reaches the browser.
 import http from 'node:http'
+import { isIP } from 'node:net'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -73,7 +74,7 @@ const calls = { day: '', total: 0, ips: new Map() }
 function overLimit(req) {
   const now = Date.now(), today = new Date().toDateString()
   if (calls.day !== today) Object.assign(calls, { day: today, total: 0, ips: new Map() })
-  const ip = (HOSTED && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress
+  const ip = clientIp(req)
   const recent = (calls.ips.get(ip) || []).filter((t) => now - t < 3_600_000)
   if (recent.length >= PER_IP_HOUR || calls.total >= PER_DAY) return true
   recent.push(now); calls.ips.set(ip, recent); calls.total++
@@ -88,7 +89,11 @@ const LIVE_VOICE = ENV.ALAR_LIVE_VOICE || 'Puck'
 const LIVE_SECONDS = +(ENV.ALAR_LIVE_SECONDS || 120), PITCH_SECONDS = +(ENV.ALAR_PITCH_SECONDS || 900)
 const LIVE_PER_IP_DAY = +(ENV.ALAR_LIVE_PER_IP_DAY || 3), LIVE_PER_DAY = +(ENV.ALAR_LIVE_PER_DAY || 30)
 const live = { day: '', total: 0, ips: new Map() }
-const sameSecret = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y) }
+function hasPitch(code) {
+  if (typeof code !== 'string' || !code || !ENV.ALAR_PITCH_CODE) return false
+  const candidate = Buffer.from(code), secret = Buffer.from(ENV.ALAR_PITCH_CODE)
+  return candidate.length === secret.length && crypto.timingSafeEqual(candidate, secret)
+}
 // The one thing Blob can do during a call: ask the board's own brain to draw. The browser runs it; nothing else is exposed.
 const DRAW_TOOL = { functionDeclarations: [{
   name: 'draw_on_board',
@@ -101,8 +106,8 @@ async function liveToken(req, res) {
   const raw = await readBody(req, res, 12000)
   if (raw === null) return
   let context = '', code = '', board = false
-  try { const b = JSON.parse(raw); context = String(b.context || '').slice(0, 4000); code = String(b.code || '').slice(0, 100); board = b.board === true } catch { return send(res, 400, { error: 'bad json' }) }
-  const pitch = !!ENV.ALAR_PITCH_CODE && !!code && sameSecret(code, ENV.ALAR_PITCH_CODE)
+  try { const b = JSON.parse(raw); context = String(b.context || '').slice(0, 4000); code = b.code; board = b.board === true } catch { return send(res, 400, { error: 'bad json' }) }
+  const pitch = hasPitch(code)
   // On the public site a function's memory resets often, so per-person counts cannot be trusted: voice needs the pitch code there.
   if (HOSTED && !pitch && ENV.ALAR_LIVE_PUBLIC !== '1') return send(res, 403, { error: 'Talking out loud is switched on for demos only. Type to Blob instead.', limit: true })
   const today = new Date().toDateString()
@@ -110,6 +115,8 @@ async function liveToken(req, res) {
   const ip = clientIp(req)
   const mine = live.ips.get(ip) || 0
   if (live.total >= LIVE_PER_DAY * (pitch ? 2 : 1) || (!pitch && mine >= LIVE_PER_IP_DAY)) return send(res, 429, { error: 'Talking with Blob is used up for today. Type instead, or try tomorrow.', limit: true })
+  // Reserve before the first upstream await. A timeout can still represent an issued token.
+  live.total++; live.ips.set(ip, mine + 1)
   const seconds = pitch ? PITCH_SECONDS : LIVE_SECONDS
   const now = Date.now()
   const system = `You are Blob, the friendly study buddy inside Alar, talking out loud with a school student (about 11 to 16, Cambridge O Level / IGCSE). Speak like a warm, clever older friend: short natural sentences, one idea at a time, and often ask them a quick question back to check they follow. Use British English. No long lists, no reading out symbols: say "x squared", not "x caret 2". Keep each turn under about 20 seconds.${board ? ' You are on the student\'s whiteboard together. When they ask to see something, or a picture would really help (a diagram, mind map, flow chart, graph, table, worked steps, flashcards or a short quiz), call draw_on_board with a clear request saying exactly what to put there, then talk briefly while it appears. Never read a drawing out symbol by symbol. If they type to you, answer the same way.' : ''}\n${context}`
@@ -131,8 +138,7 @@ async function liveToken(req, res) {
     })
     const j = await r.json().catch(() => ({}))
     if (!r.ok || !j.name) return send(res, 503, { error: `voice HTTP ${r.status}`, limit: r.status === 429 })
-    live.total++; live.ips.set(ip, mine + 1)
-    return send(res, 200, { token: j.name, model: LIVE_MODEL, seconds, pitch })
+    return send(res, 200, { token: j.name, model: LIVE_MODEL, seconds, pitch }, { 'Cache-Control': 'no-store' })
   } catch { return send(res, 503, { error: 'voice offline' }) }
 }
 
@@ -162,8 +168,7 @@ async function viaOpenRouter({ system, messages, json, image, ocr }, model) {
   let j = null
   try { j = await r.json() } catch { /* an HTML error page from a gateway */ }
   if (!r.ok || !Array.isArray(j?.choices) || !j.choices.length || !j.choices[0]?.message) {
-    const msg = j?.error?.message || `HTTP ${r.status}`
-    throw Object.assign(new Error(msg), { limit: r.status === 402 || r.status === 429 })
+    throw Object.assign(new Error(`model HTTP ${r.status}`), { limit: r.status === 402 || r.status === 429 })
   }
   const text = j.choices[0].message.content
   if (j.choices[0].finish_reason === 'length') console.error('cut off', model, JSON.stringify(j.usage))
@@ -290,7 +295,9 @@ const parentLinks = new Map()
 const parentRate = { get: new Map(), write: new Map() }
 
 function clientIp(req) {
-  return (HOSTED && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || 'local'
+  const forwarded = req.headers['x-vercel-forwarded-for']
+  if (VERCEL && typeof forwarded === 'string' && isIP(forwarded)) return forwarded
+  return req.socket.remoteAddress || 'local'
 }
 
 function parentOverLimit(req, bucket) {
@@ -697,15 +704,21 @@ async function handle(req, res) {
     if (p !== null) req.url = `/api/${p}` // no API route takes a query; Vercel also adds its own ?path=
   }
   const pathname = (req.url || '/').split('?')[0]
+  if (pathname.startsWith('/api/') && (req.method === 'POST' || req.method === 'PUT') &&
+      req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    return send(res, 415, { error: 'application/json required' })
+  }
   if (pathname === '/api/parent' || pathname.startsWith('/api/parent/')) return handleParentApi(req, res, pathname)
   if (req.method === 'GET' && !req.url.startsWith('/api/') && fs.existsSync(DIST)) return serveApp(req, res)
   if (req.method === 'POST' && req.url === '/api/live') return liveToken(req, res)
   if (req.method === 'POST' && req.url === '/api/speak') {
     const raw = await readBody(req, res, 8000)
     if (raw === null) return
-    let text, kind
-    try { const b = JSON.parse(raw); text = String(b.text || '').slice(0, MAX_SPEAK).trim(); kind = b.kind } catch { return send(res, 400, { error: 'bad json' }) }
+    let text, kind, code
+    try { const b = JSON.parse(raw); text = String(b.text || '').slice(0, MAX_SPEAK).trim(); kind = b.kind; code = b.code } catch { return send(res, 400, { error: 'bad json' }) }
     if (!text) return send(res, 400, { error: 'no text' })
+    // Game cheers use the ElevenLabs free tier (no bill); paid OpenRouter speech on the public site needs the pitch code.
+    if (HOSTED && !hasPitch(code) && (kind !== 'game' || !EL_KEY)) return send(res, 403, { error: 'Hosted speech is for demos only.' })
     if (!OR_KEY && !EL_KEY) return send(res, 503, { error: 'voice off' })
     if (overLimit(req)) return send(res, 429, { error: 'Blob is resting: too many questions for now', limit: true })
     if (kind !== 'game' || !EL_KEY) {
@@ -717,7 +730,7 @@ async function handle(req, res) {
             body: JSON.stringify({ model, input: text, response_format: 'mp3', ...(voice ? { voice } : {}) }),
             signal: AbortSignal.timeout(30_000),
           })
-          if (!r.ok) { console.error('speech', model, r.status, (await r.text()).slice(0, 200)); continue }
+          if (!r.ok) { console.error('speech', model, r.status); continue }
           const audio = Buffer.from(await r.arrayBuffer())
           res.writeHead(200, { 'Content-Type': 'audio/mpeg' })
           return res.end(audio)
@@ -737,7 +750,7 @@ async function handle(req, res) {
       const audio = Buffer.from(await r.arrayBuffer())
       res.writeHead(200, { 'Content-Type': 'audio/mpeg' })
       return res.end(audio)
-    } catch (e) { return send(res, 503, { error: e.message }) }
+    } catch { return send(res, 503, { error: 'voice offline' }) }
   }
   // Pictures for explanations: Blob asks for one when a real image helps. About 4 cents each, so capped per day.
   if (req.method === 'POST' && req.url === '/api/image') {
@@ -764,7 +777,7 @@ async function handle(req, res) {
   try { body = JSON.parse(raw) } catch { return send(res, 400, { error: 'bad json' }) }
   if (!body || typeof body !== 'object' || typeof body.system !== 'string' || !Array.isArray(body.messages)) return send(res, 400, { error: 'need system + messages' })
   if (body.system.length > 60_000) return send(res, 413, { error: 'too large' })
-  if (body.image != null && !/^data:image\/(png|jpeg|webp);base64,/.test(body.image)) return send(res, 400, { error: 'bad image' })
+  if (body.image != null && (typeof body.image !== 'string' || !/^data:image\/(png|jpeg|webp);base64,/.test(body.image))) return send(res, 400, { error: 'bad image' })
   body.messages = body.messages
     .filter((m) => m && typeof m === 'object' && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
     .slice(-12)
@@ -774,7 +787,7 @@ async function handle(req, res) {
   try {
     send(res, 200, await think(body))
   } catch (e) {
-    send(res, 503, { error: e.message, limit: !!e.limit })
+    send(res, 503, { error: 'study service unavailable', limit: !!e.limit })
   }
 }
 

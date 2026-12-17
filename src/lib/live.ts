@@ -9,6 +9,7 @@ export type LiveEvent =
   | { kind: 'time'; left: number }
 
 const PITCH = 'alar.pitch'
+export const pitchCode = () => sessionStorage.getItem(PITCH) ?? ''
 /** "/pitch <code>" in an ask box: long sessions in this tab (the server checks the code). "/pitch off" ends it. */
 export function pitchCommand(text: string): string | null {
   const m = text.trim().match(/^\/pitch(?:\s+(.+))?$/i)
@@ -52,7 +53,7 @@ export type DrawHandler = (request: string) => string
 /** Start a conversation on the board. Throws with a plain message if Blob cannot talk now. */
 export async function startLive(context: string, on: (e: LiveEvent) => void, onDraw?: DrawHandler): Promise<LiveCall> {
   on({ kind: 'state', state: 'connecting' })
-  const r = await fetch('/api/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ context, code: sessionStorage.getItem(PITCH) ?? '', board: !!onDraw }) }).catch(() => null)
+  const r = await fetch('/api/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ context, code: pitchCode(), board: !!onDraw }) }).catch(() => null)
   const j = await r?.json().catch(() => ({})) as { token?: string; model?: string; seconds?: number; error?: string } | undefined
   if (!r?.ok || !j?.token) throw new Error(j?.error && (r?.status === 429 || r?.status === 403) ? j.error : 'Blob cannot talk right now. Try again in a moment.')
   const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
