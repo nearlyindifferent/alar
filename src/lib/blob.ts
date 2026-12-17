@@ -4,6 +4,7 @@ import { grade, predict } from './actions'
 import { normalizeTaskKind, parentWeekSummary, upcomingDeadlines } from './calendar'
 import type { AppState, QuizQuestion } from './types'
 import { cleanDrawing, svgDrawing, type Drawing } from './sketch'
+import { cleanUpdates, learn, learnerSummary } from './understanding'
 
 // ---------- prompt ----------
 const STYLE: Record<AppState['settings']['answerStyle'], string> = {
@@ -269,12 +270,17 @@ export function cleanDiagram(d: unknown): Diagram | undefined {
 export async function askBoard(question: string, board: string, subjectId?: string, chapter?: string, image?: string): Promise<BoardReply> {
   const s = getState()
   // The question plus the end of the board, so "explain more" still finds the part of the notes being talked about.
+  const known = learnerSummary(s, subjectId)
   const system = systemPrompt(s, subjectId, chapter, `${question} ${board.slice(-600)}`) + `
 You are answering on the student's freeform board (like a whiteboard), not in a chat window.
 What is already on the board:
 """${board.slice(-3000)}"""
-${image ? 'The image shows their drawing (or the part they selected). Read handwriting, sums and diagrams in it.' : ''}
-Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}, "drawing": null or {"parts": [...]}, "svg": null or string, "picture": null or string, "card": null or a card}.
+${known ? `What you know about this student from earlier boards:
+${known}
+Adapt to it: start from what they already know, and if a shaky idea matters for this question, fix it first, by name. Weave in a quick check of an idea that is due. A brand-new idea: teach it before you test it.
+` : ''}${image ? 'The image shows their drawing (or the part they selected). Read handwriting, sums and diagrams in it.' : ''}
+Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}, "drawing": null or {"parts": [...]}, "svg": null or string, "picture": null or string, "card": null or a card, "learner": []}.
+learner: what THIS exchange showed about their understanding, from real evidence only (their question, their writing or drawing, their answers, their marks): 0 to 3 of {"concept": a short name for the idea (reuse a name from the list above when it is the same idea), "state": "solid" or "shaky", "note": what they showed in under 15 words, e.g. "adds the indices instead of multiplying"}. A plain question ("what is osmosis?") shows nothing yet: give []. Never guess.
 card: the app has ready-made cards; you only write their content. When the student asks to be quizzed or tested ("quiz me", "test me", "give me questions"), give {"kind": "quiz", "questions": [...]} on what they are studying, O Level / IGCSE style. Follow what they ask for: how many questions (default 4, at most 10), how hard, which topic, multiple choice or written. Multiple choice: {"q": string, "options": [4 short strings], "answer": index 0 to 3, "why": one sentence}, one clearly correct option and three believable wrong ones (common mistakes). Written (best for maths and calculations that need working): {"q": string, "why": the worked answer in a few short steps}, with no options. When they ask for flashcards, give {"kind": "flashcards", "cards": [{"front": a term or question, "back": a short answer}]} with 6 to 10 cards. With a card, text is one short line introducing it and diagram, drawing, svg and picture are null. Otherwise card is null.
 text: under 90 words, plain words, no markdown, no LaTeX (write x^2, sqrt(x), a/b). No [n] citation numbers on the board: say "your notes say" instead. Do not talk about sources being empty or missing; just teach.
 diagram: you are a visual tutor, so draw one whenever the answer has steps, a process, a cycle, cause and effect, a comparison, a classification or parts of something (most explanations do). Use null only for a single fact, a yes/no, a greeting or one short sum. Nodes are short labels (under 5 words) in reading order; edges show the order or the link, with a 1 to 3 word label when it helps ("leads to", "needs", "then"). Even when you teach with a guiding question instead of the full answer, still draw the diagram: it is the hint. At most 6 nodes. The text then explains the diagram in words; do not repeat every label.
@@ -291,6 +297,7 @@ picture: a generated illustration, which is costly. Leave it null unless the stu
     const r = await callBrain(system, [{ role: 'user', content: question }], true, false, image, false, false, false, draw)
     try {
       const j = (aiJson(r.text) ?? {}) as Record<string, unknown>
+      learn(subjectId, chapter, cleanUpdates(j.learner))
       if (typeof j.text === 'string') {
         const drawing = (typeof j.svg === 'string' ? svgDrawing(j.svg) : undefined) ?? cleanDrawing(j.drawing)
         const picture = typeof j.picture === 'string' && j.picture.trim() ? j.picture.trim().slice(0, 300) : undefined

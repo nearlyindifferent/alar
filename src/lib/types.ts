@@ -99,6 +99,18 @@ export interface JourneyLevelProgress {
   attempts: number
 }
 
+/** One idea the student has shown Blob they understand (solid) or not yet (shaky). */
+export interface Understanding {
+  subjectId: string
+  chapter?: string
+  concept: string // short name, e.g. "multiplying indices"
+  state: 'solid' | 'shaky'
+  note: string // what they showed, e.g. "adds the indices instead of multiplying"
+  streak: number // times in a row it held up
+  at: number
+  due: number // when Blob should check it again
+}
+
 export interface ChapterJourney {
   subjectId: string
   chapter?: string // undefined means "All notes"
@@ -121,6 +133,7 @@ export interface AppState {
   focusLog: { subjectId: string | null; minutes: number; at: number; planned?: number; completed?: boolean }[] // focus sessions: real minutes studied
   archive: ArchivedItem[]
   journeys: Record<string, ChapterJourney>
+  understanding?: Understanding[] // Blob's map of what the student understands (lib/understanding.ts)
   xp: number
   rating: number
   lastRatingDelta?: number

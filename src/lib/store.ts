@@ -22,6 +22,7 @@ function load(): AppState {
           marks: Array.isArray(s.marks) ? s.marks : [],
           focusLog: Array.isArray(s.focusLog) ? s.focusLog : [],
           archive: Array.isArray(s.archive) ? s.archive.filter((a) => a.archivedAt > cutoff) : [],
+          understanding: Array.isArray(s.understanding) ? s.understanding : [],
           journeys: s.journeys && typeof s.journeys === 'object' ? s.journeys : {},
           xp: typeof s.xp === 'number' && Number.isFinite(s.xp) ? s.xp : 0,
           rating: typeof s.rating === 'number' && Number.isFinite(s.rating) ? s.rating : 800,
