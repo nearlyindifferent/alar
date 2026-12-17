@@ -29,6 +29,7 @@ import { Parent } from './Parent'
 import { cardTier, overallFromRating } from '../lib/profile'
 import '../styles/game.css'
 import '../styles/shell.css'
+import { BlobJob } from '../components/BlobJob'
 
 const Draw = lazy(() => import('./Draw'))
 
@@ -270,7 +271,15 @@ export function Home() {
   }
 
   const noteView = (n: Source, main: boolean) => (
-    n.kind === 'text' ? (
+    n.doc ? (
+      <div className="note-board" key={n.id}>
+        <div className="note-head">
+          <span className="note-sub">{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</span>
+          <h1 className="note-title">{n.title}</h1>
+        </div>
+        <iframe className="note-doc" src={n.doc + '#view=FitH'} title={n.title} />
+      </div>
+    ) : n.kind === 'text' ? (
       <div className="note-board" key={n.id} ref={main ? fitBoard : undefined}>
         <div className="note-head">
           <span className="note-sub">{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</span>
@@ -300,6 +309,7 @@ export function Home() {
         onOpen={(id, row) => openSource(row, () => openNote(id), s.sources.some(n => n.id === id && n.kind === 'text'))}
         onBack={back} onHide={hidePanel} />}
 
+      <BlobJob />
       <main className="ws-main"
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
         onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void takeFile(e.dataTransfer.files[0]) } }}>

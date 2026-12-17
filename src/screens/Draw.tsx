@@ -12,6 +12,7 @@ import { askBoard, makePicture, type Card, type Diagram } from '../lib/blob'
 import { drawingSkeleton, flowLevels, INKS, type Drawing } from '../lib/sketch'
 import { setState, uid, useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
+import { planChapters, wantsChapters } from '../lib/organise'
 import { logFocus } from '../lib/actions'
 import { answerXp } from '../lib/journey'
 import { canListen, listen, say } from '../lib/voice'
@@ -284,6 +285,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const ask = async (question: string, spoken = false) => {
     const a = api.current
     if (!a || !question.trim() || running.current) return
+    if (wantsChapters(question)) { setQ(''); void planChapters(note.subjectId); return } // a job across the notes, not an answer on this board
     running.current = true // a ref, not state, so a double tap can't start two answers on the same spot
     setQ(''); setBusy(true); setMarkError('')
     const all = a.getSceneElements().filter((e) => !e.isDeleted)

@@ -21,8 +21,8 @@ export function addNote(subjectId: string, chapter?: string): string {
 }
 
 /** A file the student added (PDF, photo or text), already read into text. */
-export function addSource(subjectId: string, f: { title: string; kind: 'pdf' | 'text'; text: string }, chapter?: string): string {
-  const n: Source = { id: uid(), subjectId, title: f.title, kind: f.kind, text: f.text, addedAt: Date.now(), chapter }
+export function addSource(subjectId: string, f: { title: string; kind: 'pdf' | 'text'; text: string; doc?: string }, chapter?: string): string {
+  const n: Source = { id: uid(), subjectId, title: f.title, kind: f.kind, text: f.text, addedAt: Date.now(), chapter, ...(f.doc ? { doc: f.doc } : {}) }
   setState((s) => ({ ...s, sources: [...s.sources, n] }))
   return n.id
 }

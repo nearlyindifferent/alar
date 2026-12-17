@@ -81,7 +81,7 @@ export class BrainDown extends Error {
   limit = false
 }
 
-async function callBrain(system: string, messages: { role: string; content: string }[], json = false, slow = false, image?: string, quiz = false, free = false, ocr = false, draw = false) {
+export async function callBrain(system: string, messages: { role: string; content: string }[], json = false, slow = false, image?: string, quiz = false, free = false, ocr = false, draw = false) {
   const r = await fetch('/api/blob', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
