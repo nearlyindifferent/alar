@@ -14,3 +14,29 @@ test('a plan keeps only real notes, each in one chapter', () => {
   expect(cleanPlan(raw, ['a', 'b', 'c', 'd'])).toEqual({ chapters: [{ name: 'Algebra', ids: ['a', 'b'] }, { name: 'Geometry', ids: ['c'] }] })
   expect(cleanPlan('nonsense', ['a'])).toEqual({ chapters: [] })
 })
+
+import { cleanEvents, wantsCalendar } from './organise'
+
+test('Blob hears exam dates for the calendar, but not a quiz request', () => {
+  expect(wantsCalendar('hey Blob, my maths exam is on Monday and physics test on the 22nd')).toBe(true)
+  expect(wantsCalendar('I have chemistry homework due tomorrow')).toBe(true)
+  expect(wantsCalendar('plan my revision')).toBe(true)
+  expect(wantsCalendar('test me on this')).toBe(false)
+  expect(wantsCalendar('what comes up in the exam about osmosis')).toBe(false)
+})
+
+test('calendar events keep only real subjects, dates and chapters', () => {
+  const now = new Date(2026, 11, 17, 12).getTime()
+  const subjects = [{ id: 'm', chapters: ['Algebra'] }, { id: 'p', chapters: [] }]
+  const raw = { events: [
+    { subjectId: 'm', title: 'Maths exam', kind: 'exam', date: '2026-12-21', chapters: ['Algebra', 'Made up'] },
+    { subjectId: 'nope', title: 'Test', kind: 'test', date: '2026-12-22' },
+    { subjectId: 'p', title: 'Old', kind: 'test', date: '2025-01-01' },
+    { subjectId: 'p', title: 'Bad date', kind: 'test', date: 'Monday' },
+  ] }
+  const ev = cleanEvents(raw, subjects, 'p', now)
+  expect(ev).toEqual([
+    { subjectId: 'm', title: 'Maths exam', kind: 'exam', due: new Date(2026, 11, 21, 9).getTime(), chapters: ['Algebra'] },
+    { subjectId: 'p', title: 'Test', kind: 'test', due: new Date(2026, 11, 22, 9).getTime() },
+  ])
+})

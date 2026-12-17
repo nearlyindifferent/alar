@@ -218,7 +218,7 @@ export interface Diagram { nodes: { id: string; label: string }[]; edges: { from
 /** options and answer: a multiple-choice question (4 options, answer 0-3). Without them it is a written question and why is the worked answer. */
 export type CardQuestion = { q: string; options?: string[]; answer?: number; why: string }
 export type Card = { kind: 'quiz'; questions: CardQuestion[] } | { kind: 'flashcards'; cards: { front: string; back: string }[] }
-export interface BoardReply { text: string; diagram?: Diagram; drawing?: Drawing; picture?: string; card?: Card; brain: 'openrouter' | 'codex' | 'rules' }
+export interface BoardReply { title?: string; text: string; diagram?: Diagram; drawing?: Drawing; picture?: string; card?: Card; brain: 'openrouter' | 'codex' | 'rules' }
 
 /** The same question with its options in a random order (AI models tend to put the right answer first). */
 const shuffled = (x: CardQuestion): CardQuestion => {
@@ -267,7 +267,7 @@ export function cleanDiagram(d: unknown): Diagram | undefined {
 
 /** Ask Blob on a board. board: the text already on the board (earlier questions and answers included), so the
  * board itself is the chat history. image: the drawing, or just the part the student selected. */
-export async function askBoard(question: string, board: string, subjectId?: string, chapter?: string, image?: string): Promise<BoardReply> {
+export async function askBoard(question: string, board: string, subjectId?: string, chapter?: string, image?: string, nameIt = false): Promise<BoardReply> {
   const s = getState()
   // The question plus the end of the board, so "explain more" still finds the part of the notes being talked about.
   const known = learnerSummary(s, subjectId)
@@ -279,7 +279,7 @@ ${known ? `What you know about this student from earlier boards:
 ${known}
 Adapt to it: start from what they already know, and if a shaky idea matters for this question, fix it first, by name. Weave in a quick check of an idea that is due. A brand-new idea: teach it before you test it.
 ` : ''}${image ? 'The image shows their drawing (or the part they selected). Read handwriting, sums and diagrams in it.' : ''}
-Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}, "drawing": null or {"parts": [...]}, "svg": null or string, "picture": null or string, "card": null or a card, "learner": []}.
+Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}, "drawing": null or {"parts": [...]}, "svg": null or string, "picture": null or string, "card": null or a card, "learner": []${nameIt ? ', "title": string' : ''}}.${nameIt ? '\ntitle: a 2 to 5 word name for this board\'s topic, like a notebook page heading (e.g. "Quadratic equations", "Rules of indices"). No question mark.' : ''}
 learner: what THIS exchange showed about their understanding, from real evidence only (their question, their writing or drawing, their answers, their marks): 0 to 3 of {"concept": a short name for the idea (reuse a name from the list above when it is the same idea), "state": "solid" or "shaky", "note": what they showed in under 15 words, e.g. "adds the indices instead of multiplying"}. A plain question ("what is osmosis?") shows nothing yet: give []. Never guess.
 card: the app has ready-made cards; you only write their content. When the student asks to be quizzed or tested ("quiz me", "test me", "give me questions"), give {"kind": "quiz", "questions": [...]} on what they are studying, O Level / IGCSE style. Follow what they ask for: how many questions (default 4, at most 10), how hard, which topic, multiple choice or written. Multiple choice: {"q": string, "options": [4 short strings], "answer": index 0 to 3, "why": one sentence}, one clearly correct option and three believable wrong ones (common mistakes). Written (best for maths and calculations that need working): {"q": string, "why": the worked answer in a few short steps}, with no options. When they ask for flashcards, give {"kind": "flashcards", "cards": [{"front": a term or question, "back": a short answer}]} with 6 to 10 cards. With a card, text is one short line introducing it and diagram, drawing, svg and picture are null. Otherwise card is null.
 text: under 90 words, plain words, no markdown, no LaTeX (write x^2, sqrt(x), a/b). No [n] citation numbers on the board: say "your notes say" instead. Do not talk about sources being empty or missing; just teach.
@@ -298,12 +298,13 @@ picture: a generated illustration, which is costly. Leave it null unless the stu
     try {
       const j = (aiJson(r.text) ?? {}) as Record<string, unknown>
       learn(subjectId, chapter, cleanUpdates(j.learner))
+      const title = nameIt && typeof j.title === 'string' && j.title.trim() ? { title: j.title.trim().replace(/[?.]+$/, '').slice(0, 48) } : {}
       if (typeof j.text === 'string') {
         const drawing = (typeof j.svg === 'string' ? svgDrawing(j.svg) : undefined) ?? cleanDrawing(j.drawing)
         const picture = typeof j.picture === 'string' && j.picture.trim() ? j.picture.trim().slice(0, 300) : undefined
         const card = cleanCard(j.card)
-        if (card) return { text: j.text, card: card.kind === 'quiz' ? { kind: 'quiz', questions: card.questions.map(shuffled) } : card, brain: r.brain }
-        return { text: j.text, ...(drawing ? { drawing } : { diagram: cleanDiagram(j.diagram) }), ...(picture ? { picture } : {}), brain: r.brain }
+        if (card) return { ...title, text: j.text, card: card.kind === 'quiz' ? { kind: 'quiz', questions: card.questions.map(shuffled) } : card, brain: r.brain }
+        return { ...title, text: j.text, ...(drawing ? { drawing } : { diagram: cleanDiagram(j.diagram) }), ...(picture ? { picture } : {}), brain: r.brain }
       }
     } catch {
       // Not JSON, or cut off part way: keep just the words if they are there.

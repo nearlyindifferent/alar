@@ -31,6 +31,7 @@ import { cardTier, overallFromRating } from '../lib/profile'
 import '../styles/game.css'
 import '../styles/shell.css'
 import { BlobJob } from '../components/BlobJob'
+import { planCalendar, planChapters, wantsCalendar, wantsChapters } from '../lib/organise'
 
 const Draw = lazy(() => import('./Draw'))
 
@@ -223,7 +224,7 @@ export function Home() {
       </button>
     </div>
   )
-  if (!sub) return grid
+  if (!sub) return <>{grid}<BlobJob /></>
 
   const note = s.sources.find((x) => x.id === open && x.subjectId === sub.id)
   const subTabs = tabs.filter((id) => s.sources.some((x) => x.id === id && x.subjectId === sub.id))
@@ -242,7 +243,13 @@ export function Home() {
     if (open === id) setOpen(rest[subTabs.indexOf(id) - 1] ?? rest[0] ?? null)
   }
   // Asking from the middle starts a new board named after the question; Blob answers on it.
-  const newBoard = (q: string, spoken = false, focus?: number) => enterBoard(() => {
+  const newBoard = (q: string, spoken = false, focus?: number) => {
+    // Jobs (dates for the calendar, sorting notes) go to Blob's panel instead of a new board.
+    if (!focus && wantsCalendar(q)) return void planCalendar(q, sub.id)
+    if (!focus && wantsChapters(q)) return void planChapters(sub.id)
+    startBoard(q, spoken, focus)
+  }
+  const startBoard = (q: string, spoken = false, focus?: number) => enterBoard(() => {
     const id = addNote(sub.id)
     if (q) updateNote(id, { title: q.length > 48 ? q.slice(0, 47).trimEnd() + '…' : q })
     setFirstAsk({ id, q, spoken, focus })
@@ -285,7 +292,7 @@ export function Home() {
       <div className="note-board" key={n.id} ref={main ? fitBoard : undefined}>
         <div className="note-head">
           <span className="note-sub">{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</span>
-          <input className="note-title" value={n.title} onChange={(e) => updateNote(n.id, { title: e.target.value })} aria-label="Board title" />
+          <input className="note-title" value={n.title} onChange={(e) => updateNote(n.id, { title: e.target.value, autoTitle: undefined })} aria-label="Board title" />
           {n.original && <button type="button" className="note-original" onClick={() => void openFile(n.id)}>View original</button>}
         </div>
         <Suspense fallback={<div className="draw" />}>
@@ -311,7 +318,6 @@ export function Home() {
         onOpen={(id, row) => openSource(row, () => openNote(id), s.sources.some(n => n.id === id && n.kind === 'text'))}
         onBack={back} onHide={hidePanel} />}
 
-      <BlobJob />
       <main className="ws-main"
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
         onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void takeFile(e.dataTransfer.files[0]) } }}>
@@ -393,7 +399,7 @@ export function Home() {
       )}
     </div>
   )
-  return <>{grid}{workspace}</>
+  return <>{grid}{workspace}<BlobJob /></>
 }
 
 /** Opening a subject: Blob waits in the middle. Asking starts a new board with Blob's answer written on it. */

@@ -12,7 +12,7 @@ import { askBoard, makePicture, type Card, type Diagram } from '../lib/blob'
 import { drawingSkeleton, flowLevels, INKS, type Drawing } from '../lib/sketch'
 import { setState, uid, useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
-import { planChapters, wantsChapters } from '../lib/organise'
+import { planCalendar, planChapters, wantsCalendar, wantsChapters } from '../lib/organise'
 import { logFocus } from '../lib/actions'
 import { answerXp } from '../lib/journey'
 import { canListen, listen, say } from '../lib/voice'
@@ -285,7 +285,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const ask = async (question: string, spoken = false) => {
     const a = api.current
     if (!a || !question.trim() || running.current) return
-    if (wantsChapters(question)) { setQ(''); void planChapters(note.subjectId); return } // a job across the notes, not an answer on this board
+    // Jobs across the app go to Blob's panel, not onto this board.
+    if (wantsCalendar(question)) { setQ(''); void planCalendar(question, note.subjectId); return }
+    if (wantsChapters(question)) { setQ(''); void planChapters(note.subjectId); return }
     running.current = true // a ref, not state, so a double tap can't start two answers on the same spot
     setQ(''); setBusy(true); setMarkError('')
     const all = a.getSceneElements().filter((e) => !e.isDeleted)
@@ -297,7 +299,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     const x = sel.length ? Math.max(...sel.map((e) => e.x + e.width)) + 80 : left
     const y0 = sel.length ? Math.min(...sel.map((e) => e.y)) : all.length ? Math.max(...all.map((e) => e.y + e.height)) + 60 : 0
     await handFont(question) // text is measured when it is made: measure with the real hand-drawn font, or lines get cut off
-    let you = lock(fit(convertToExcalidrawElements([{ type: 'text', x, y: y0, text: wrap('You: ' + question.trim(), 56).join('\n'), fontSize: 16, strokeColor: YOU_INK }] as never)))
+    let you = lock(fit(convertToExcalidrawElements([{ type: 'text', x, y: y0, text: wrap('You: ' + plainMaths(question.trim()), 56).join('\n'), fontSize: 16, strokeColor: YOU_INK }] as never)))
     const dyYou = drop(you, a.getSceneElements())
     if (dyYou) you = you.map((e) => newElementWith(e, { y: e.y + dyYou }))
     a.updateScene({ elements: [...a.getSceneElements(), ...you] })
@@ -305,7 +307,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     const y = you[0].y + you[0].height + 18
     motion.think(a, x, y)
     try {
-      const reply = await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus))
+      const reply = await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus), !!note.autoTitle)
+      if (reply.title && note.autoTitle) updateNote(note.id, { title: reply.title, autoTitle: undefined }) // named once, at the start
       const quiz = reply.card?.kind === 'quiz' ? reply.card.questions : null
       const content = quiz
         ? 'Quiz: 0123456789 questions ABCD) Your working ' + quiz.map(q => [q.q, ...(q.options ?? [])].join(' ')).join(' ')

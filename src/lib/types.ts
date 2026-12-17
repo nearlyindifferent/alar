@@ -21,6 +21,7 @@ export interface Source {
   scene?: string // Excalidraw drawing (JSON of its elements)
   files?: Record<string, string> // pictures on the board: file id -> JPEG data URL
   reading?: { done: number; total: number } // a file still being read in the background: pages done of total
+  autoTitle?: boolean // named from the first question for now; Blob gives it a proper topic name once, with its first answer
   doc?: string // a ready document (a sample note PDF in public/library) shown as it is, instead of a board
   original?: string // MIME type of the original file, kept in IndexedDB (lib/files.ts) for View original
 }

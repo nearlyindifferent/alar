@@ -15,7 +15,7 @@ export function addChapter(subjectId: string, name: string) {
 }
 
 export function addNote(subjectId: string, chapter?: string): string {
-  const n: Source = { id: uid(), subjectId, title: 'Untitled note', kind: 'text', text: '', addedAt: Date.now(), chapter }
+  const n: Source = { id: uid(), subjectId, title: 'Untitled note', kind: 'text', text: '', addedAt: Date.now(), chapter, autoTitle: true }
   setState((s) => ({ ...s, sources: [...s.sources, n] }))
   return n.id
 }
@@ -27,7 +27,7 @@ export function addSource(subjectId: string, f: { title: string; kind: 'pdf' | '
   return n.id
 }
 
-export function updateNote(id: string, patch: Partial<Pick<Source, 'title' | 'text' | 'chapter' | 'scene' | 'files' | 'reading' | 'original'>>) {
+export function updateNote(id: string, patch: Partial<Pick<Source, 'title' | 'text' | 'chapter' | 'scene' | 'files' | 'reading' | 'original' | 'autoTitle'>>) {
   setState((s) => ({ ...s, sources: s.sources.map((x) => (x.id === id ? { ...x, ...patch } : x)) }))
 }
 
