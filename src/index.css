@@ -858,16 +858,9 @@ html[data-focus] .ws-main { margin: 0; border-radius: 0; box-shadow: none; }
 .note-doc { flex: 1; width: 100%; border: 0; border-top: 1px solid rgb(0 0 0 / 0.08); }
 .note-head h1.note-title { margin: 0; }
 
-/* Blob's control panel for jobs (sorting notes into chapters): flat, neutral, beside the board. */
-.blob-job { position: fixed; right: 28px; bottom: 104px; z-index: 30; width: min(360px, calc(100% - 32px)); max-height: calc(100% - 140px); overflow-y: auto; padding: 14px 18px 16px; background: #fff; border: 1px solid rgb(0 0 0 / 0.12); border-radius: 20px; font-size: 14px; }
-.blob-job p { margin: 8px 0; color: var(--ink); }
-.blob-job-head { display: flex; align-items: center; gap: 8px; }
-.blob-job-head span { color: var(--ink-2); font-size: 12.5px; }
-.blob-job-x { margin-left: auto; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--ink-2); cursor: pointer; }
-.blob-job-plan { margin: 6px 0 12px; padding-left: 20px; }
-.blob-job-plan li { margin: 6px 0; }
-.blob-job-plan span { display: block; color: var(--ink-2); font-size: 12.5px; }
-.blob-job-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.blob-job-actions button { padding: 7px 14px; border: 1px solid rgb(0 0 0 / 0.12); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; }
-.blob-job-actions button:hover { border-color: var(--ink); }
-.blob-job-actions .blob-job-go { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+/* Approve / Not now / Undo on Blob's plan card on the board. Flat, neutral, black for the main action. */
+.job-actions { position: absolute; z-index: 4; display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-2); }
+.job-actions button { padding: 7px 14px; border: 1px solid rgb(0 0 0 / 0.14); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.job-actions button:hover { border-color: var(--ink); }
+.job-actions .job-go { background: var(--ink); color: #fff; border-color: var(--ink); }

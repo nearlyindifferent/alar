@@ -1,6 +1,6 @@
-// Blob's agentic jobs. Blob reads, proposes a plan, the student sees it in Blob's panel and says yes (or not now),
-// and it can be undone. Jobs: sort the notes into chapters; put exams and homework on the calendar.
-import { useSyncExternalStore } from 'react'
+// Blob's agentic jobs, done like a chat agent asking permission: Blob writes its plan on the board as a card,
+// the student approves it there (or not), and it can be undone. Jobs: sort the notes into chapters; put exams
+// and homework on the calendar. The card keeps everything it needs, so it still works after a reload.
 import { aiJson, callBrain } from './blob'
 import { addCalendarTask, parseTask, removeTask } from './actions'
 import { isAssessmentKind, normalizeTaskKind, planBlobSessions } from './calendar'
@@ -10,13 +10,8 @@ import type { TaskKind } from './types'
 
 export interface Plan { chapters: { name: string; ids: string[] }[] }
 export interface CalEvent { subjectId: string; title: string; kind: TaskKind; due: number; chapters?: string[] }
-type What = 'chapters' | 'calendar'
-export type Job =
-  | { step: 'thinking'; what: What; subjectId: string; label: string }
-  | { step: 'plan'; what: 'chapters'; subjectId: string; plan: Plan }
-  | { step: 'plan'; what: 'calendar'; subjectId: string; events: CalEvent[]; ask: string }
-  | { step: 'done'; what: What; subjectId: string; message: string; undo: () => void }
-  | { step: 'error'; what: What; subjectId: string; message: string }
+export type Proposal = { what: 'chapters'; plan: Plan } | { what: 'calendar'; events: CalEvent[] }
+export type ChapterUndo = { chapters: string[]; was: Record<string, string | null> }
 
 /** "sort my notes into chapters", "organise my resources", "group these sources by topic" */
 export const wantsChapters = (q: string) =>
@@ -67,50 +62,40 @@ export function cleanEvents(raw: unknown, subjects: { id: string; chapters: stri
 /** Study sessions Blob adds before an event (the same rules the calendar uses). */
 export const sessionsFor = (e: CalEvent) => (isAssessmentKind(e.kind) ? planBlobSessions({ id: 'x', subjectId: e.subjectId, title: e.title, kind: e.kind, due: e.due, done: false, blob: true }).length : 0)
 
-let job: Job | null = null
-const subs = new Set<() => void>()
-const set = (j: Job | null) => { job = j; subs.forEach((f) => f()) }
-export const useJob = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => job)
-export const closeJob = () => set(null)
-const still = (what: What, subjectId: string) => job?.step === 'thinking' && job.what === what && job.subjectId === subjectId // not closed while Blob thought
-
-export async function planChapters(subjectId: string) {
+/** Blob reads the subject's notes and proposes chapters. A string is Blob's reason it cannot. */
+export async function proposeChapters(subjectId: string): Promise<Proposal | string> {
   const s = getState()
   const subject = s.subjects.find((x) => x.id === subjectId)?.name ?? ''
   const notes = s.sources.filter((x) => x.subjectId === subjectId)
-  if (notes.length < 2) return set({ step: 'error', what: 'chapters', subjectId, message: 'Add a few notes first, then I can sort them into chapters.' })
-  set({ step: 'thinking', what: 'chapters', subjectId, label: `Reading your ${notes.length} notes...` })
+  if (notes.length < 2) return 'Add a few notes first, then I can sort them into chapters.'
   const list = notes.map((n) => `id ${n.id}: ${n.title}\n${n.text.replace(/\s+/g, ' ').slice(0, 300)}`).join('\n\n')
   try {
     const r = await callBrain(
       'You sort a student\'s notes into chapters, like a textbook\'s table of contents. Group notes on the same topic; use 2 to 8 chapters with short school-style names (e.g. "Algebra", "Forces and motion"), in the order they are usually taught. Every note goes in exactly one chapter. Reply with ONLY JSON: {"chapters": [{"name": string, "ids": [note ids]}]}',
       [{ role: 'user', content: `Subject: ${subject}\n\nNotes:\n${list}` }], true)
     const plan = cleanPlan(aiJson(r.text), notes.map((n) => n.id))
-    if (!still('chapters', subjectId)) return
-    set(plan.chapters.length ? { step: 'plan', what: 'chapters', subjectId, plan } : { step: 'error', what: 'chapters', subjectId, message: 'I could not find a good way to sort these. Try again in a moment.' })
-  } catch {
-    if (still('chapters', subjectId)) set({ step: 'error', what: 'chapters', subjectId, message: 'I need the internet to read your notes for this. Try again when you are online.' })
-  }
+    return plan.chapters.length ? { what: 'chapters', plan } : 'I could not find a good way to sort these. Ask me again in a moment.'
+  } catch { return 'I need the internet to read your notes for this. Ask me again when you are online.' }
 }
 
-export function applyPlan(subjectId: string, plan: Plan) {
+export function applyPlan(subjectId: string, plan: Plan): ChapterUndo {
   const s = getState()
-  const chapters = s.subjects.find((x) => x.id === subjectId)?.chapters ?? []
   const to = new Map(plan.chapters.flatMap((c) => c.ids.map((id) => [id, c.name] as const)))
-  const was = new Map(s.sources.filter((n) => to.has(n.id)).map((n) => [n.id, n.chapter]))
+  const undo: ChapterUndo = { chapters: s.subjects.find((x) => x.id === subjectId)?.chapters ?? [], was: Object.fromEntries(s.sources.filter((n) => to.has(n.id)).map((n) => [n.id, n.chapter ?? null])) }
   setState((st) => ({
     ...st,
     subjects: st.subjects.map((x) => (x.id === subjectId ? { ...x, chapters: [...new Set([...(x.chapters ?? []), ...plan.chapters.map((c) => c.name)])] } : x)),
     sources: st.sources.map((n) => (to.has(n.id) ? { ...n, chapter: to.get(n.id) } : n)),
   }))
-  set({
-    step: 'done', what: 'chapters', subjectId, message: `Done. Your notes are in ${plan.chapters.length} chapters.`,
-    undo: () => setState((st) => ({
-      ...st,
-      subjects: st.subjects.map((x) => (x.id === subjectId ? { ...x, chapters } : x)),
-      sources: st.sources.map((n) => (was.has(n.id) ? { ...n, chapter: was.get(n.id) } : n)),
-    })),
-  })
+  return undo
+}
+
+export function undoPlan(subjectId: string, u: ChapterUndo) {
+  setState((st) => ({
+    ...st,
+    subjects: st.subjects.map((x) => (x.id === subjectId ? { ...x, chapters: u.chapters } : x)),
+    sources: st.sources.map((n) => (n.id in u.was ? { ...n, chapter: u.was[n.id] ?? undefined } : n)),
+  }))
 }
 
 /** Offline: each part of "maths exam on Monday and physics test on Friday" read by the calendar's own date reader. */
@@ -122,29 +107,21 @@ function eventsByRules(ask: string, subjectId: string): CalEvent[] {
   })
 }
 
-export async function planCalendar(ask: string, subjectId: string) {
-  set({ step: 'thinking', what: 'calendar', subjectId, label: 'Reading your dates...' })
+/** Blob reads the dates the student said and proposes calendar entries. A string is Blob's reason it cannot. */
+export async function proposeCalendar(ask: string, subjectId: string): Promise<Proposal | string> {
   const s = getState()
   const subjects = s.subjects.map((x) => ({ id: x.id, name: x.name, chapters: chaptersOf(x.id, s) }))
   const today = new Date()
-  let events: CalEvent[] = []
+  let events: CalEvent[]
   try {
     const r = await callBrain(
       `You put a student's exams, tests and homework on their calendar. Today is ${today.toDateString()} (${today.toISOString().slice(0, 10)}). Work out each real date ("next Monday", "the 22nd", "in two weeks"). Their subjects (id: name, chapters): ${subjects.map((x) => `${x.id}: ${x.name}${x.chapters.length ? ` (${x.chapters.join(', ')})` : ''}`).join('; ')}. The subject they are in now is ${subjectId}. Reply with ONLY JSON: {"events": [{"subjectId": one of the ids, "title": short, e.g. "Maths exam", "kind": "test" | "exam" | "halfyearly" | "homework", "date": "YYYY-MM-DD", "chapters": [chapter names from the list it covers, or []]}]}. Only what they said; no made-up events. [] if there is no date.`,
       [{ role: 'user', content: ask }], true)
     events = cleanEvents(aiJson(r.text), subjects, subjectId)
   } catch { events = eventsByRules(ask, subjectId) }
-  if (!still('calendar', subjectId)) return
-  set(events.length ? { step: 'plan', what: 'calendar', subjectId, events, ask }
-    : { step: 'error', what: 'calendar', subjectId, message: 'I could not find a date in that. Try "my maths exam is on Monday the 22nd".' })
+  return events.length ? { what: 'calendar', events } : 'I could not find a date in that. Try "my maths exam is on Monday the 22nd".'
 }
 
-export function applyEvents(subjectId: string, events: CalEvent[]) {
-  const ids = events.flatMap((e) => addCalendarTask({ ...e, blob: isAssessmentKind(e.kind) })?.id ?? [])
-  const sessions = events.reduce((n, e) => n + sessionsFor(e), 0)
-  set({
-    step: 'done', what: 'calendar', subjectId,
-    message: `Done. ${ids.length === 1 ? 'It is' : `${ids.length} dates are`} on your calendar${sessions ? `, with ${sessions} study sessions before ${ids.length === 1 ? 'it' : 'them'}` : ''}.`,
-    undo: () => ids.forEach(removeTask),
-  })
-}
+/** Adds the events (with Blob's study sessions before exams) and returns their ids, for undo. */
+export const applyEvents = (events: CalEvent[]) => events.flatMap((e) => addCalendarTask({ ...e, blob: isAssessmentKind(e.kind) })?.id ?? [])
+export const undoEvents = (ids: string[]) => ids.forEach(removeTask)

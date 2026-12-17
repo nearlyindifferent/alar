@@ -30,8 +30,6 @@ import { Parent } from './Parent'
 import { cardTier, overallFromRating } from '../lib/profile'
 import '../styles/game.css'
 import '../styles/shell.css'
-import { BlobJob } from '../components/BlobJob'
-import { planCalendar, planChapters, wantsCalendar, wantsChapters } from '../lib/organise'
 
 const Draw = lazy(() => import('./Draw'))
 
@@ -224,7 +222,7 @@ export function Home() {
       </button>
     </div>
   )
-  if (!sub) return <>{grid}<BlobJob /></>
+  if (!sub) return grid
 
   const note = s.sources.find((x) => x.id === open && x.subjectId === sub.id)
   const subTabs = tabs.filter((id) => s.sources.some((x) => x.id === id && x.subjectId === sub.id))
@@ -243,13 +241,7 @@ export function Home() {
     if (open === id) setOpen(rest[subTabs.indexOf(id) - 1] ?? rest[0] ?? null)
   }
   // Asking from the middle starts a new board named after the question; Blob answers on it.
-  const newBoard = (q: string, spoken = false, focus?: number) => {
-    // Jobs (dates for the calendar, sorting notes) go to Blob's panel instead of a new board.
-    if (!focus && wantsCalendar(q)) return void planCalendar(q, sub.id)
-    if (!focus && wantsChapters(q)) return void planChapters(sub.id)
-    startBoard(q, spoken, focus)
-  }
-  const startBoard = (q: string, spoken = false, focus?: number) => enterBoard(() => {
+  const newBoard = (q: string, spoken = false, focus?: number) => enterBoard(() => {
     const id = addNote(sub.id)
     if (q) updateNote(id, { title: q.length > 48 ? q.slice(0, 47).trimEnd() + '…' : q })
     setFirstAsk({ id, q, spoken, focus })
@@ -399,7 +391,7 @@ export function Home() {
       )}
     </div>
   )
-  return <>{grid}{workspace}<BlobJob /></>
+  return <>{grid}{workspace}</>
 }
 
 /** Opening a subject: Blob waits in the middle. Asking starts a new board with Blob's answer written on it. */

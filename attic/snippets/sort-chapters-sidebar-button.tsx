@@ -1,0 +1,1 @@
+{allNotes.length > 1 && <button type="button" className="src-library-toggle" onClick={() => void planChapters(subjectId)}>Ask Blob to sort into chapters</button>}  // SubjectPage sidebar; replaced by asking Blob on a board

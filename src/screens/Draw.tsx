@@ -12,7 +12,8 @@ import { askBoard, makePicture, type Card, type Diagram } from '../lib/blob'
 import { drawingSkeleton, flowLevels, INKS, type Drawing } from '../lib/sketch'
 import { setState, uid, useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
-import { planCalendar, planChapters, wantsCalendar, wantsChapters } from '../lib/organise'
+import { proposeCalendar, proposeChapters, wantsCalendar, wantsChapters } from '../lib/organise'
+import { actOnJob, jobButtons, jobElements, jobStatus, proposalLines, type JobData } from '../lib/boardJob'
 import { logFocus } from '../lib/actions'
 import { answerXp } from '../lib/journey'
 import { canListen, listen, say } from '../lib/voice'
@@ -234,6 +235,15 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const [study, setStudy] = useState<Extract<Card, { kind: 'flashcards' }> | null>(null)
   const [locks, setLocks] = useState<ReturnType<typeof quizButtons>>([])
   const [markError, setMarkError] = useState('')
+  const [jobs, setJobs] = useState<ReturnType<typeof jobButtons>>([])
+  // Approve, Not now or Undo on a plan card. Kept out of the board's undo history: the calendar change is real.
+  const actJob = (id: string, act: 'approve' | 'decline' | 'undo') => {
+    const a = api.current
+    const box = a?.getSceneElements().find((e) => e.id === id)
+    if (!a || !box?.customData?.jobId) return
+    const data = actOnJob(box.customData as JobData, act)
+    a.updateScene({ elements: a.getSceneElements().map((e) => (e.id === id ? newElementWith(e, { customData: data }) : e)), captureUpdate: CaptureUpdateAction.NEVER })
+  }
   const toggleQuiz = (id: string) => {
     const a = api.current
     if (!a) return
@@ -285,9 +295,6 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const ask = async (question: string, spoken = false) => {
     const a = api.current
     if (!a || !question.trim() || running.current) return
-    // Jobs across the app go to Blob's panel, not onto this board.
-    if (wantsCalendar(question)) { setQ(''); void planCalendar(question, note.subjectId); return }
-    if (wantsChapters(question)) { setQ(''); void planChapters(note.subjectId); return }
     running.current = true // a ref, not state, so a double tap can't start two answers on the same spot
     setQ(''); setBusy(true); setMarkError('')
     const all = a.getSceneElements().filter((e) => !e.isDeleted)
@@ -307,19 +314,25 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     const y = you[0].y + you[0].height + 18
     motion.think(a, x, y)
     try {
-      const reply = await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus), !!note.autoTitle)
-      if (reply.title && note.autoTitle) updateNote(note.id, { title: reply.title, autoTitle: undefined }) // named once, at the start
+      // A job (dates for the calendar, sorting the notes): Blob writes its plan as a card here and waits for approval.
+      const job = wantsCalendar(question) ? proposeCalendar(question.trim(), note.subjectId) : wantsChapters(question) ? proposeChapters(note.subjectId) : null
+      const proposal = job ? await job : null
+      const plan = proposal && typeof proposal !== 'string' ? proposal : null
+      const reply = proposal
+        ? { text: plan ? 'Here is my plan. Nothing changes until you approve it on the board.' : proposal as string, brain: 'openrouter' as const }
+        : await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus), !!note.autoTitle)
+      if (note.autoTitle && (reply.title || plan)) updateNote(note.id, { title: reply.title ?? (plan?.what === 'calendar' ? 'Calendar plan' : 'Sorting my notes'), autoTitle: undefined }) // named once, at the start
       const quiz = reply.card?.kind === 'quiz' ? reply.card.questions : null
       const content = quiz
         ? 'Quiz: 0123456789 questions ABCD) Your working ' + quiz.map(q => [q.q, ...(q.options ?? [])].join(' ')).join(' ')
-        : reply.text + JSON.stringify(reply.diagram ?? reply.drawing ?? '')
+        : plan ? (({ heading, lines }) => heading + lines.join(' '))(proposalLines(plan)) : reply.text + JSON.stringify(reply.diagram ?? reply.drawing ?? '')
       await handFont(plainMaths(content))
       if (!motion.layer.current) return
       // The board may have changed while Blob thought (a picture landed, the student drew): place the answer
       // where it is clear now, and take the question down with it.
       const mine = new Set(you.map((e) => e.id))
       const others = a.getSceneElements().filter((e) => !mine.has(e.id))
-      const block = quiz ? quizElements(quiz, x, y) : lock(answerElements(reply.text, reply.diagram, x, y, reply.drawing))
+      const block = plan ? jobElements(plan, note.subjectId, x, y) : quiz ? quizElements(quiz, x, y) : lock(answerElements(reply.text, reply.diagram, x, y, reply.drawing))
       const dy = drop([...you, ...block], others)
       const ans = dy ? block.map(e => newElementWith(e, { y: e.y + dy })) : block
       const moved = a.getSceneElements().map((e) => (dy && mine.has(e.id) ? newElementWith(e, { y: e.y + dy }) : e))
@@ -495,6 +508,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         onChange={(elements, appState, files) => {
           setTool(appState.activeTool.type)
           const buttons = quizButtons(elements, appState)
+          const plans = jobButtons(elements, appState)
+          setJobs(prev => prev.length === plans.length && plans.every((b, i) => b.id === prev[i].id && b.x === prev[i].x && b.y === prev[i].y && b.data.status === prev[i].data.status) ? prev : plans)
           setLocks(prev => prev.length === buttons.length && buttons.every((b, i) => {
             const p = prev[i]
             return b.id === p.id && b.x === p.x && b.y === p.y && b.locked === p.locked && b.compact === p.compact
@@ -527,6 +542,18 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           {I(locked ? 'M7 10V7a5 5 0 0110 0v3M5 10h14v11H5zM12 15v2' : 'M7 10V7a5 5 0 0110 0M5 10h14v11H5zM12 15v2')}
           {locked ? 'Unlock' : 'Lock'}
         </button>
+      ))}
+
+      {jobs.map(({ id, data, x, y }) => (
+        <div className="job-actions" key={id} style={{ left: x, top: y }}>
+          {data.status === 'waiting' ? <>
+            <button type="button" className="job-go" onClick={() => actJob(id, 'approve')}>Approve</button>
+            <button type="button" onClick={() => actJob(id, 'decline')}>Not now</button>
+          </> : <>
+            <span>{jobStatus(data)}</span>
+            {data.status === 'done' && <button type="button" onClick={() => actJob(id, 'undo')}>Undo</button>}
+          </>}
+        </div>
       ))}
 
       {(picked > 0 || (tools && INKING.has(tool))) && (() => {

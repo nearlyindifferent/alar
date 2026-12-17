@@ -9,7 +9,6 @@ import { ALL_NOTES_LABEL, getJourney, LEVEL_COUNT } from '../lib/journey'
 import { dueLabel, isOverdue, sortLearnUnits } from '../lib/planner'
 import { addChapter, addNote, addSource, chaptersOf } from '../lib/subjects'
 import { libraryFor, libraryPdf } from '../lib/library'
-import { planChapters } from '../lib/organise'
 import { useAlar } from '../lib/store'
 import { dragKey } from '../lib/nav'
 import { accent } from '../lib/theme'
@@ -381,7 +380,6 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
             <span>New chapter</span>
           </button>
         )}
-        {allNotes.length > 1 && <button type="button" className="src-library-toggle" onClick={() => void planChapters(subjectId)}>Ask Blob to sort into chapters</button>}
       </div>
 
       <section className="src-due-block" aria-label={`Coming up in ${sub.name}`}>
