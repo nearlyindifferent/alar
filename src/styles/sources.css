@@ -988,3 +988,44 @@ html[data-contrast] .src-new-chapter {
 .sb-undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-undo b { font-weight: 600; }
 .sb-undo button { flex: none; border: 0; border-radius: 999px; padding: 5px 12px; background: var(--paper); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+
+/* ---------- Compact sidebar (18 Dec 2026): name + Sources line + icons, a big Learn, chapters without boxes ---------- */
+.ws-subj-row { display: flex; align-items: center; gap: 4px; padding-right: 2px; }
+.ws-subj-row .ws-subj { flex: 1; min-width: 0; align-items: center; }
+.ws-subj-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.src-sources { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 2px 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 500; color: var(--ink-2); cursor: pointer; }
+.src-sources:hover { color: var(--ink); }
+.ws-subj .src-sources svg { width: 12px; height: 12px; transition: transform 200ms ease; }
+.src-sources[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.sb-icon-btn { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: none; color: var(--ink-2); display: grid; place-items: center; padding: 0; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.sb-icon-btn:hover, .sb-icon-btn.on { background: rgb(0 0 0 / 0.06); color: var(--ink); }
+.sb-icon-btn .src-search-icon { position: static; transform: none; }
+
+.ws-side .ws-learn { display: flex; align-items: center; gap: 14px; min-height: 96px; padding: 18px 18px 18px 20px; border: 0; border-radius: 24px; background: var(--accent); color: #fff; text-align: left; }
+.ws-side .ws-learn .grow { display: flex; flex-direction: column; gap: 3px; }
+.ws-side .ws-learn b { font-size: 22px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+.ws-side .ws-learn small { font-size: 13px; font-weight: 500; opacity: 0.82; letter-spacing: 0; }
+.ws-side .ws-learn:hover { background: color-mix(in oklch, var(--accent) 90%, #000); border-color: transparent; }
+.ws-side .ws-learn.on, .ws-side .ws-learn.on:hover { background: color-mix(in oklch, var(--accent) 82%, #000); color: #fff; outline: 2px solid var(--accent); outline-offset: 2px; }
+.ws-side .ws-learn-chevron { opacity: 0.9; }
+
+.src-add-file { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 0; border-radius: 12px; background: none; font: inherit; font-size: 14px; font-weight: 500; color: var(--ink-2); cursor: pointer; text-align: left; }
+.src-add-file:hover { background: rgb(0 0 0 / 0.05); color: var(--ink); }
+
+/* Chapters: no box; a soft brand-blue header marks a chapter. Other notes stays quiet and grey. */
+.src-group, .src-group.has-open { background: none; border: 0; border-radius: 0; padding: 2px 0; }
+.src-group:not(.src-group-other) .src-group-head { background: color-mix(in oklch, #1737e0 8%, transparent); border-radius: 12px; }
+.src-group:not(.src-group-other) .src-group-name { color: #1737e0; }
+.src-group-add { opacity: 0; background: none; transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease; }
+.src-group-head:hover .src-group-add, .src-group-head:focus-within .src-group-add { opacity: 1; }
+@media (pointer: coarse) { .src-group-add { opacity: 1; } }
+
+html[data-dark] .ws-side .src-group, html[data-dark] .ws-side .src-group.has-open { background: none; }
+html[data-dark] .src-group:not(.src-group-other) .src-group-head { background: color-mix(in oklch, #6f8cff 16%, transparent); }
+html[data-dark] .src-group:not(.src-group-other) .src-group-name { color: #a9b8ff; }
+html[data-dark] .src-group-add { background: none; }
+html[data-dark] .sb-icon-btn:hover, html[data-dark] .sb-icon-btn.on, html[data-dark] .src-add-file:hover { background: rgb(255 255 255 / 0.08); }
+html[data-dark] .ws-side .ws-learn.ws-learn { background: var(--accent); color: #fff; border-color: transparent; }
+html[data-dark] .ws-side .ws-learn.ws-learn:hover { background: color-mix(in oklch, var(--accent) 88%, #fff); }
+html[data-dark] .ws-side .ws-learn.ws-learn.on, html[data-dark] .ws-side .ws-learn.ws-learn.on:hover { background: color-mix(in oklch, var(--accent) 80%, #fff); color: #fff; }
+html[data-dark] .note-sub { filter: brightness(1.7); }

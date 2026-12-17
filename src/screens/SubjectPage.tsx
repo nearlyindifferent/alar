@@ -8,9 +8,8 @@ import { addTask, toggleTask } from '../lib/actions'
 import { normalizeTaskKind, shortChapterName } from '../lib/calendar'
 import { ALL_NOTES_LABEL, getJourney, LEVEL_COUNT } from '../lib/journey'
 import { dueLabel, isOverdue, sortLearnUnits } from '../lib/planner'
-import { addChapter, addNote, addSource, chaptersOf, deleteNote, renameChapter, restoreNote, setChapterLook } from '../lib/subjects'
+import { addChapter, addNote, chaptersOf, deleteNote, renameChapter, restoreNote, setChapterLook } from '../lib/subjects'
 import { dropFile } from '../lib/files'
-import { libraryFor, libraryPdf } from '../lib/library'
 import { useAlar } from '../lib/store'
 import { dragKey } from '../lib/nav'
 import { accent, THEMES } from '../lib/theme'
@@ -158,7 +157,8 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
   const [newChapter, setNewChapter] = useState<string | null>(null)
   const [undo, setUndo] = useState<{ gone: NonNullable<ReturnType<typeof deleteNote>>; timer: number } | null>(null)
   const [editing, setEditing] = useState<string | null>(null) // chapter whose name, colour and symbol are being changed
-  const [library, setLibrary] = useState(false)
+  const [searching, setSearching] = useState(false)
+  const [showList, setShowList] = useState(true)
   const [foldedState, setFoldedState] = useState<{ subjectId: string; set: Set<string> }>(() => ({
     subjectId,
     set: readFoldedChapters(subjectId),
@@ -257,20 +257,35 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
           </button>
         )}
       </div>
-      <div className="ws-subj" style={{ color: accent(sub.color) }}><FileGlyph kind="folder" /><b>{sub.name}</b></div>
+      <div className="ws-subj-row">
+        <div className="ws-subj" style={{ color: accent(sub.color) }}>
+          <FileGlyph kind="folder" />
+          <span className="ws-subj-text">
+            <b>{sub.name}</b>
+            <button type="button" className="src-sources" aria-expanded={showList} onClick={() => setShowList((v) => !v)}>
+              Sources · {allNotes.length}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+          </span>
+        </div>
+        <button type="button" className={`sb-icon-btn ${searching ? 'on' : ''}`} aria-label="Search notes" title="Search notes" aria-expanded={searching}
+          onClick={() => { setQ(''); setSearching((v) => !v); setShowList(true) }}>
+          <SearchIcon />
+        </button>
+        <button type="button" className="sb-icon-btn" aria-label="Create note" title="Create note" onClick={(e) => onOpen(addNote(subjectId), e.currentTarget)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M11 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5" /><path d="M17.5 3.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z" />
+          </svg>
+        </button>
+      </div>
 
-      <button type="button" className={`sb-row ws-learn ${learning ? 'on' : ''}`} onClick={onLearn}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" /></svg>
-        <span className="grow">Learn</span>
-        <svg className="ws-learn-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <button type="button" className={`ws-learn ${learning ? 'on' : ''}`} onClick={onLearn}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" /></svg>
+        <span className="grow"><b>Learn</b><small>Levels and quizzes from your notes</small></span>
+        <svg className="ws-learn-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M9 18l6-6-6-6" />
         </svg>
       </button>
-
-      <div className="src-head">
-        <span className="src-head-label">Sources</span>
-        {allNotes.length > 0 && <span className="src-head-count">{allNotes.length}</span>}
-      </div>
 
       <input
         ref={fileRef}
@@ -284,56 +299,24 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
         }}
       />
 
-      <div className="src-actions">
-        <button
-          type="button"
-          className="src-btn"
-          onClick={() => fileRef.current?.click()}
-          title="Add a PDF, photo or text file"
-        >
-          <PlusIcon size={14} />
-          <span>Add sources</span>
-        </button>
-        <button
-          type="button"
-          className="src-btn"
-          onClick={(e) => onOpen(addNote(subjectId), e.currentTarget)}
-        >
-          <PlusIcon size={14} />
-          <span>Create note</span>
-        </button>
-      </div>
+      {searching && (
+        <div className="src-search-wrap">
+          <SearchIcon />
+          <input autoFocus className="sb-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes" aria-label="Search notes"
+            onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); setSearching(false) } }}
+            onBlur={() => { if (!q.trim()) setSearching(false) }} />
+          {q && (
+            <button type="button" className="src-search-clear" onClick={() => setQ('')} aria-label="Clear search">×</button>
+          )}
+        </div>
+      )}
 
-      <button type="button" className="src-library-toggle" aria-expanded={library} onClick={() => setLibrary((v) => !v)}>
-        {library ? 'Hide sample notes' : 'Sample notes'}
-      </button>
-      {library && (() => {
-        const left = libraryFor(sub.name).filter((n) => !allNotes.some((x) => x.title === n.title))
-        return left.length ? (
-          <ul className="src-library" aria-label="Sample notes">
-            {left.map((n) => (
-              <li key={n.title}>
-                <button type="button" onClick={(e) => {
-                  setLibrary(false)
-                  onOpen(addSource(subjectId, { title: n.title, kind: 'pdf', text: n.text, doc: libraryPdf(n) }), e.currentTarget)
-                }}>
-                  <b>{n.title}</b><span>{n.subject} · notes and practice questions</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="src-library-empty">All the sample notes are already here.</p>
-      })()}
-
-      <div className="src-search-wrap">
-        <SearchIcon />
-        <input className="sb-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sources" aria-label="Search sources" />
-        {q && (
-          <button type="button" className="src-search-clear" onClick={() => setQ('')} aria-label="Clear search">×</button>
+      {showList && <div className="sb-list">
+        {!query && (
+          <button type="button" className="src-add-file" onClick={() => fileRef.current?.click()} title="Add a PDF, photo or text file">
+            <PlusIcon size={14} /><span>Add a file</span>
+          </button>
         )}
-      </div>
-
-      <div className="sb-list">
         {chapterGroups.map((group) => {
           const locked = openGroupKey === group.name
           const isFolded = !locked && !query && folded.has(group.name)
@@ -463,7 +446,7 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
             <span>New chapter</span>
           </button>
         )}
-      </div>
+      </div>}
 
       <section className="src-due-block" aria-label={`Coming up in ${sub.name}`}>
         <h2 className="src-due-heading">Coming up in {sub.name}</h2>

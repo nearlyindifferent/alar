@@ -9,6 +9,7 @@ import { profileBloom, type Bloom } from '../anim/profileBloom'
 import { slidePage, slidePanel } from '../anim/startMotion'
 import { changeSubject, fitBoard, openSource, openLearn } from '../anim/workspaceMotion'
 import { tabDrag, menuOrigin, dismissMenu, changeSplit, openMerged } from '../anim/combineMotion'
+import { accent } from '../lib/theme'
 import { getState, setState, useAlar } from '../lib/store'
 import { addNote, addSource, updateNote } from '../lib/subjects'
 import { keepFile, openFile } from '../lib/files'
@@ -284,7 +285,7 @@ export function Home() {
     n.doc ? (
       <div className="note-board" key={n.id}>
         <div className="note-head">
-          <span className="note-sub">{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</span>
+          <span className="note-sub" style={{ color: accent(sub.color) }}>{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</span>
           <h1 className="note-title">{n.title}</h1>
         </div>
         <iframe className="note-doc" src={n.doc + '#view=FitH'} title={n.title} />
@@ -292,7 +293,7 @@ export function Home() {
     ) : n.kind === 'text' ? (
       <div className="note-board" key={n.id} ref={main ? fitBoard : undefined}>
         <div className="note-head">
-          <span className="note-sub">{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</span>
+          <span className="note-sub" style={{ color: accent(sub.color) }}>{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</span>
           <input className="note-title" value={n.title} onChange={(e) => updateNote(n.id, { title: e.target.value, autoTitle: undefined })} aria-label="Board title" />
           {n.original && <button type="button" className="note-original" onClick={() => void openFile(n.id)}>View original</button>}
         </div>
@@ -302,7 +303,7 @@ export function Home() {
       </div>
     ) : (
       <article className="note">
-        <div className="note-sub">{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</div>
+        <div className="note-sub" style={{ color: accent(sub.color) }}>{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</div>
         <h1>{n.title}</h1>
         {n.original && <button type="button" className="note-original" onClick={() => void openFile(n.id)}>View original</button>}
         {n.text.split('\n').filter(Boolean).map((l, i) => <div key={i} className="note-p"><Rich text={l} subjectId={n.subjectId} /></div>)}
