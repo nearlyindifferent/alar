@@ -224,7 +224,7 @@ export function Home() {
       >
         <span className="corner-blob-tip" aria-hidden="true">{page === 'profile' ? 'Back' : 'Profile'}</span>
         <span className="corner-blob-figure">
-          <MotionPaused value={!!sub}><LiquidBlob mood="idle" size={148} compact expressive /></MotionPaused>
+          <MotionPaused value={!!sub}><LiquidBlob mood="idle" size={222} compact expressive /></MotionPaused>
         </span>
         <em className={`corner-blob-badge tier-${tier}`} aria-hidden="true">{overall}</em>
       </button>

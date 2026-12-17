@@ -206,6 +206,8 @@
 }
 
 .corner-blob-figure {
+  /* Headroom for hats: they draw above the SVG box, so keep the Profile label clear of them. */
+  padding-top: 54px;
   display: grid;
   place-items: center;
   line-height: 0;
@@ -380,8 +382,10 @@ html[data-contrast] .corner-blob-badge {
     padding: 6px 6px 4px;
   }
 
+  .corner-blob-figure { padding-top: 32px; }
+
   .corner-blob-figure svg {
-    width: 104px;
+    width: 130px;
     height: auto;
   }
 
