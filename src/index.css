@@ -896,3 +896,10 @@ html[data-call] .ws-side, html[data-call] .side-btn, html[data-call] .tabs, html
 .round-send.call-end { background: var(--paper-2); color: var(--ink); }
 .round-send.call-end:hover:not(:disabled) { background: var(--ink); color: #fff; }
 .plus-pick .board-voice { color: var(--ink-2); } .plus-pick .board-voice.on { color: var(--ink); background: var(--paper-2); }
+
+/* The mic, like a chat app's: a running line of the voice (dots when quiet), stop to edit, or send. Nothing sends on a pause. */
+.waveform { display: inline-flex; align-items: center; gap: 2.5px; height: 26px; flex: none; max-width: 40%; overflow: hidden; justify-content: flex-end; }
+.waveform i { display: block; width: 3px; min-height: 3px; border-radius: 2px; background: var(--ink); transition: height 80ms linear; }
+.dict-stop { color: var(--ink); background: var(--paper-2); }
+.dict-cancel { color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .waveform i { transition: none; } }

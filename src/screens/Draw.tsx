@@ -18,7 +18,8 @@ import { proposeCalendar, proposeChapters, wantsCalendar, wantsChapters } from '
 import { actOnJob, jobButtons, jobElements, jobStatus, proposalLines, type JobData } from '../lib/boardJob'
 import { logFocus } from '../lib/actions'
 import { answerXp } from '../lib/journey'
-import { canListen, listen, say } from '../lib/voice'
+import { canListen, say } from '../lib/voice'
+import { useDictation, Waveform } from '../components/Dictation'
 import { ArrowUp } from '../components/icons'
 import { useBoardCall } from '../components/BoardCall'
 import { pitchCommand } from '../lib/live'
@@ -265,21 +266,12 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   }
 
   // Talking to Blob: speak, the words appear in the box, then Blob answers on the board and out loud.
-  const [hearing, setHearing] = useState<(() => void) | null>(null)
   const [micError, setMicError] = useState('')
   const [calling, setCalling] = useState(!!firstCall) // talking with Blob out loud, on this board
   const callingRef = useRef(calling)
   callingRef.current = calling
-  const talk = () => {
-    if (hearing) return hearing()
-    setMicError('')
-    setHearing(() => listen(setQ, (t, err) => {
-      setHearing(null)
-      if (t) void ask(t, true)
-      else if (err === 'not-allowed' || err === 'service-not-allowed') setMicError('Allow the microphone to talk to ' + blobName + '.')
-      else if (err && err !== 'aborted' && err !== 'no-speech') setMicError('Could not hear that. Try again, or type.')
-    }))
-  }
+  const dict = useDictation(setQ, setMicError) // the mic: words go in the box; nothing is sent on a pause
+
 
   // Excalidraw registers the font's pieces only when the board mounts, so text measured before that (the note
   // and saved boards) can be too narrow. Once the board is up and the pieces are loaded, widen any text that needs it.
@@ -677,6 +669,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           e.preventDefault()
           const pitch = pitchCommand(q)
           if (pitch) { setMicError(pitch); setQ(''); return }
+          if (dict.on) return dict.send((t) => void ask(t, true))
           if (calling) { call.send(q); setQ(''); return } // typed into the call: Blob answers out loud, and draws if it should
           void ask(q)
         }}>
@@ -695,9 +688,14 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
               </span>
             )}
           </span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : hearing ? 'Listening...' : busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
-          {canListen && !calling && (
-            <button type="button" className={`board-voice board-mic ${hearing ? 'on' : ''}`} onClick={talk} disabled={busy} aria-pressed={!!hearing} aria-label={hearing ? 'Stop listening' : `Talk to ${blobName}`} title={hearing ? 'Listening... tap to stop' : `Talk to ${blobName}`}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : dict.on ? 'Listening... stop or send when you are done' : busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
+          {dict.on && <>
+            <button type="button" className="board-voice dict-cancel" onClick={dict.cancel} aria-label="Cancel" title="Cancel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+            <Waveform levels={dict.levels} />
+            <button type="button" className="board-voice dict-stop" onClick={dict.stop} aria-label="Stop listening" title="Stop: keep the words to edit"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" /></svg></button>
+          </>}
+          {canListen && !calling && !dict.on && (
+            <button type="button" className="board-voice board-mic" onClick={() => { setMicError(''); dict.start(q) }} disabled={busy} aria-label={`Talk to ${blobName}`} title={`Talk to ${blobName}`}>
               {I('M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3')}
             </button>
           )}
@@ -707,7 +705,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
               {I(call.muted ? 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3M3 3l18 18' : 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3')}
             </button>
           </>}
-          {calling && q.trim() ? <button className="round-send" aria-label="Send to the call"><ArrowUp /></button>
+          {dict.on ? <button type="button" className="round-send" onClick={() => dict.send((t) => void ask(t, true))} aria-label="Send"><ArrowUp /></button>
+            : calling && q.trim() ? <button className="round-send" aria-label="Send to the call"><ArrowUp /></button>
             : calling ? <button type="button" className="round-send call-end" onClick={() => setCalling(false)} aria-label="End the call" title="End the call">{I('M6 6l12 12M18 6L6 18')}</button>
             : q.trim() || busy
             ? <button className="round-send" disabled={!q.trim() || busy} aria-label="Send"><ArrowUp /></button>

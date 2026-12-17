@@ -62,7 +62,7 @@ export function say(text: string, onLine: (line: string) => void, onEnd: () => v
   return () => stop()
 }
 
-type Recognition = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void
+type Recognition = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; abort(): void
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null
   onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null }
 const Speech = (globalThis as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition })
@@ -86,4 +86,62 @@ export function listen(onText: (t: string) => void, onDone: (t: string, error?: 
   r.onend = () => onDone(heard, error)
   r.start()
   return () => r.stop()
+}
+
+export interface Dictation { finish: () => void; cancel: () => void }
+/**
+ * Dictation, like a chat app's mic: it keeps listening through pauses until the student stops it, so a breath never
+ * sends half a sentence. onText gets all the words so far; onLevel the mic loudness (0 to 1) for the waveform;
+ * onEnd runs once when it stops (with the error if the mic was refused).
+ */
+export function dictate(onText: (t: string) => void, onLevel: (v: number) => void, onEnd: (error?: string) => void): Dictation {
+  if (!Rec) { onEnd('not-supported'); return { finish() {}, cancel() {} } }
+  const r = new Rec()
+  r.lang = navigator.language || 'en-GB'
+  r.interimResults = true
+  r.continuous = true
+  let kept = '', stopped = false, ended = false, frame = 0
+  let audio: { ctx: AudioContext; stream: MediaStream } | null = null
+  const end = (error?: string) => {
+    if (ended) return
+    ended = true; stopped = true
+    cancelAnimationFrame(frame)
+    audio?.stream.getTracks().forEach((x) => x.stop()); void audio?.ctx.close().catch(() => {})
+    onEnd(error)
+  }
+  // Each restart of the browser's listener is a new results list: kept holds the words from the runs before.
+  let lastFinal = ''
+  const join = (...p: string[]) => p.join(' ').replace(/\s+/g, ' ').trim()
+  r.onresult = (e) => {
+    const all = Array.from(e.results)
+    lastFinal = join(...all.filter((x) => x.isFinal).map((x) => x[0].transcript))
+    onText(join(kept, ...all.map((x) => x[0].transcript)))
+  }
+  r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') { stopped = true; end(e.error) } }
+  r.onend = () => {
+    if (stopped) return end()
+    kept = join(kept, lastFinal); lastFinal = ''
+    try { r.start() } catch { end() } // the browser stops after a silence: carry on listening
+  }
+  r.start()
+  navigator.mediaDevices?.getUserMedia({ audio: true }).then((stream) => {
+    if (stopped) { stream.getTracks().forEach((x) => x.stop()); return }
+    const ctx = new AudioContext(), an = ctx.createAnalyser()
+    an.fftSize = 512
+    ctx.createMediaStreamSource(stream).connect(an)
+    audio = { ctx, stream }
+    const buf = new Uint8Array(an.fftSize)
+    const tick = () => {
+      an.getByteTimeDomainData(buf)
+      let sum = 0
+      for (const v of buf) sum += ((v - 128) / 128) ** 2
+      onLevel(Math.min(1, Math.sqrt(sum / buf.length) * 4))
+      frame = requestAnimationFrame(tick)
+    }
+    tick()
+  }).catch(() => {})
+  return {
+    finish: () => { if (!stopped) { stopped = true; r.stop() } },
+    cancel: () => { if (!stopped) { stopped = true; r.abort() } },
+  }
 }
