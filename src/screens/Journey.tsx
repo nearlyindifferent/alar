@@ -29,11 +29,11 @@ import {
   type LevelFinishResult,
 } from '../lib/journey'
 import { useAlar } from '../lib/store'
-import { say } from '../lib/voice'
+import { play, type VoiceLine } from '../lib/sound'
 
-// Blob cheers in its ElevenLabs voice. A few fixed lines, so each is paid for once and then replayed from memory.
-const CHEERS = { 3: 'Perfect! Three stars.', 2: 'Level done. Two stars, nice!', 1: 'Level done. Keep going!', 0: 'Level done.' } as const
-const cheer = (line: string) => say(line, () => {}, () => {}, 'game')
+// Blob cheers in its ElevenLabs voice: fixed lines recorded once (public/sounds/voice), a beat after the game sound.
+const CHEERS = { 3: 'stars-3', 2: 'stars-2', 1: 'stars-1', 0: 'stars-0' } as const
+const cheer = (line: VoiceLine, delay = 0) => window.setTimeout(() => play(`voice/${line}`, 0.9), delay)
 
 type Props = {
   subjectId: string
@@ -203,6 +203,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
       setLastXp(nextShown - prevShown)
       blob.react(nextCombo >= 3 ? 'streak' : 'right')
       playJourneySound('correct', soundEnabled)
+      if (soundEnabled && (nextCombo === 3 || nextCombo === 5)) cheer(nextCombo === 3 ? 'streak-3' : 'streak-5', 350)
     } else {
       setCombo(0)
       setMisses((m) => m + 1)
@@ -210,6 +211,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
       setLastXp(0)
       blob.react(misses + 1 >= rainAt ? 'rain' : 'wrong')
       playJourneySound('wrong', soundEnabled)
+      if (soundEnabled && hearts === 2) cheer('last-heart', 450)
     }
   }
   const settle = useEffectEvent(resolveAnswer)
@@ -280,8 +282,8 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
       playJourneySound('done', soundEnabled)
     }
     if (soundEnabled) {
-      cheer(res.passed && level.isDestination ? 'You reached the destination. Brilliant work!'
-        : res.passed ? CHEERS[res.stars] : hearts <= 0 ? 'Out of hearts. Have another go, you have got this.' : 'So close. Try that level again.')
+      cheer(res.passed && level.isDestination ? 'destination'
+        : res.passed ? CHEERS[res.stars] : hearts <= 0 ? 'no-hearts' : 'so-close')
     }
     if (res.passed && level.isDestination) {
       setUnlocked(false)
