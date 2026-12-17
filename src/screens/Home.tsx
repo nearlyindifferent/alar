@@ -11,6 +11,9 @@ import { changeSubject, fitBoard, openSource, openLearn } from '../anim/workspac
 import { setState, useAlar } from '../lib/store'
 import { addNote, addSource, updateNote } from '../lib/subjects'
 import { keepFile, openFile } from '../lib/files'
+import { mergeNotes } from '../lib/combine'
+import { dragKey } from '../lib/nav'
+import type { Source } from '../lib/types'
 import { readFile } from '../lib/readFile'
 import { canListen, listen } from '../lib/voice'
 import { makeQuiz } from '../lib/blob'
@@ -46,6 +49,8 @@ export function Home() {
   const s = useAlar((x) => x)
   const [subId, setSubId] = useState<string | null>(null)
   const [tabs, setTabs] = useState<string[]>([]) // board ids
+  const [pair, setPair] = useState<[string, string] | null>(null) // two boards side by side
+  const [combine, setCombine] = useState<{ a: string; b: string; x: number; y: number } | null>(null) // a tab dropped on a tab
   const [open, setOpen] = useState<string | null>(null) // board id, or null
   const [playing, setPlaying] = useState<{ chapter?: string } | null>(null)
   const [side, setSide] = useState(() => innerWidth > 700)
@@ -220,12 +225,15 @@ export function Home() {
 
   const note = s.sources.find((x) => x.id === open && x.subjectId === sub.id)
   const subTabs = tabs.filter((id) => s.sources.some((x) => x.id === id && x.subjectId === sub.id))
+  const inSub = (id: string) => s.sources.find((x) => x.id === id && x.subjectId === sub.id)
+  const pairNotes = pair && inSub(pair[0]) && inSub(pair[1]) ? [inSub(pair[0])!, inSub(pair[1])!] : null
   const openNote = (id: string) => { setTabs((t) => (t.includes(id) ? t : [...t, id])); setOpen(id); if (innerWidth <= 700) setSide(false) }
   const back = () => {
     const card = document.querySelector<HTMLElement>(`[data-subject="${CSS.escape(sub.id)}"]`)
     changeSubject(card, () => setSubId(null), true)
   }
   const closeTab = (id: string) => {
+    if (pair?.includes(id)) setPair(null)
     const rest = subTabs.filter((x) => x !== id)
     setTabs((t) => t.filter((x) => x !== id))
     if (open === id) setOpen(rest[subTabs.indexOf(id) - 1] ?? rest[0] ?? null)
@@ -261,6 +269,28 @@ export function Home() {
     }
   }
 
+  const noteView = (n: Source, main: boolean) => (
+    n.kind === 'text' ? (
+      <div className="note-board" key={n.id} ref={main ? fitBoard : undefined}>
+        <div className="note-head">
+          <span className="note-sub">{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</span>
+          <input className="note-title" value={n.title} onChange={(e) => updateNote(n.id, { title: e.target.value })} aria-label="Board title" />
+          {n.original && <button type="button" className="note-original" onClick={() => void openFile(n.id)}>View original</button>}
+        </div>
+        <Suspense fallback={<div className="draw" />}>
+          <Draw note={n} subjectName={sub.name} {...(main && firstAsk?.id === n.id ? { firstAsk: firstAsk.q || undefined, firstSpoken: firstAsk.spoken, firstFocus: firstAsk.focus, onFirstAskDone: () => setFirstAsk(null) } : {})} />
+        </Suspense>
+      </div>
+    ) : (
+      <article className="note">
+        <div className="note-sub">{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</div>
+        <h1>{n.title}</h1>
+        {n.original && <button type="button" className="note-original" onClick={() => void openFile(n.id)}>View original</button>}
+        {n.text.split('\n').filter(Boolean).map((l, i) => <div key={i} className="note-p"><Rich text={l} subjectId={n.subjectId} /></div>)}
+      </article>
+    )
+  )
+
   const workspace = (
     <div className={`home ws ${side ? 'side-open' : 'side-closed'}`}>
       {side && <div className="ws-scrim" onClick={hidePanel} aria-hidden="true" />}
@@ -293,34 +323,33 @@ export function Home() {
           {subTabs.map((id) => {
             const n = s.sources.find((x) => x.id === id)!
             return (
-              <div key={id} role="tab" aria-selected={open === id} className={`tab ${open === id ? 'on' : ''}`}>
-                <button onClick={() => setOpen(id)}><FileGlyph kind="file" height={17} />{n.title}</button>
+              <div key={id} role="tab" aria-selected={open === id} className={`tab ${open === id || pair?.includes(id) ? 'on' : ''}`}
+                {...dragKey(id)} title="Drag onto another tab to put them side by side or merge them"
+                onDragOver={(e) => { if (e.dataTransfer.types.includes('text/alar-tab')) { e.preventDefault(); e.stopPropagation() } }}
+                onDrop={(e) => {
+                  const b = e.dataTransfer.getData('text/alar-tab')
+                  if (!b || b === id) return
+                  e.preventDefault(); e.stopPropagation()
+                  setCombine({ a: id, b, x: e.clientX, y: e.clientY })
+                }}>
+                <button onClick={() => { setOpen(id); setPair(null) }}><FileGlyph kind="file" height={17} />{n.title}</button>
                 <button className="tab-x" onClick={() => closeTab(id)} aria-label={`Close ${n.title}`}>×</button>
               </div>
             )
           })}
         </div>
 
-        {note ? (
-          note.kind === 'text' ? (
-            <div className="note-board" key={note.id} ref={fitBoard}>
-              <div className="note-head">
-                <span className="note-sub">{sub.name}{note.chapter ? ` · ${note.chapter}` : ''}</span>
-                <input className="note-title" value={note.title} onChange={(e) => updateNote(note.id, { title: e.target.value })} aria-label="Board title" />
-                {note.original && <button type="button" className="note-original" onClick={() => void openFile(note.id)}>View original</button>}
+        {pairNotes ? (
+          <div className="note-split">
+            {pairNotes.map((n, i) => (
+              <div key={n.id} className="note-split-pane">
+                {noteView(n, i === 0)}
+                {i === 1 && <button type="button" className="note-split-close" onClick={() => setPair(null)}>Single view</button>}
               </div>
-              <Suspense fallback={<div className="draw" />}>
-                <Draw note={note} subjectName={sub.name} {...(firstAsk?.id === note.id ? { firstAsk: firstAsk.q || undefined, firstSpoken: firstAsk.spoken, firstFocus: firstAsk.focus, onFirstAskDone: () => setFirstAsk(null) } : {})} />
-              </Suspense>
-            </div>
-          ) : (
-            <article className="note">
-              <div className="note-sub">{sub.name}{note.chapter ? ` · ${note.chapter}` : ''}</div>
-              <h1>{note.title}</h1>
-              {note.original && <button type="button" className="note-original" onClick={() => void openFile(note.id)}>View original</button>}
-              {note.text.split('\n').filter(Boolean).map((l, i) => <div key={i} className="note-p"><Rich text={l} subjectId={note.subjectId} /></div>)}
-            </article>
-          )
+            ))}
+          </div>
+        ) : note ? (
+          noteView(note, true)
         ) : playing ? (
           <Journey key={playing.chapter ?? ''} subjectId={sub.id} chapter={playing.chapter} onClose={() => setPlaying(null)} />
         ) : learn ? (
@@ -332,6 +361,23 @@ export function Home() {
         )}
       </main>
       {custom && <BlobSettings onClose={() => setCustom(false)} />}
+      {combine && (
+        <>
+          <div className="combine-backdrop" onClick={() => setCombine(null)} />
+          <div className="combine-menu" role="menu" style={{ left: Math.min(combine.x, innerWidth - 240), top: combine.y + 12 }} onKeyDown={(e) => e.key === 'Escape' && setCombine(null)}>
+            <button type="button" role="menuitem" autoFocus onClick={() => {
+              const { a, b } = combine
+              setTabs((t) => [...new Set([...t, a, b])]); setPair([a, b]); setOpen(a); setCombine(null)
+            }}>Side by side</button>
+            <button type="button" role="menuitem" onClick={() => {
+              const a = inSub(combine.a), b = inSub(combine.b)
+              setCombine(null)
+              if (a && b) void mergeNotes(a, b).then(openNote)
+            }}>Merge into one board</button>
+            <button type="button" role="menuitem" className="combine-cancel" onClick={() => setCombine(null)}>Cancel</button>
+          </div>
+        </>
+      )}
     </div>
   )
   return <>{grid}{workspace}</>
