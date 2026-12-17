@@ -261,8 +261,15 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     const now = a.getSceneElements()
     const fitted = fit(now)
     if (fitted.some((e, i) => e !== now[i])) a.updateScene({ elements: now.map((e, i) => (fitted[i] === e ? e : newElementWith(e, { width: fitted[i].width }))), captureUpdate: CaptureUpdateAction.NEVER })
-    // A reopened board with a picture beside the answer is wider than the screen: zoom out to show all of it.
-    if (now.length) a.scrollToContent(undefined, { fitToContent: true, maxZoom: 1, canvasOffsets: { top: 0, left: 0, right: 0, bottom: 170 } } as never) // keep clear of the ask bar
+    // A reopened board wider than the screen (a picture beside the answer) zooms out to fit its width. Only the width:
+    // a long board (a merged one, a big note) starts at the top at reading size instead of shrinking to fit its height.
+    const live = now.filter((e) => !e.isDeleted)
+    if (live.length) {
+      const [minX, minY, maxX] = getCommonBounds(live)
+      const { width } = a.getAppState()
+      const zoom = Math.max(0.3, Math.min(1, (width - 80) / Math.max(1, maxX - minX)))
+      a.updateScene({ appState: { zoom: { value: zoom as never }, scrollX: (width / zoom - (maxX - minX)) / 2 - minX, scrollY: 24 / zoom - minY }, captureUpdate: CaptureUpdateAction.NEVER })
+    }
   }
 
   const ask = async (question: string, spoken = false) => {
