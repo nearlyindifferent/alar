@@ -169,3 +169,7 @@
   .journey .lesson-sentence { font-size: 20px; }
   .lesson-instruction { margin-bottom: -5px; }
 }
+
+/* Blob is always his own colour; only the lesson around him wears the subject colour */
+.learn-companion svg, .learn-start > svg, .learn-start .liquid-blob { --accent: var(--blob-accent, #1737e0); }
+.learn-companion .learn-caption { --accent: inherit; }

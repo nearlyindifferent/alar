@@ -1005,3 +1005,6 @@ html[data-calm] .waveform i { transition: none; }
 /* Blob no longer docks into the start-page bar, so his empty seat there goes */
 .subject-home .ask-seat { display: none; }
 .subject-home:not([data-docked]) .composer input { margin-left: 0; }
+
+/* Blob is always his own colour, even on a page that paints --accent in a subject's colour */
+svg[aria-label^="Blob, "] { --accent: var(--blob-accent, #1737e0); }

@@ -21,6 +21,7 @@ export const accentSoft = (t: ThemeName) => `oklch(0.96 ${Math.min(0.04, theme(t
 export function applyTheme(t: ThemeName) {
   const r = document.documentElement.style
   r.setProperty('--accent', accent(t))
+  r.setProperty('--blob-accent', accent(t)) // Blob's own colour, kept even where a page uses a subject colour for --accent
   r.setProperty('--accent-strong', accent(t, 0.4))
   r.setProperty('--accent-soft', accentSoft(t))
 }

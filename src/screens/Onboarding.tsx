@@ -166,7 +166,7 @@ export function Onboarding() {
 
   return (
     <div ref={root} className={`onb${opening ? ' onb-opening' : skipped ? ' onb-skipped' : ''}${tinted ? ' onb-tinted' : ''}`}
-      style={{ '--accent': accent(theme) } as React.CSSProperties}>
+      style={{ '--accent': accent(theme), '--blob-accent': accent(theme) } as React.CSSProperties}>
       <Masthead />
       <SoundSwitch />
       {step !== 'hello' && step !== 'ready' &&
