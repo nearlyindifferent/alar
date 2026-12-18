@@ -192,7 +192,7 @@ export function Onboarding() {
             <div className="onb-outfits">
               <BlobOptions tab={tab} setTab={t => { cue('tap'); setTab(t) }} look={look}
                 onPick={value => {
-                  if (tab !== 'about') cue(value[tab] === DEFAULT_LOOK[tab] ? 'back' : 'pick')
+                  if (tab !== 'about' && tab !== 'thinking') cue(value[tab] === DEFAULT_LOOK[tab] ? 'back' : 'pick')
                   setLook(value)
                 }} />
               <OutfitScroll direction={-1} />

@@ -25,7 +25,8 @@ import { makeQuiz } from '../lib/blob'
 import { Rich } from '../components/Rich'
 import { ArrowUp, Close } from '../components/icons'
 import { BlobSettings } from './BlobSettings'
-import { AtMenu, applyAt, openLearnTab } from '../components/AtMenu'
+import { openedFrom } from '../anim/blobMotion'
+import { AtMenu, AtToken, applyAt, atPrompt, openLearnTab, type AtItem } from '../components/AtMenu'
 import { Learn, Sources } from './SubjectPage'
 import { Subjects } from './Subjects'
 import { Journey } from './Journey'
@@ -424,6 +425,7 @@ export function Home() {
 function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: string; onAsk: (t: string, spoken?: boolean, focus?: number, call?: boolean) => void; onCustomise: () => void }) {
   const blobName = useAlar((s) => s.settings.blobName)
   const [text, setText] = useState('')
+  const [atItem, setAtItem] = useState<AtItem | null>(null) // an @ action chosen for the next question
   const [docked, setDocked] = useState(false)
   const home = useDock(docked)
   const type = (value: string) => {
@@ -440,17 +442,17 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
   return (
     <div className="subject-home" ref={home} data-docked={docked || undefined}>
       <div className="subject-brand" aria-hidden><AnimatedLogo size={22} play="still" /><span>alar</span></div>
-      <button className="blob-btn" onClick={onCustomise} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
+      <button className="blob-btn" onClick={(e) => { openedFrom(e.currentTarget.querySelector('svg')); onCustomise() }} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
         <LiquidBlob mood="idle" size={220} expressive longQuestion={text.length >= 72} />
       </button>
       <h1>What shall we study in {name}?</h1>
       <form className="composer" onSubmit={(e) => {
         e.preventDefault()
         if (dict.on) return dict.send((t) => onAsk(t, true))
-        if (!text.trim()) return
+        if (!text.trim() && !atItem) return
         const pitch = pitchCommand(text)
         if (pitch) { setNote(pitch); setText(''); return }
-        onAsk(text.trim()); setText('')
+        onAsk(atPrompt(atItem, text)); setText(''); setAtItem(null)
       }}>
         <span className="focus-pick plus-pick">
           <button type="button" className={`board-voice ${dict.on ? 'dict-cancel' : picking ? 'on' : ''}`}
@@ -469,8 +471,9 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
           )}
         </span>
         <span className="ask-seat" aria-hidden />
-        <AtMenu text={text} onPick={(i) => { if (i.id === 'learn') { type(''); openLearnTab() } else type(applyAt(text, i.fill)) }} />
-        <input autoFocus value={text} onChange={(e) => type(e.target.value)} onBlur={() => { if (!text.trim()) setDocked(false) }}
+        <AtMenu text={text} onPick={(i) => { if (i.id === 'learn') { type(''); openLearnTab() } else { setAtItem(i); type(applyAt(text, '')) } }} />
+        {atItem && <AtToken item={atItem} onRemove={() => setAtItem(null)} />}
+        <input autoFocus value={text} onKeyDown={(e) => { if (e.key === 'Backspace' && !text && atItem) setAtItem(null) }} onChange={(e) => type(e.target.value)} onBlur={() => { if (!text.trim()) setDocked(false) }}
           placeholder={dict.on ? '' : `Ask ${blobName} about ${name}`} aria-label={`Ask ${blobName}`} />
         {dict.on && <><Waveform levels={dict.levels} /><button type="button" className="board-voice dict-stop" onClick={dict.stop} aria-label="Pause listening" title="Pause: fix the words, then tap the mic to go on"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><rect x="6" y="5" width="4" height="14" rx="2" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="2" fill="currentColor" /></svg></button></>}
         {canListen && !dict.on && (
@@ -479,7 +482,7 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
           </button>
         )}
         {dict.on ? <button type="button" className="round-send" onClick={() => dict.send((t) => onAsk(t, true))} aria-label="Send"><ArrowUp /></button>
-          : text.trim()
+          : text.trim() || atItem
           ? <button className="round-send" aria-label="Send"><ArrowUp /></button>
           : <button type="button" className="round-send voice-call" onClick={() => onAsk('', false, undefined, true)} aria-label={`Talk with ${blobName}`} title={`Talk with ${blobName}`}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" /></svg>

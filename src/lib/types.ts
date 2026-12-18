@@ -105,7 +105,8 @@ export interface Settings {
   look?: BlobLook // Blob's cosmetics; missing means DEFAULT_LOOK
   a11y?: { large?: boolean; contrast?: boolean; calm?: boolean } // Profile, More options: large text, high contrast, reduce motion
   dark?: boolean
-  card?: CardStyle // player card look; missing means the tier colour
+  card?: CardStyle
+  thinking?: 'classic' | 'rings' | 'orbit' | 'sparks' | 'comet' | 'blackhole' // how Blob looks while he thinks (Customise, Thinking) // player card look; missing means the tier colour
 }
 
 export interface JourneyLevelProgress {

@@ -11,12 +11,17 @@ function travel(blob: Element, home: Element, returningFrom?: DOMRect) {
     0, 'cubic-bezier(.33,.05,.23,1)', returningFrom ? 'both' : 'backwards')
 }
 
+// The Blob that was tapped to open Customise (the start page one, or the one in a board's title strip).
+let origin: Element | null = null
+export const openedFrom = (el: Element | null) => { origin = el }
+const homeBlob = () => (origin?.isConnected ? origin : null) ?? document.querySelector('.blob-btn svg')
+
 export function useBlobMotion() {
   const ref = useRef<HTMLDivElement>(null)
   const finishWave = useRef<(() => void) | undefined>(undefined)
   useLayoutEffect(() => {
     const dialog = ref.current!
-    const home = document.querySelector('.blob-btn svg')
+    const home = homeBlob()
     if (still() || !home) return () => finishWave.current?.()
     const blob = dialog.querySelector('.bs-hero svg')!
     const zoom = travel(blob, home)
@@ -31,7 +36,7 @@ export function useBlobMotion() {
 
   function dismiss(action: () => void) {
     const dialog = ref.current!
-    const home = document.querySelector('.blob-btn svg')
+    const home = homeBlob()
     if (still() || !home) return action()
     const blob = dialog.querySelector('.bs-hero svg')!
     const current = blob.getBoundingClientRect()

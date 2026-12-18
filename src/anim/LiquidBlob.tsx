@@ -252,10 +252,12 @@ export function BlobPreview({ look }: { look: BlobLook }) {
 
 export function LiquidBlob({
   mood, compact = false, size = compact ? 52 : 120,
-  tips = 'classic', initialThought,
+  tips: tipsProp, initialThought,
   followPointer = false, lookAt, look, learn, expressive = false, longQuestion = false,
 }: BlobProps) {
   const saved = useAlar(s => s.settings.look)
+  const chosenTips = useAlar(s => s.settings.thinking)
+  const tips: TipStyle = tipsProp ?? chosenTips ?? 'classic' // the student's pick in Customise, unless a preview asks for one
   const bodyId = useId()
   const outfit = look ?? saved ?? DEFAULT_LOOK
   const svg = useRef<SVGSVGElement>(null)

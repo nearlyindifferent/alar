@@ -15,10 +15,14 @@ const STYLES: [Settings['answerStyle'], string][] = [
   ['friendly', 'Warm, with encouragement'],
   ['critique', 'Checks your work and points out mistakes'],
 ]
-export type Tab = keyof BlobLook | 'about'
+export type Tab = keyof BlobLook | 'about' | 'thinking'
 const tabs: [Tab, string][] = [
   ['eyes', 'Eyes'], ['glasses', 'Glasses'], ['hair', 'Hair'],
-  ['hat', 'Hats'], ['extra', 'Extras'], ['about', 'About'],
+  ['hat', 'Hats'], ['extra', 'Extras'], ['thinking', 'Thinking'], ['about', 'About'],
+]
+// The six ways Blob can look while he thinks
+const THINKING: [NonNullable<Settings['thinking']>, string][] = [
+  ['classic', 'Bubbles'], ['rings', 'Rings'], ['orbit', 'Orbit'], ['sparks', 'Sparks'], ['comet', 'Comet'], ['blackhole', 'Black hole'],
 ]
 const themes = (Object.keys(THEMES) as ThemeName[]).filter((t) => t !== 'black') // Blob is never black: his glasses would vanish
 
@@ -40,14 +44,16 @@ export function BlobPalette({ theme, onPick, withBlack }: {
   )
 }
 
-export function BlobOptions({ look, onPick, tab, setTab, children }: {
+export function BlobOptions({ look, onPick, tab, setTab, children, thinking, onThinking }: {
   look: BlobLook
   onPick: (look: BlobLook) => void
+  thinking?: Settings['thinking']
+  onThinking?: (t: NonNullable<Settings['thinking']>) => void
   tab: Tab
   setTab: (tab: Tab) => void
   children?: React.ReactNode
 }) {
-  const choices = children ? tabs : tabs.filter(([id]) => id !== 'about')
+  const choices = tabs.filter(([id]) => (id !== 'about' || children) && (id !== 'thinking' || onThinking))
   function switchTab(event: KeyboardEvent<HTMLButtonElement>, i: number) {
     const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: choices.length - 1 }
     if (!Object.hasOwn(next, event.key)) return
@@ -69,7 +75,19 @@ export function BlobOptions({ look, onPick, tab, setTab, children }: {
       </div>
 
       <div role="tabpanel" id="bs-panel" aria-labelledby={`bs-${tab}`}>
-        {tab === 'about' ? children : (
+        {tab === 'thinking' ? onThinking && (
+          <div className="bs-grid" key="thinking">
+            {THINKING.map(([id, label]) => { // each preview starts mid-thought, like the old gallery
+              const selected = (thinking ?? 'classic') === id
+              return (
+                <button type="button" key={id} className={`bs-tile ${selected ? 'on' : ''}`} aria-pressed={selected} onClick={() => onThinking(id)}>
+                  <LiquidBlob mood="thinking" tips={id} size={96} look={look} initialThought={1.4} />
+                  <span>{label}</span>
+                </button>
+              )
+            })}
+          </div>
+        ) : tab === 'about' ? children : (
           <div className="bs-grid" key={tab}>
             {COSMETICS[tab].map(item => {
               const selected = item === itemFor(tab, look[tab])
@@ -152,7 +170,7 @@ export function BlobSettings({ onClose }: { onClose: () => void }) {
         <BlobPalette theme={draft.theme} onPick={(theme, event) => {
           if (draft.theme !== theme) fillColour(event, () => setDraft({ ...draft, theme }))
         }} />
-        <BlobOptions tab={tab} setTab={setTab} look={draft.look} onPick={look => setDraft({ ...draft, look })}>
+        <BlobOptions tab={tab} setTab={setTab} look={draft.look} onPick={look => setDraft({ ...draft, look })} thinking={draft.thinking} onThinking={t => setDraft({ ...draft, thinking: t })}>
           <div className="bs-about">
             <label>Name
               <input ref={name} className="bs-name" value={draft.blobName} maxLength={20} placeholder="Blob"

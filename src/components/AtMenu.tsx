@@ -48,3 +48,16 @@ export function AtMenu({ text, onPick }: { text: string; onPick: (item: (typeof 
 
 /** Learn opens in the subject's workspace as its own tab; boards and the start page ask for it with this event. */
 export const openLearnTab = () => window.dispatchEvent(new CustomEvent('alar:learn'))
+
+export type AtItem = (typeof AT_ITEMS)[number]
+/** What is sent: the chosen action's opening words plus what the student typed after the tag. */
+export const atPrompt = (item: AtItem | null, text: string) => (item ? (item.fill + text).trim() || item.label : text.trim())
+
+/** The chosen @ action sits at the start of the ask bar as a bold tag in Blob's colour; × or Backspace removes it. */
+export function AtToken({ item, onRemove }: { item: AtItem; onRemove: () => void }) {
+  return (
+    <span className="at-token">@{item.label}
+      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onRemove} aria-label={`Remove ${item.label}`}>×</button>
+    </span>
+  )
+}

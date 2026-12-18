@@ -27,7 +27,8 @@ import { ArrowUp } from '../components/icons'
 import { useBoardCall } from '../components/BoardCall'
 import { pitchCommand } from '../lib/live'
 import { BlobSettings } from './BlobSettings'
-import { AtMenu, applyAt, openLearnTab } from '../components/AtMenu'
+import { openedFrom } from '../anim/blobMotion'
+import { AtMenu, AtToken, applyAt, atPrompt, openLearnTab, type AtItem } from '../components/AtMenu'
 import type { Source } from '../lib/types'
 
 type El = { id: string; type: string; text?: string; x: number; y: number; width: number; height: number; isDeleted?: boolean }
@@ -94,7 +95,7 @@ const SOFT: Record<string, string> = { [INKS.black]: '#f1f3f5', [INKS.blue]: '#d
 
 /** Blob's answer as board elements: the words, then (if any) a diagram of boxes and arrows under them. */
 export function answerElements(text: string, diagram: Diagram | undefined, x: number, y: number, drawing?: Drawing) {
-  const lines = wrap('Blob: ' + plainMaths(text), 56)
+  const lines = wrap(plainMaths(text), 56) // blue ink already says it is Blob, so no "Blob:" label
   const sk: Record<string, unknown>[] = [{ type: 'text', x, y, text: lines.join('\n'), fontSize: 20, strokeColor: BLOB_INK }]
   if (drawing) sk.push(...drawingSkeleton(drawing, x, y + lines.length * 26 + 40))
   else if (diagram) {
@@ -302,7 +303,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     }
   }
 
-  const ask = async (question: string, spoken = false) => {
+  const ask = async (question: string, spoken = false, said?: string | null) => {
     const a = api.current
     if (!a || !question.trim() || running.current) return
     running.current = true // a ref, not state, so a double tap can't start two answers on the same spot
@@ -315,12 +316,12 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     const x = sel.length ? Math.max(...sel.map((e) => e.x + e.width)) + 80 : left
     const y0 = sel.length ? Math.min(...sel.map((e) => e.y)) : all.length ? Math.max(...all.map((e) => e.y + e.height)) + 60 : 0
     await handFont(question) // text is measured when it is made: measure with the real hand-drawn font, or lines get cut off
-    let you = lock(fit(convertToExcalidrawElements([{ type: 'text', x, y: y0, text: wrap('You: ' + plainMaths(question.trim()), 56).join('\n'), fontSize: 16, strokeColor: YOU_INK }] as never)))
-    const dyYou = drop(you, a.getSceneElements())
+    const label = said === undefined ? question.trim() : said?.trim()
+    let you = label ? lock(fit(convertToExcalidrawElements([{ type: 'text', x, y: y0, text: wrap('You: ' + plainMaths(label), 56).join('\n'), fontSize: 16, strokeColor: YOU_INK }] as never))) : []
+    const dyYou = you.length ? drop(you, a.getSceneElements()) : 0
     if (dyYou) you = you.map((e) => newElementWith(e, { y: e.y + dyYou }))
-    a.updateScene({ elements: [...a.getSceneElements(), ...you] })
-    motion.focus(a, you)
-    const y = you[0].y + you[0].height + 18
+    if (you.length) { a.updateScene({ elements: [...a.getSceneElements(), ...you] }); motion.focus(a, you) }
+    const y = you.length ? you[0].y + you[0].height + 18 : y0
     motion.think(a, x, y)
     try {
       // A job (dates for the calendar, sorting the notes): Blob writes its plan as a card here and waits for approval.
@@ -364,17 +365,29 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       motion.finish()
       running.current = false
       setBusy(false)
+      const next = queuedDraw.current
+      queuedDraw.current = null
+      if (next) void ask(next.request, false, next.said)
     }
   }
 
   // A call: Blob talks, and when something should be seen it asks this board to draw it, the same way a typed question does.
   const boardText = () => (api.current?.getSceneElements() ?? []).filter((e) => !e.isDeleted && e.type === 'text').sort((p, r) => p.y - r.y || p.x - r.x).map((e) => (e as { text: string }).text).join('\n')
+  // What the student last said on the call: that, not Blob's own drawing request, is what goes on the board as "You:".
+  const lastSaid = useRef<string | null>(null)
+  const queuedDraw = useRef<{ request: string; said: string | null } | null>(null)
   const drawFromCall = (request: string) => {
-    if (running.current) return 'Still drawing the last thing. Say so, and ask again in a moment.'
-    void ask(request)
+    const said = lastSaid.current
+    lastSaid.current = null // each thing they said labels one drawing
+    if (running.current) {
+      queuedDraw.current = { request, said }
+      return 'The board is busy with the last drawing; this one goes up right after it. Say that, and keep talking.'
+    }
+    void ask(request, false, said)
     return 'Drawing it on the board now; it appears in a few seconds. Talk them through it briefly.'
   }
   const call = useBoardCall(calling, note.subjectId, boardText, drawFromCall, (why) => { setCalling(false); setMicError(why) })
+  useEffect(() => { const last = call.lines.at(-1); if (last?.who === 'you') lastSaid.current = last.text }, [call.lines])
   useLayoutEffect(() => {
     if (!calling) return
     document.documentElement.dataset.call = '' // the side panel and tabs fold away; the board and the ask bar stay
@@ -472,6 +485,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const [picking, setPicking] = useState(false)
   const plusMenu = useAskPopup<HTMLSpanElement>(picking && !dict.on)
   const [customising, setCustomising] = useState(false)
+  const [atItem, setAtItem] = useState<AtItem | null>(null) // an @ action chosen for the next question
   // Blob's seat goes in the title strip above the board (the board clips anything outside it)
   const [head, setHead] = useState<HTMLElement | null>(null)
   useEffect(() => { setHead(motion.layer.current?.closest('.note-board')?.querySelector<HTMLElement>('.note-head') ?? null) }, [motion.layer])
@@ -513,7 +527,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const showStart = empty && !busy && !focus && !arriving
 
   const seat = (
-    <button type="button" className="board-top-blob" onClick={() => setCustomising(true)} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
+    <button type="button" className="board-top-blob" onClick={(e) => { openedFrom(e.currentTarget.querySelector('svg')); setCustomising(true) }} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
       <span className="board-blob" ref={motion.home}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={64} compact expressive longQuestion={q.length >= 72} /></span>
       <span className="board-top-name">{blobName}</span>
     </button>
@@ -697,7 +711,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           if (pitch) { setMicError(pitch); setQ(''); return }
           if (dict.on) return dict.send((t) => void ask(t, true))
           if (calling) { call.send(q); setQ(''); return } // typed into the call: Blob answers out loud, and draws if it should
-          void ask(q)
+          void ask(atPrompt(atItem, q)); setAtItem(null)
         }}>
           <span className="focus-pick plus-pick">
             <button type="button" className={`board-voice ${dict.on ? 'dict-cancel' : picking ? 'on' : ''}`}
@@ -717,8 +731,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
               </span>
             )}
           </span>
-          <AtMenu text={q} onPick={(i) => { if (i.id === 'learn') { setQ(''); openLearnTab() } else setQ(applyAt(q, i.fill)) }} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : dict.on ? '' : busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
+          <AtMenu text={q} onPick={(i) => { if (i.id === 'learn') { setQ(''); openLearnTab() } else { setAtItem(i); setQ(applyAt(q, '')) } }} />
+          {atItem && <AtToken item={atItem} onRemove={() => setAtItem(null)} />}
+          <input value={q} onKeyDown={(e) => { if (e.key === 'Backspace' && !q && atItem) setAtItem(null) }} onChange={(e) => setQ(e.target.value)} placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : dict.on ? '' : busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
           {dict.on && <><Waveform levels={dict.levels} /><button type="button" className="board-voice dict-stop" onClick={dict.stop} aria-label="Pause listening" title="Pause: fix the words, then tap the mic to go on"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><rect x="6" y="5" width="4" height="14" rx="2" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="2" fill="currentColor" /></svg></button></>}
           {canListen && !calling && !dict.on && (
             <button type="button" className="board-voice board-mic" onClick={() => { setMicError(''); dict.start(q) }} disabled={busy} aria-label={`Talk to ${blobName}`} title={`Talk to ${blobName}`}>
@@ -734,8 +749,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           {dict.on ? <button type="button" className="round-send" onClick={() => dict.send((t) => void ask(t, true))} aria-label="Send"><ArrowUp /></button>
             : calling && q.trim() ? <button className="round-send" aria-label="Send to the call"><ArrowUp /></button>
             : calling ? <button type="button" className="round-send call-end" onClick={() => setCalling(false)} aria-label="End the call" title="End the call">{I('M6 6l12 12M18 6L6 18')}</button>
-            : q.trim() || busy
-            ? <button className="round-send" disabled={!q.trim() || busy} aria-label="Send"><ArrowUp /></button>
+            : q.trim() || atItem || busy
+            ? <button className="round-send" disabled={!(q.trim() || atItem) || busy} aria-label="Send"><ArrowUp /></button>
             : <button type="button" className="round-send voice-call" onClick={() => setCalling(true)} aria-label={`Talk with ${blobName}`} title={`Talk with ${blobName}`}>
                 {I('M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4')}
               </button>}
