@@ -195,9 +195,11 @@ test('svgDrawing turns ink-filled closed shapes into filled parts while keeping 
 
 test('cleanDrawing validates steps (2 to 6, captions trimmed/capped, total parts capped)', () => {
   const dot = { kind: 'circle', x: 50, y: 50, r: 10 }
-  // Fewer than 2 valid steps is rejected
-  expect(cleanDrawing({ steps: [{ caption: 'Only one', parts: [dot] }] })).toBeUndefined()
-  expect(cleanDrawing({ steps: [{ caption: 'Valid', parts: [dot] }, { caption: 'Empty', parts: [] }] })).toBeUndefined()
+  // Fewer than 2 valid steps: the one good scene still shows, as a single drawing (never nothing)
+  expect(cleanDrawing({ steps: [{ caption: 'Only one', parts: [dot] }] })?.parts).toHaveLength(1)
+  expect(cleanDrawing({ steps: [{ caption: 'Valid', parts: [dot] }, { caption: 'Empty', parts: [] }] })?.steps).toBeUndefined()
+  // SVG-style names are understood instead of dropped
+  expect(cleanDrawing({ parts: [{ kind: 'polygon', points: [[0, 0], [10, 0], [5, 9]] }, { kind: 'ellipse', x: 50, y: 50, rx: 8, ry: 4 }] })?.parts.map((p) => p.kind)).toEqual(['line', 'circle'])
 
   // Trims & caps captions, cleans parts, caps at 6 steps
   const many = Array.from({ length: 8 }, (_, i) => ({

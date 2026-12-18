@@ -24,7 +24,7 @@ export function Subjects({ onOpen }: { onOpen: (id: string, card: HTMLElement) =
           )
         })}
         {make ? (
-          <form className="subject-card subject-make" style={{ ["--subj" as string]: accent(make.color) }} onSubmit={(e) => { e.preventDefault(); if (make.name.trim()) { onOpen(addSubject(make.name, make.color), e.currentTarget); setMake(null) } }}>
+          <form onKeyDown={(e) => { if (e.key === 'Escape') setMake(null) }} className="subject-card subject-make" style={{ ["--subj" as string]: accent(make.color) }} onSubmit={(e) => { e.preventDefault(); if (make.name.trim()) { onOpen(addSubject(make.name, make.color), e.currentTarget); setMake(null) } }}>
             <span className="subject-icon" style={{ color: accent(make.color) }}><FileGlyph kind="folder" /></span>
             <input autoFocus value={make.name} onChange={(e) => setMake({ ...make, name: e.target.value })} placeholder="Subject name" aria-label="Subject name" maxLength={30} />
             <div className="subj-colors">

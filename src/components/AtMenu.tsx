@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { holdPosition } from '../anim/startMotion'
 import { useAskPopup } from '../anim/askPopup'
 
@@ -60,4 +61,16 @@ export function AtToken({ item, onRemove }: { item: AtItem; onRemove: () => void
       <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onRemove} aria-label={`Remove ${item.label}`}>×</button>
     </span>
   )
+}
+
+/** A small menu closes on Escape or a tap anywhere outside it (selector: the menu and its button). */
+export function useCloseOnOutside(open: boolean, close: () => void, selector: string) {
+  useEffect(() => {
+    if (!open) return
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    const down = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest(selector)) close() }
+    window.addEventListener('keydown', key)
+    window.addEventListener('pointerdown', down, true)
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('pointerdown', down, true) }
+  }, [open, close, selector])
 }

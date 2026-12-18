@@ -1,5 +1,5 @@
 import { useAskPopup } from '../anim/askPopup'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { MotionPaused } from '../anim/Gooey'
 import { useDock, enterBoard } from '../anim/askMotion'
@@ -26,7 +26,7 @@ import { Rich } from '../components/Rich'
 import { ArrowUp, Close } from '../components/icons'
 import { BlobSettings } from './BlobSettings'
 import { openedFrom } from '../anim/blobMotion'
-import { AtMenu, AtToken, applyAt, atPrompt, openLearnTab, type AtItem } from '../components/AtMenu'
+import { AtMenu, AtToken, applyAt, atPrompt, openLearnTab, useCloseOnOutside, type AtItem } from '../components/AtMenu'
 import { Learn, Sources } from './SubjectPage'
 import { Subjects } from './Subjects'
 import { Journey } from './Journey'
@@ -435,6 +435,8 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
   const voice = useAlar((s) => s.settings.voice) // the same switch as the board and Customise Blob
   const [micError, setMicError] = useState('')
   const [picking, setPicking] = useState(false)
+  const closePlus = useCallback(() => setPicking(false), [])
+  useCloseOnOutside(picking, closePlus, '.plus-pick')
   const [note, setNote] = useState('')
   const toggleVoice = () => ((v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } })))(!voice)
   const dict = useDictation(type, setMicError) // the mic: words go in the box; nothing is sent on a pause

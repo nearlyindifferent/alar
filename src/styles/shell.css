@@ -438,3 +438,6 @@ html[data-calm] .corner-blob:active {
   .home-shell .subjects { padding-right: max(24px, 8.333%, calc((100% - 1200px) / 2), 230px); }
   .home-shell .tips { right: max(24px, 8.333%, calc((100% - 1200px) / 2), 230px); }
 }
+
+/* The Profile / Back label sits beside Blob, not floating high above him (the space above is kept for hats) */
+.corner-blob-tip { bottom: auto; top: 50%; left: auto; right: calc(100% - 6px); translate: 0 -50%; }

@@ -34,7 +34,13 @@ function cleanParts(parts: unknown, limit = MAX_PARTS): SketchPart[] {
   const out: SketchPart[] = []
   for (const raw of parts.slice(0, limit)) {
     if (!raw || typeof raw !== 'object') continue
-    const p = raw as Record<string, unknown>
+    const p = { ...(raw as Record<string, unknown>) }
+    const k = typeof p.kind === 'string' ? p.kind.toLowerCase() : typeof p.type === 'string' ? (p.type as string).toLowerCase() : ''
+    p.kind = k === 'polygon' ? 'line' : k === 'polyline' || k === 'path' ? 'line' : k === 'ellipse' || k === 'dot' || k === 'point' ? 'circle'
+      : k === 'rectangle' || k === 'box' || k === 'square' ? 'rect' : k === 'label' ? 'text' : k
+    if (k === 'polygon' && p.closed === undefined) p.closed = true
+    if (k === 'ellipse' && p.r === undefined) { p.r = p.rx; p.ry = p.ry ?? p.rx }
+    if ((k === 'dot' || k === 'point') && p.r === undefined) { p.r = 1.5; p.fill = true }
     const color = typeof p.color === 'string' && Object.hasOwn(INKS, p.color) ? p.color : undefined
     if (p.kind === 'arrow') {
       const points = (Array.isArray(p.points) ? p.points : []).slice(0, MAX_POINTS).map(pt).filter((x): x is Pt => !!x)
@@ -76,6 +82,7 @@ export function cleanDrawing(d: unknown): Drawing | undefined {
       left -= parts.length
     }
     if (steps.length >= MIN_STEPS) return { parts: [], steps }
+    if (steps.length === 1) return { parts: steps[0].parts }
   }
   const out = cleanParts(obj.parts, MAX_PARTS)
   return out.length ? { parts: out } : undefined

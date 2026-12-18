@@ -49,13 +49,23 @@ export function useBoardMotion() {
       })
       return
     }
-    const [, top, , bottom] = getCommonBounds(elements)
+    const [left, top, right, bottom] = getCommonBounds(elements)
     const tall = (bottom - top) * zoom.value > height - 300
-    api.scrollToContent(elements, {
+    // Keep answers readable: never shrink below 70% to fit a long answer. Show its start at the top instead,
+    // so the student scrolls down for the rest (a tiny whole answer is worse than a readable first part).
+    const offsetsX = side + (narrow ? 52 : 60) + (narrow ? 10 : side ? 32 : 60)
+    const fits = Math.min((width - offsetsX) / Math.max(1, right - left), (height - 40 - (tall ? 150 : 20)) / Math.max(1, bottom - top))
+    const MIN_READABLE = 0.7
+    const target = fits >= MIN_READABLE ? elements : (() => {
+      const span = (height - 40 - 150) / MIN_READABLE
+      const head = elements.filter((e) => e.y < top + span)
+      return head.length ? head : elements.slice(0, 1)
+    })()
+    api.scrollToContent(target, {
       animate: !reduced(), duration: 720, fitToViewport: true, maxZoom: zoom.value,
       canvasOffsets: {
         left: side + (narrow ? 52 : 60), right: narrow ? 10 : side ? 32 : 60,
-        top: 20, bottom: tall ? 150 : 20,
+        top: 32, bottom: tall ? 150 : 20,
       },
     })
   }

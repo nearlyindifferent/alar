@@ -223,7 +223,7 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
         <span className="grow">{n.title}</span>
         {n.reading
           ? <span className="src-reading" title="Blob is reading this file. You can keep working.">{n.reading.total > 1 ? `${n.reading.done}/${n.reading.total}` : 'Reading'}</span>
-          : n.kind === 'pdf' && <span className="src-kind-pill">PDF</span>}
+          : n.kind === 'pdf' ? <span className="src-kind-pill">PDF</span> : n.original && <span className="src-kind-pill">{n.original.startsWith('image') ? 'PHOTO' : 'TXT'}</span>}
       </button>
       <button type="button" className="sb-row-delete" onClick={() => remove(n.id)} aria-label={`Delete ${n.title}`} title="Delete">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" /></svg>

@@ -1,6 +1,6 @@
 import { useCallMotion } from '../anim/callMotion'
 import { useAskPopup } from '../anim/askPopup'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, getCommonBounds, newElementWith } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -28,7 +28,7 @@ import { useBoardCall } from '../components/BoardCall'
 import { pitchCommand } from '../lib/live'
 import { BlobSettings } from './BlobSettings'
 import { openedFrom } from '../anim/blobMotion'
-import { AtMenu, AtToken, applyAt, atPrompt, openLearnTab, type AtItem } from '../components/AtMenu'
+import { AtMenu, AtToken, applyAt, atPrompt, openLearnTab, useCloseOnOutside, type AtItem } from '../components/AtMenu'
 import type { Source } from '../lib/types'
 
 type El = { id: string; type: string; text?: string; x: number; y: number; width: number; height: number; isDeleted?: boolean }
@@ -316,7 +316,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     const x = sel.length ? Math.max(...sel.map((e) => e.x + e.width)) + 80 : left
     const y0 = sel.length ? Math.min(...sel.map((e) => e.y)) : all.length ? Math.max(...all.map((e) => e.y + e.height)) + 60 : 0
     await handFont(question) // text is measured when it is made: measure with the real hand-drawn font, or lines get cut off
-    const label = said === undefined ? question.trim() : said?.trim()
+    const full = said === undefined ? question.trim() : said?.trim()
+    const label = full && full.length > 220 ? full.slice(0, 217).trimEnd() + '…' : full // a very long question is shortened on the board (Blob still gets all of it)
     let you = label ? lock(fit(convertToExcalidrawElements([{ type: 'text', x, y: y0, text: wrap('You: ' + plainMaths(label), 56).join('\n'), fontSize: 16, strokeColor: YOU_INK }] as never))) : []
     const dyYou = you.length ? drop(you, a.getSceneElements()) : 0
     if (dyYou) you = you.map((e) => newElementWith(e, { y: e.y + dyYou }))
@@ -483,6 +484,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   // in front of you counts (the timer pauses when you switch tabs), and the minutes go to the focus log.
   const [focus, setFocus] = useState<{ planned: number; studied: number; away: number } | null>(null)
   const [picking, setPicking] = useState(false)
+  const closePlus = useCallback(() => setPicking(false), [])
+  useCloseOnOutside(picking, closePlus, '.plus-pick')
   const plusMenu = useAskPopup<HTMLSpanElement>(picking && !dict.on)
   const [customising, setCustomising] = useState(false)
   const [atItem, setAtItem] = useState<AtItem | null>(null) // an @ action chosen for the next question
