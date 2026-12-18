@@ -294,10 +294,11 @@ function buildQuestionPool(s: AppState, subjectId: string, sources: Source[], ch
   const noteText = sources.map(src => src.text.replace(/^[-•][ \t]+/gm, ''))
   const combinedText = noteText.join('\n')
   const clozeTitle = chapter ?? sources[0]?.title ?? ALL_NOTES_LABEL
-  const clozeFromAll = combinedText.trim() ? clozeQuiz(combinedText, subjectId, clozeTitle) : []
+  const subjectNotes = s.sources.filter((x) => x.subjectId === subjectId && !sources.includes(x)).map((x) => x.text).join('\n') // wrong options come from the whole subject's terms (own notes left out so a one-off word does not count twice)
+  const clozeFromAll = combinedText.trim() ? clozeQuiz(combinedText, subjectId, clozeTitle, subjectNotes) : []
   const clozeFromEach =
     sources.length > 1
-      ? sources.flatMap((src, i) => clozeQuiz(noteText[i], subjectId, src.title))
+      ? sources.flatMap((src, i) => clozeQuiz(noteText[i], subjectId, src.title, subjectNotes))
       : []
 
   // A chapter only borrows other chapters' questions when it has too few of its own (3 = one level).

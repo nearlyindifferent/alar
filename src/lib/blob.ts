@@ -194,17 +194,44 @@ export async function makeQuiz(sourceId: string): Promise<number> {
   } catch { return 0 }
 }
 
-export function clozeQuiz(text: string, subjectId: string, title: string): QuizQuestion[] {
+// Everyday words: never a fill-the-gap answer or a wrong option. Words under 4 letters are skipped anyway.
+const COMMON = new Set(`about above across actually after again against also always among amount another answer answers anything apply around back because been before being below best between both bring called cannot case cases change check choose clearly come common could different does doing done down during each either else even ever every example examples exam exams exact final finally find first following forgetting form found four from front gets give given gives giving going good great greater have having help here high higher highest however important include includes instead into just keep know large larger last less lower like little long look losing made make makes many mark marks mean means meaning method methods might more most much must need never next note notes number numbers often once only other over part place point points practice problem problems question questions rather reading really requested right same second show side simple since small smaller solve some something sometimes state step steps still straight such sure take than that their them then there these they thing things think third this those though three through time times tips together true turn under unless until upon used uses using usually value values very want ways well were what when where whether which while whole with within without word words work worked working would write written your zero five seven eight nine`.split(' '))
+/** Same stem, like cell/cells or simultaneous/simultaneously: never a wrong option for each other. */
+export const sameStem = (a: string, b: string) => {
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  return a === b || (i >= 4 && i >= 0.75 * Math.min(a.length, b.length))
+}
+const hash = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0 }
+/** Subject terms in notes, scored: 2 if defined ("Term: ...", "Term is ...") or bold, 1 if used more than once. */
+function keyTerms(text: string) {
+  const count = new Map<string, number>()
+  for (const w of words(text)) count.set(w, (count.get(w) ?? 0) + 1)
+  const defined = new Set([...text.matchAll(/^[-•*\s]*([^:\s]+(?: [^:\s]+){0,2}):|\*\*([^*\n]+)\*\*|^[-•*\s]*([A-Za-z][\w' ]{1,30}?) (?:is|are) /gm)].flatMap((m) => words(m[1] ?? m[2] ?? m[3])))
+  const terms = new Map<string, number>()
+  for (const [w, n] of count) if (w.length >= 4 && !COMMON.has(w) && (defined.has(w) || n > 1)) terms.set(w, defined.has(w) ? 2 : 1)
+  return terms
+}
+
+/** Fill-the-gap questions from the sentences in text. Wrong options are key terms from text, plus from more (other notes of the subject) if given. */
+export function clozeQuiz(text: string, subjectId: string, title: string, more = ''): QuizQuestion[] {
   const sentences = text.split(/(?<=[.!?])\s+|\n/).map((x) => x.trim()).filter((x) => x.split(' ').length >= 6)
-  const vocab = [...new Set(words(text).filter((w) => w.length > 5))]
+  const terms = keyTerms(text + '\n' + more)
   const topic = title.split(/[—-]/)[0].trim() || 'Notes'
   const out: QuizQuestion[] = []
   for (const sent of sentences) {
-    const key = words(sent).filter((w) => w.length > 5).sort((a, b) => b.length - a.length)[0]
+    const inSent = words(sent)
+    const key = inSent.filter((w) => w.length > 5 && /[a-z]/.test(w) && !COMMON.has(w))
+      .sort((a, b) => (terms.get(b) ?? 0) - (terms.get(a) ?? 0) || b.length - a.length)[0]
     if (!key) continue
-    const wrong = vocab.filter((w) => w !== key).sort(() => Math.random() - 0.5).slice(0, 3)
-    if (wrong.length < 3) continue
-    const options = [key, ...wrong].sort(() => Math.random() - 0.5)
+    // Wrong options: other terms of the same kind (number with number, similar length, plural with plural), defined terms first.
+    const unlike = (w: string) => Math.abs(w.length - key.length) + (w.endsWith('s') !== key.endsWith('s') ? 3 : 0) - 2 * terms.get(w)!
+    const wrong: string[] = []
+    for (const w of [...terms.keys()].filter((w) => /\d/.test(w) === /\d/.test(key) && !inSent.some((x) => sameStem(w, x)))
+      .sort((a, b) => unlike(a) - unlike(b) || hash(sent + a) - hash(sent + b)))
+      if (wrong.length < 3 && !wrong.some((x) => sameStem(x, w))) wrong.push(w)
+    if (wrong.length < 3) continue // too few good ones: skip the question rather than pad it with junk
+    const options = [key, ...wrong].sort((a, b) => hash(sent + a) - hash(sent + b)) // same order on every reload
     const blank = new RegExp(`\\b${key}\\b`, 'gi') // whole word, every time it appears (key is letters and digits only)
     out.push({ id: uid(), subjectId, topic, q: 'Fill the gap: ' + sent.replace(blank, '_____'), options, answer: options.indexOf(key), why: sent, origin: 'notes' }) // made by rules from the notes, not by AI
     if (out.length === 5) break
@@ -344,7 +371,7 @@ export async function boardRules(question: string, board: string, s: AppState, s
     if (!sentences.length) return 'Your board is empty so far. Write or draw something, then ask me again.'
     return 'Here is your board in short:\n' + sentences.slice(0, 5).map((x, i) => `${i + 1}. ${x}`).join('\n') + '\nWhich part do you want me to go deeper on?'
   }
-  const quiz = clozeQuiz(notes, subjectId ?? '', 'Board')[0]
+  const quiz = clozeQuiz(notes, subjectId ?? '', 'Board', s.sources.filter((x) => !subjectId || x.subjectId === subjectId).map((x) => x.text).join('\n'))[0]
   if (/quiz me|test me/.test(q)) {
     if (!quiz) return 'Write a few full sentences on the board first, and I will quiz you on them.'
     return `Quick question: ${quiz.q}\n` + quiz.options.map((o, i) => `${'ABCD'[i]}) ${o}`).join('   ') + '\nWrite your answer, then type "answer" to see if you were right.'

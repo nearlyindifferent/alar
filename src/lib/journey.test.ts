@@ -25,7 +25,8 @@ import type { AppState } from './types'
 test('blank detection handles literal slots, repeated words and real clozeQuiz output', () => {
   expect(blankParts('What is x_1 or x__2?')).toBeNull()
   expect(blankParts('___ is also _____.')).toEqual(['', ' is also ', '.'])
-  const [q] = clozeQuiz('Mitochondria release energy during aerobic respiration.', 'bio', 'Cells')
+  // A lone sentence has no other terms to offer as wrong options, so give it a few defined ones.
+  const [q] = clozeQuiz('Mitochondria release energy during aerobic respiration.\nRibosomes: make proteins.\nChloroplasts: absorb light.\nNucleus: holds the DNA.', 'bio', 'Cells')
   expect(blankParts(q.q)).toEqual(['', ' release energy during aerobic respiration.'])
 })
 
