@@ -1,0 +1,18 @@
+src/screens/Home.tsx
+              <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); onAsk(text.trim(), false, m) }}>{m} min</button>)}</span>
+
+src/screens/Home.tsx
+        <input autoFocus value={text} onKeyDown={(e) => { if (e.key === 'Backspace' && !text && atItem) setAtItem(null) }} onChange={(e) => type(e.target.value)} onBlur={() => { if (!text.trim()) setDocked(false) }}
+
+src/screens/Draw.tsx
+                  <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); setFocus({ planned: m, studied: 0, away: 0 }) }}>{m} min</button>)}</span>
+
+src/screens/Draw.tsx
+          <input value={q} onKeyDown={(e) => { if (e.key === 'Backspace' && !q && atItem) setAtItem(null) }} onChange={(e) => setQ(e.target.value)} placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : dict.on ? '' : busy ? `${blobName} is ${waited < 3 ? 'reading your question' : waited < 8 ? 'looking through your notes' : waited < 14 ? 'working it out' : waited < 20 ? 'drawing it for you' : 'nearly done'}...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
+
+src/screens/BlobSettings.tsx
+  return createPortal(
+        <LiquidBlob mood="idle" look={draft.look} size={400} expressive />
+    </div>,
+    document.body,
+

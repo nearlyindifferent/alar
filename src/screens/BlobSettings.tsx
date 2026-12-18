@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { MotionPaused } from '../anim/Gooey'
+import { useReducedMotion } from '../anim/useReducedMotion'
+import { pinchAt, releaseAt } from '../anim/thought'
 import { BlobPreview, LiquidBlob } from '../anim/LiquidBlob'
 import { useBlobMotion } from '../anim/blobMotion'
 import { COSMETICS, DEFAULT_LOOK, itemFor, type BlobLook } from '../lib/blobLook'
@@ -112,6 +115,7 @@ export function BlobSettings({ onClose }: { onClose: () => void }) {
   const saved = useAlar(s => s.settings)
   const [draft, setDraft] = useState(() => ({ ...saved, look: { ...DEFAULT_LOOK, ...saved.look } }))
   const [tab, setTab] = useState<Tab>('eyes')
+  const calm = useReducedMotion()
   const { ref, dismiss, fillColour } = useBlobMotion()
   const name = useRef<HTMLInputElement>(null)
   const displayName = draft.blobName.trim() || 'Blob'
@@ -147,14 +151,17 @@ export function BlobSettings({ onClose }: { onClose: () => void }) {
   }
 
   // The subject workspace and the navigation rail have separate stacking contexts.
-  return createPortal(
+  const dialog = (
     <div ref={ref} className="bs wardrobe" role="dialog" aria-modal="true" aria-label="Customise Blob"
       onKeyDown={keyDown} style={{ '--accent': accent(draft.theme) } as CSSProperties}>
       <button className="bs-btn" onClick={() => dismiss(onClose)} aria-label="Cancel"><Close size={20} /></button>
       <button className="bs-btn bs-ok" onClick={() => dismiss(save)} aria-label="Save"><Check size={22} /></button>
 
       <div className="bs-hero">
-        <LiquidBlob mood="idle" look={draft.look} size={400} expressive />
+        {tab === 'thinking'
+          ? <LiquidBlob key={`${draft.thinking ?? 'classic'}/${calm}`} mood="thinking" tips={draft.thinking ?? 'classic'}
+              look={draft.look} size={400} initialThought={calm ? 1.4 : pinchAt - releaseAt} />
+          : <LiquidBlob mood="idle" look={draft.look} size={400} expressive />}
         <button className="bs-caption" aria-label="Edit name" onClick={() => {
           setTab('about')
           requestAnimationFrame(() => name.current?.select())
@@ -192,7 +199,7 @@ export function BlobSettings({ onClose }: { onClose: () => void }) {
           </div>
         </BlobOptions>
       </div>
-    </div>,
-    document.body,
+    </div>
   )
+  return createPortal(<MotionPaused value={false}>{dialog}</MotionPaused>, document.body)
 }

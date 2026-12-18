@@ -1,3 +1,5 @@
+import { AskInput } from '../components/AskInput'
+import { FocusTimer } from '../components/FocusTimer'
 import { useAskPopup } from '../anim/askPopup'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
@@ -463,6 +465,7 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
   const [atItem, setAtItem] = useState<AtItem | null>(null) // an @ action chosen for the next question
   const [docked, setDocked] = useState(false)
   const home = useDock(docked)
+  const [glance, setGlance] = useState(false)
   const type = (value: string) => {
     setText(value)
     // Blob stays above the question now (as on boards); he no longer slides into the bar while you type
@@ -480,7 +483,7 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
     <div className="subject-home" ref={home} data-docked={docked || undefined}>
       <div className="subject-brand" aria-hidden><AnimatedLogo size={22} play="still" /><span>alar</span></div>
       <button className="blob-btn" onClick={(e) => { openedFrom(e.currentTarget.querySelector('svg')); onCustomise() }} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
-        <LiquidBlob mood="idle" size={220} expressive longQuestion={text.length >= 72} />
+        <LiquidBlob mood="idle" size={220} expressive lookAt={glance && !text && !dict.on ? { x: -.3, y: .95 } : undefined} longQuestion={text.length >= 72} />
       </button>
       <h1>What shall we study in {name}?</h1>
       <form className="composer" onSubmit={(e) => {
@@ -503,7 +506,7 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
           {!dict.on && picking && (
             <span ref={plusMenu} className="plus-menu" role="menu">
               <small>Focus on a new board for</small>
-              <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); onAsk(text.trim(), false, m) }}>{m} min</button>)}</span>
+              <FocusTimer onStart={m => { setPicking(false); onAsk(text.trim(), false, m) }} />
               <button type="button" role="menuitem" className="plus-toggle plus-learn" onClick={() => { setPicking(false); openLearnTab() }}>Learn<span>Levels and quizzes</span></button>
               <button type="button" role="menuitemcheckbox" aria-checked={voice} className="plus-toggle" onClick={toggleVoice}>Read answers aloud<span>{voice ? 'On' : 'Off'}</span></button>
             </span>
@@ -512,7 +515,8 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
         <span className="ask-seat" aria-hidden />
         <AtMenu text={text} onPick={(i) => { if (i.id === 'learn') { type(''); openLearnTab() } else { setAtItem(i); type(applyAt(text, '')) } }} />
         {atItem && <AtToken item={atItem} onRemove={() => setAtItem(null)} />}
-        <input autoFocus value={text} onKeyDown={(e) => { if (e.key === 'Backspace' && !text && atItem) setAtItem(null) }} onChange={(e) => type(e.target.value)} onBlur={() => { if (!text.trim()) setDocked(false) }}
+        <AskInput subject={name} blob={blobName} suggest={!dict.on && !atItem} onGlance={setGlance} onValue={type}
+          autoFocus value={text} onKeyDown={(e) => { if (e.key === 'Backspace' && !text && atItem) setAtItem(null) }} onBlur={() => { if (!text.trim()) setDocked(false) }}
           placeholder={dict.on ? '' : `Ask ${blobName} about ${name}`} aria-label={`Ask ${blobName}`} />
         {dict.on && <><Waveform levels={dict.levels} /><button type="button" className="board-voice dict-stop" onClick={dict.stop} aria-label="Pause listening" title="Pause: fix the words, then tap the mic to go on"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><rect x="6" y="5" width="4" height="14" rx="2" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="2" fill="currentColor" /></svg></button></>}
         {canListen && !dict.on && (

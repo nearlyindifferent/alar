@@ -1,0 +1,90 @@
+.composer:has(> .ask-field) {
+  background: var(--paper);
+  border-color: var(--line);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ask-field { position: relative; display: flex; flex: 1; min-width: 0; }
+.composer:has(.waveform) > .ask-field { display: none; }
+.ask-field:has(.ask-wheel) input::placeholder { opacity: 0; }
+.ask-wheel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--ink-2);
+  font-size: 16px;
+  text-align: left;
+}
+.ask-wheel > span {
+  grid-area: 1 / 1;
+  max-width: 100%;
+  line-height: 32px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform-origin: left center;
+}
+.ask-wheel > span:first-child:not(:last-child) { opacity: 0; }
+.ask-wheel > span:last-child { pointer-events: auto; cursor: pointer; }
+@media (hover: hover) {
+  .ask-wheel > span:last-child:hover { color: var(--accent-strong); }
+}
+
+/* Leave the intro in flow so the timer can cover it without moving the field. */
+.subject-home:has(.focus-timer) > h1,
+.board-ask:has(.focus-timer) > .board-start { opacity: 0; }
+@media (max-width: 900px) and (min-height: 680px) {
+  .subject-home:has(.focus-timer) > .blob-btn { translate: 0 -80px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm]) .subject-home > .blob-btn { transition: translate 360ms cubic-bezier(0.2, 1.15, 0.3, 1); }
+  html:not([data-calm]) .subject-home > h1,
+  html:not([data-calm]) .board-ask > .board-start { transition: opacity 140ms cubic-bezier(.22,.68,.28,1); }
+}
+@media (min-width: 901px) {
+  .composer .plus-pick .plus-menu:has(.focus-timer) { bottom: calc(100% + 20px); }
+}
+.board-ask .plus-menu:has(.focus-timer) { min-width: min(270px, 100vw - 40px); }
+.composer .plus-menu:has(.focus-timer) { background: var(--paper); }
+.composer .plus-menu:has(.focus-timer) .plus-toggle { background: none; padding-inline: 0; }
+.composer .plus-menu:has(.focus-timer) .plus-toggle:hover { color: var(--accent-strong); }
+.focus-timer { display: flex; align-items: center; gap: 4px; }
+.composer .plus-menu .focus-timer button {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 20px;
+  font-weight: 500;
+  touch-action: none;
+  user-select: none;
+}
+.composer .focus-timer button:hover { color: var(--accent-strong); border-color: currentColor; }
+.focus-timer label { display: flex; align-items: baseline; font-size: 14px; color: var(--ink-2); }
+.composer .focus-timer input {
+  width: 3.5ch;
+  padding: 6px 0;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.composer .focus-timer input:focus { color: var(--accent-strong); text-decoration: underline; text-underline-offset: 4px; }
+.composer .plus-menu .focus-timer .timer-start {
+  width: 68px;
+  margin-left: auto;
+  background: var(--accent);
+  border: 0;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
