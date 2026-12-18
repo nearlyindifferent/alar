@@ -193,6 +193,9 @@ function splitSentences(sources: Source[]): string[] {
       .split(/(?<=[.!?])\s+|\n+/)
       .map((x) => x.trim())
       .filter((x) => x.length >= 3)
+      // a heading on its own line ("Key ideas and definitions") is not a reading card, and exam-board codes are noise
+      .filter((x) => /[.!?:]$/.test(x) || x.split(/\s+/).length >= 7)
+      .filter((x) => !/\(\d{4}\)/.test(x))
     out.push(...parts)
   }
   return out
