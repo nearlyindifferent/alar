@@ -1,4 +1,5 @@
 import { holdPosition } from '../anim/startMotion'
+import { useAskPopup } from '../anim/askPopup'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { reduced } from '../anim/motion'
 import { nod } from '../anim/blobGestures'
@@ -165,6 +166,7 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
   const [making, setMaking] = useState(false) // the Create note menu: a board or a notes page
   const closeMaking = useCallback(() => setMaking(false), [])
   useCloseOnOutside(making, closeMaking, '.new-pick')
+  const newMenu = useAskPopup<HTMLSpanElement>(making)
   const makeBtn = useRef<HTMLButtonElement>(null)
   const [showSources, setShowSources] = useState(false)
   const [foldedState, setFoldedState] = useState<{ subjectId: string; set: Set<string> }>(() => ({
@@ -288,7 +290,7 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
             </svg>
           </button>
           {making && (
-            <span className="new-menu" role="menu">
+            <span ref={newMenu} className="new-menu" role="menu">
               <button type="button" role="menuitem" autoFocus onClick={() => { setMaking(false); onOpen(addNote(subjectId), makeBtn.current!) }}>
                 <FileGlyph kind="file" height={18} /><span><b>Board</b>Draw and ask {blobName}</span>
               </button>

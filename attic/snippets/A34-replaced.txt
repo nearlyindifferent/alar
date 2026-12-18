@@ -1,0 +1,37 @@
+Previous lines replaced by the A34 motion pass. The original call hook is in A34-callMotion.ts.
+
+src/anim/boardMotion.ts
+    if (!home.current.closest('.draw')?.querySelector('.call-stage')) wake.current()
+
+src/index.css
+.board-writing-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+
+src/lib/page.ts
+/** Blocks added to the end of the subject's newest notes page, or to a new one. Returns that page's title. */
+export function sendToPage(subjectId: string, chapter: string | undefined, blocks: unknown[], text: string): string {
+    addPage(subjectId, chapter, blocks, 'Notes', text)
+    return 'Notes'
+  return page.title
+
+src/screens/Draw.tsx
+      window.dispatchEvent(new CustomEvent('alar:open', { detail: id }))
+    if (blocks.length) setSent('Sent to ' + sendToPage(note.subjectId, note.chapter, blocks, lines.join('\n\n')))
+            {sent ? <span className="board-hint" role="status">{sent}</span>
+
+src/screens/NotePage.tsx
+import { useCallback, useEffect, useRef, useState } from 'react'
+      if (isEmpty(editor)) editor.replaceBlocks(editor.document, blocks)
+      else editor.insertBlocks(blocks, editor.document[editor.document.length - 1], 'after')
+      <div className="page-scroll">
+            <div className="page-starts" aria-label="Start with">
+              {starts.map(([label, prompt]) => <button key={label} type="button" className="page-start" onClick={() => void ask(prompt)}>{label}</button>)}
+
+src/screens/Profile.tsx
+      <div className="board-writing-row">
+            onClick={() => setState((s) => ({ ...s, settings: { ...s.settings, boardStyle: value } }))}><b>{title}</b><small>{note}</small></button>
+
+src/screens/SubjectPage.tsx
+            <span className="new-menu" role="menu">
+
+src/styles/notePage.css
+.page-start:hover, .page-start:focus-visible { color: var(--blob-accent, var(--accent)); border-color: var(--blob-accent, var(--accent)); outline: none; }

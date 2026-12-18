@@ -23,7 +23,7 @@
 /* Start chips under the title of an empty page */
 .page-starts { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px var(--page-pad) 0; }
 .page-start { border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; background: var(--paper); color: var(--ink-2); font-size: 14px; cursor: pointer; }
-.page-start:hover, .page-start:focus-visible { color: var(--blob-accent, var(--accent)); border-color: var(--blob-accent, var(--accent)); outline: none; }
+.page-start:hover, .page-start:focus-visible, .page-start.is-picked { color: var(--blob-accent, var(--accent)); border-color: var(--blob-accent, var(--accent)); outline: none; }
 
 /* Blob's bar at the bottom: the board's ask bar, flat */
 .page-ask { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; width: min(680px, calc(100% - 32px)); text-align: center; }
@@ -32,6 +32,11 @@
 .page-ask .plus-menu { box-shadow: none; }
 .page-ask .plus-menu .plus-toggle { text-align: left; }
 .page-ask .warn { color: var(--ink-2); padding-top: 6px; }
+.page-writer { position: absolute; left: 8px; bottom: calc(100% + 8px); display: flex; pointer-events: none; }
+.page-flight { position: fixed; z-index: 9; translate: -50% -50%; pointer-events: none; overflow: hidden;
+  width: 126px; height: 84px; padding: 8px; border: 2px solid currentColor; border-radius: 14px;
+  color: var(--blob-accent, var(--accent)); background: var(--paper); font-size: 13px; overflow-wrap: anywhere; }
+.page-flight img { width: 100%; height: 100%; object-fit: contain; }
 
 /* ---------- BlockNote, made to look like Alar ---------- */
 .note-page .bn-root, .bn-root.bn-root {

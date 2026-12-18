@@ -13,16 +13,15 @@ export async function mdBlocks(md: string) {
   return (await headless).tryParseMarkdownToBlocks(md)
 }
 
-/** Blocks added to the end of the subject's newest notes page, or to a new one. Returns that page's title. */
-export function sendToPage(subjectId: string, chapter: string | undefined, blocks: unknown[], text: string): string {
+/** Append to the newest notes page and return the destination for the filing motion. */
+export function sendToPage(subjectId: string, chapter: string | undefined, blocks: unknown[], text: string) {
   const page = getState().sources.filter((x) => x.subjectId === subjectId && x.kind === 'page').sort((a, b) => b.addedAt - a.addedAt)[0]
   if (!page) {
-    addPage(subjectId, chapter, blocks, 'Notes', text)
-    return 'Notes'
+    return { id: addPage(subjectId, chapter, blocks, 'Notes', text), title: 'Notes' }
   }
   const old = page.blocks ? (JSON.parse(page.blocks) as unknown[]) : []
   updateNote(page.id, { blocks: JSON.stringify([...old, ...blocks]), text: [page.text, text].filter(Boolean).join('\n\n') })
-  return page.title
+  return { id: page.id, title: page.title }
 }
 
 /** A picture as a smaller JPEG (at most 900px wide), so notes with pictures still fit in the browser's storage. */
