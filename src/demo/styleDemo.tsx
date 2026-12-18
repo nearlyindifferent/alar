@@ -35,7 +35,7 @@ const CELL = `<svg viewBox="0 0 100 100"><g fill="none" stroke-width="0.6" font-
 
 // The two board styles in Profile, Settings, Board style (see BOARD_STYLES in anim/boardHand.ts).
 const STYLES = [
-  { key: 'clean', title: 'Clean', note: 'Neat lines and a modern font, like a textbook. The default.', rough: 0, family: NUNITO },
+  { key: 'clean', title: 'Clean', note: 'Neat lines and a modern font, like a textbook.', rough: 0, family: NUNITO },
   { key: 'sketch', title: 'Sketch', note: 'Hand-drawn lines and handwriting, like a whiteboard.', rough: 1, family: 5 },
 ]
 
