@@ -5,6 +5,7 @@ import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import { centre, play, reduced } from './motion'
 import { smooth, useMotionFrame } from './Gooey'
 import { writeInk } from './boardPen'
+import { isPaper } from './boardHand'
 import { jobMargin, jobScale } from './jobMotion'
 
 type Flight = { api: ExcalidrawImperativeAPI; x: number; y: number; start: number; planAt?: number; ink?: ReturnType<typeof writeInk> }
@@ -152,7 +153,9 @@ export function useBoardMotion() {
       page.className = 'board-ink-page'
       const cover = (x: number, y: number, r: number, b: number) => {
         const paper = document.createElement('div')
-        Object.assign(paper.style, { position: 'absolute', background: 'white',
+        // On the paper board the cover is the same lined page, lined up with the real one, so nothing flashes white
+        if (isPaper()) { paper.className = 'board-paper-cover'; paper.style.backgroundPosition = `0 0, 0 ${padding - y}px` }
+        Object.assign(paper.style, { position: 'absolute', ...(isPaper() ? {} : { background: 'white' }),
           left: `${x - left}px`, top: `${y - top}px`,
           width: `${r - x + 2 * padding}px`, height: `${b - y + 2 * padding}px` })
         page.append(paper)

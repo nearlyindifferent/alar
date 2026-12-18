@@ -69,10 +69,10 @@ export function settingsCommand(raw: string): SettingsReply | null {
       return { say: { concise: 'Done: short and direct answers from now on.', socratic: 'Done: hints first, the full answer when you ask.', friendly: 'Done: warm answers with encouragement.', critique: 'Done: I will check your work and point out mistakes.' }[style] }
     }
   }
-  // How the board writes: clean or sketch
-  if (/\b(font|writing|handwriting|lines?|strokes?|drawings?|board|style|look)\b/.test(t) && /^(use|switch|change|make|go|give|can you|could you|i want|set)\b/.test(t)) {
-    const style = /\b(sketch\w*|handwrit\w*|hand[- ]drawn|pencil|rough|original|old)\b/.test(t) ? 'sketch' : /\b(clean|neat|tidy|modern|straight|professional|normal)\b/.test(t) ? 'clean' : null
-    if (style) { set({ boardStyle: style }); return { say: style === 'clean' ? 'Done: I will write in the clean style, neat lines and a modern font.' : 'Done: I will write in the sketch style, hand-drawn lines and handwriting.' } }
+  // How the board writes: clean, sketch or paper
+  if (/\b(font|writing|handwriting|lines?|strokes?|drawings?|board|style|look|paper|pencil)\b/.test(t) && /^(use|switch|change|make|go|give|can you|could you|i want|set)\b/.test(t)) {
+    const style = /\b(paper|pencil|exercise book|notebook|lined)\b/.test(t) ? 'paper' : /\b(sketch\w*|handwrit\w*|hand[- ]drawn|rough|original|old)\b/.test(t) ? 'sketch' : /\b(clean|neat|tidy|modern|straight|professional|normal)\b/.test(t) ? 'clean' : null
+    if (style) { set({ boardStyle: style }); return { say: style === 'clean' ? 'Done: I will write in the clean style, neat lines and a modern font.' : style === 'paper' ? 'Done: I will write in pencil on a lined page.' : 'Done: I will write in the sketch style, hand-drawn lines and handwriting.' } }
   }
   // A new name
   const rename = t.match(/^(?:call yourself|your name is|rename (?:you|yourself|blob) to|change your name to|i will call you)\s+([a-z][a-z' -]{0,18})$/)

@@ -15,27 +15,30 @@
   overflow: visible;
   fill: currentColor;
 }
-/* Blob's friends turn toward you: the eyes slide, the body narrows a touch. Flat, 3D only from motion. */
+/* Blob's friends turn toward you: the body shifts and narrows a touch. Flat, 3D only from motion. */
 .home-shapes .friend-body {
   transform-box: view-box;
   transform-origin: 30px 30px;
   transform: translateX(calc(var(--gx, 0) * 1.6px)) scaleX(calc(1 - var(--turn, 0) * .06));
   transition: transform 520ms cubic-bezier(.2, 1.15, .3, 1);
 }
-.home-shapes .friend-eyes {
-  fill: #fff;
-  transform: translate(calc(var(--gx, 0) * 7px), calc(var(--gy, 0) * 5px));
-  transition: transform 420ms cubic-bezier(.2, 1.15, .3, 1);
-}
-.home-shapes .friend-eyes rect {
-  transform-box: fill-box;
-  transform-origin: 50% 60%;
-  animation: friend-blink 5s ease-in-out infinite;
-  animation-delay: inherit;
+/* The round friends wobble like liquid, the way Blob's body does */
+.home-shapes .friend-wobble {
+  animation: friend-wobble 7s ease-in-out infinite;
   animation-duration: inherit;
+  animation-delay: inherit;
   animation-play-state: var(--shape-play, running);
 }
-@keyframes friend-blink { 0%, 94%, 100% { scale: 1 1; } 96.5% { scale: 1.1 .12; } }
+@keyframes friend-wobble {
+  0%, 100% { d: path("M30 4 C44.4 4 56 15.6 56 30 C56 44.4 44.4 56 30 56 C15.6 56 4 44.4 4 30 C4 15.6 15.6 4 30 4 Z"); }
+  33% { d: path("M31 5.5 C46 5.5 55 17 55 31 C55 45 43 54.5 29 54.5 C15 54.5 5.5 45 5.5 30 C5.5 16 16 5.5 31 5.5 Z"); }
+  66% { d: path("M29 4.5 C43 4.5 56.5 14 56.5 29 C56.5 43 45 56 31 56 C16 56 3.5 46 3.5 31 C3.5 15 15 4.5 29 4.5 Z"); }
+}
+.home-shapes .friend-wobble.egg { animation-name: friend-wobble-egg; }
+@keyframes friend-wobble-egg {
+  0%, 100% { d: path("M30 4 C43 4 51 21 51 35 C51 48 42 56 30 56 C18 56 9 48 9 35 C9 21 17 4 30 4 Z"); }
+  50% { d: path("M31 5 C44 6 52 22 51.5 35.5 C51 48 41 55.5 29.5 55.5 C17 55.5 8.5 47 8.5 34 C8.5 21 18 4 31 5 Z"); }
+}
 /* Leave room for the Profile label when the second row pushes Add widget
    down beside the corner character on a short laptop. */
 @media (min-width: 721px) and (max-height: 800px) {
@@ -102,8 +105,8 @@ html[data-calm] .empty-shapes::before, html[data-calm] .empty-shapes::after, htm
     transform: none !important;
   }
   .home-shapes > span { translate: none !important; }
-  .home-shapes .friend-eyes rect { animation: none; }
-  .home-shapes .friend-body, .home-shapes .friend-eyes { transition: none; }
+  .home-shapes .friend-wobble { animation: none; }
+  .home-shapes .friend-body { transition: none; }
 }
 
 .subject-tile { position: relative; min-width: 0; }
@@ -175,3 +178,7 @@ html[data-dark] .subject-tile .subject-card:hover { background: var(--subj); }
   .subject-undo.sb-undo span { font-size: 12px; }
   .subject-undo.sb-undo button { padding: 6px 10px; }
 }
+
+/* A subject's shape as its icon: white on its own card, like the folder it replaced */
+.subject-icon .subject-shape { display: block; width: 46px; height: 46px; margin: 2px 0 0 2px; color: #fff; }
+.ws-subj .subject-shape { width: 26px; height: 26px; flex: none; }

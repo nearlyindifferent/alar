@@ -1146,6 +1146,7 @@ function ParentSection() {
 const BOARD_STYLE_CHOICES = [
   ['clean', 'Clean', 'Neat lines and a modern font, like a textbook.'],
   ['sketch', 'Sketch', 'Hand-drawn lines and handwriting, like a whiteboard.'],
+  ['paper', 'Paper', 'Pencil on a lined page, like your exercise book.'],
 ] as const
 function BoardWriting() {
   const style = useAlar((s) => s.settings.boardStyle ?? 'clean')

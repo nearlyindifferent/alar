@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileGlyph } from '../anim/FileGlyph'
 import { HomeShapes } from '../anim/HomeShapes'
+import { freeShape, shapeOf, SubjectShape } from '../components/SubjectShape'
 import { shiftSubjects } from '../anim/subjectMotion'
 import { holdPosition } from '../anim/startMotion'
 import { cue } from '../anim/onboardingSound'
@@ -69,7 +69,7 @@ export function Subjects({ onOpen, onLearn }: { onOpen: (id: string, card: HTMLE
         {s.subjects.map((x) => (
           <div className="subject-tile" key={x.id} style={{ ['--subj' as string]: accent(x.color) }}>
             <button data-subject={x.id} className="subject-card" inert={confirm === x.id} onClick={(e) => onOpen(x.id, e.currentTarget)}>
-              <span className="subject-icon" style={{ color: accent(x.color) }}><FileGlyph kind="folder" /></span>
+              <span className="subject-icon"><SubjectShape shape={shapeOf(x, s.subjects)} /></span>
               <b>{x.name}</b>
             </button>
             {confirm === x.id ? (
@@ -96,7 +96,7 @@ export function Subjects({ onOpen, onLearn }: { onOpen: (id: string, card: HTMLE
         ))}
         {make ? (
           <form onKeyDown={(e) => { if (e.key === 'Escape') setMake(null) }} className="subject-card subject-make" style={{ ["--subj" as string]: accent(make.color) }} onSubmit={(e) => { e.preventDefault(); if (make.name.trim()) { onOpen(addSubject(make.name, make.color), e.currentTarget); setMake(null) } }}>
-            <span className="subject-icon" style={{ color: accent(make.color) }}><FileGlyph kind="folder" /></span>
+            <span className="subject-icon"><SubjectShape shape={freeShape(s.subjects)} /></span>
             <input autoFocus value={make.name} onChange={(e) => setMake({ ...make, name: e.target.value })} placeholder="Subject name" aria-label="Subject name" maxLength={30} />
             <div className="subj-colors">
               {(Object.keys(THEMES) as ThemeName[]).map((t) => (

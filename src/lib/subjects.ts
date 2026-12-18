@@ -1,10 +1,11 @@
 import { getState, setState, uid } from './store'
+import { freeShape } from '../components/SubjectShape'
 import type { AppState, ChapterLook, Source, Subject, ThemeName } from './types'
 
 /** Students make their own subjects, chapters and notes. */
 export function addSubject(name: string, color: ThemeName): string {
   const sub: Subject = { id: uid(), name: name.trim() || 'New subject', color, mode: 'notes', chapters: [] }
-  setState((s) => ({ ...s, subjects: [...s.subjects, sub] }))
+  setState((s) => ({ ...s, subjects: [...s.subjects, { ...sub, shape: freeShape(s.subjects) }] }))
   return sub.id
 }
 

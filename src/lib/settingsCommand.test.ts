@@ -37,6 +37,8 @@ test('board style: clean or sketch', () => {
   settingsCommand('use the sketch style'); expect(settings().boardStyle).toBe('sketch')
   settingsCommand('switch to a clean board'); expect(settings().boardStyle).toBe('clean')
   settingsCommand('use handwriting'); expect(settings().boardStyle).toBe('sketch')
+  settingsCommand('make the board look like paper'); expect(settings().boardStyle).toBe('paper')
+  settingsCommand('switch to pencil'); expect(settings().boardStyle).toBe('paper')
   settingsCommand('use clean lines'); expect(settings().boardStyle).toBe('clean')
   expect(settingsCommand('draw a clean diagram of the heart')).toBeNull()
 })

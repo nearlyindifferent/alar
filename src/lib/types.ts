@@ -11,6 +11,7 @@ export interface Subject {
   looks?: Record<string, ChapterLook> // chapter name -> its colour and symbol
   learnReady?: boolean // Learn has been started: Blob made the first study notes (lib/learnNotes.ts)
   learnMaking?: boolean // Blob is writing those notes now; it carries on while the student does something else
+  shape?: string // its soft shape (components/SubjectShape.tsx): the icon on its card and what floats on My subjects
   plan?: StudyPlan // the Plan panel on the right: what to learn, practise and test, step by step
 }
 
