@@ -3,7 +3,6 @@ import { useAskPopup } from '../anim/askPopup'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { reduced } from '../anim/motion'
 import { FileGlyph } from '../anim/FileGlyph'
-import { shapeOf, SubjectShape } from '../components/SubjectShape'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { isMakingLearn, learnStartedAt, makeLearnNotes } from '../lib/learnNotes'
 import { shortChapterName } from '../lib/calendar'
@@ -250,7 +249,7 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
       </div>
       <div className="ws-subj-row">
         <div className="ws-subj" style={{ color: accent(sub.color) }}>
-          <SubjectShape shape={shapeOf(sub, s.subjects)} />
+          <FileGlyph kind="folder" />
           <span className="ws-subj-text">
             <b>{sub.name}</b>
             <button type="button" className="src-sources" aria-expanded={showSources} onClick={() => setShowSources((v) => !v)}>

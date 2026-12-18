@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { HomeShapes } from '../anim/HomeShapes'
-import { freeShape, shapeOf, SHAPES, SubjectShape, type ShapeName } from '../components/SubjectShape'
+import { FileGlyph } from '../anim/FileGlyph'
 import { shiftSubjects } from '../anim/subjectMotion'
 import { holdPosition } from '../anim/startMotion'
 import { cue } from '../anim/onboardingSound'
@@ -24,8 +24,8 @@ export function jumpBack(s: AppState, now = Date.now()) {
 export function Subjects({ onOpen, onLearn }: { onOpen: (id: string, card: HTMLElement) => void; onLearn: (id: string, chapter?: string) => void }) {
   const s = useAlar((x) => x)
   const jump = jumpBack(s)
-  // The form for a new subject, or for changing one (id): name, shape and colour.
-  const [make, setMake] = useState<{ id?: string; name: string; color: ThemeName; shape: ShapeName } | null>(null)
+  // The form for a new subject, or for changing one (id): name and colour.
+  const [make, setMake] = useState<{ id?: string; name: string; color: ThemeName } | null>(null)
   const [confirm, setConfirm] = useState<string | null>(null)
   const [undo, setUndo] = useState<SubjectUndo[]>([])
   const [holding, setHolding] = useState(false)
@@ -64,18 +64,11 @@ export function Subjects({ onOpen, onLearn }: { onOpen: (id: string, card: HTMLE
         e.preventDefault()
         if (!make.name.trim()) return
         cue('done')
-        if (make.id) { updateSubject(make.id, { name: make.name, color: make.color, shape: make.shape }); shift(() => setMake(null)) }
-        else { onOpen(addSubject(make.name, make.color, make.shape), e.currentTarget); setMake(null) }
+        if (make.id) { updateSubject(make.id, { name: make.name, color: make.color }); shift(() => setMake(null)) }
+        else { onOpen(addSubject(make.name, make.color), e.currentTarget); setMake(null) }
       }}>
-      <span className="subject-icon"><SubjectShape shape={make.shape} /></span>
+      <span className="subject-icon"><FileGlyph kind="folder" /></span>
       <input autoFocus value={make.name} onChange={(e) => setMake({ ...make, name: e.target.value })} placeholder="Subject name" aria-label="Subject name" maxLength={30} />
-      <div className="subj-shapes" role="group" aria-label="Shape">
-        {SHAPES.map((sh) => (
-          <button type="button" key={sh} aria-label={sh} aria-pressed={make.shape === sh} className={make.shape === sh ? 'on' : ''} onClick={() => { cue('pick'); setMake({ ...make, shape: sh }) }}>
-            <SubjectShape shape={sh} />
-          </button>
-        ))}
-      </div>
       <div className="subj-colors" role="group" aria-label="Colour">
         {(Object.keys(THEMES) as ThemeName[]).map((t) => (
           <button type="button" key={t} aria-label={THEMES[t].label} aria-pressed={make.color === t} className={make.color === t ? 'on' : ''} style={{ background: accent(t) }} onClick={() => setMake({ ...make, color: t })} />
@@ -104,7 +97,7 @@ export function Subjects({ onOpen, onLearn }: { onOpen: (id: string, card: HTMLE
         {s.subjects.map((x) => make?.id === x.id ? form : (
           <div className="subject-tile" key={x.id} style={{ ['--subj' as string]: accent(x.color) }}>
             <button data-subject={x.id} className="subject-card" inert={confirm === x.id} onClick={(e) => onOpen(x.id, e.currentTarget)}>
-              <span className="subject-icon"><SubjectShape shape={shapeOf(x, s.subjects)} /></span>
+              <span className="subject-icon" style={{ color: accent(x.color) }}><FileGlyph kind="folder" /></span>
               <b>{x.name}</b>
             </button>
             {confirm === x.id ? (
@@ -122,15 +115,15 @@ export function Subjects({ onOpen, onLearn }: { onOpen: (id: string, card: HTMLE
                 </div>
               </div>
             ) : (
-              <button className="subject-edit" type="button" aria-label={`Change ${x.name}`} title="Name, shape and colour"
-                onClick={() => { cue('tap'); shift(() => setMake({ id: x.id, name: x.name, color: x.color, shape: shapeOf(x, s.subjects) })) }}>
+              <button className="subject-edit" type="button" aria-label={`Change ${x.name}`} title="Name and colour"
+                onClick={() => { cue('tap'); shift(() => setMake({ id: x.id, name: x.name, color: x.color })) }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8L2 21.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5z" /><path d="m15 5 4 4" /></svg>
               </button>
             )}
           </div>
         ))}
         {make && !make.id ? form : (
-          <button className="subject-card subject-add" onClick={() => setMake({ name: '', color: 'blue', shape: freeShape(s.subjects) })}>
+          <button className="subject-card subject-add" onClick={() => setMake({ name: '', color: 'blue' })}>
             {!s.subjects.length && <span className="empty-shapes" aria-hidden><i /></span>}
             <span className="subject-plus">+</span><b>New subject</b>
           </button>
