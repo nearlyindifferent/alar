@@ -1,0 +1,15 @@
+Subjects.tsx before card controls
+import { useState } from 'react'
+import { FileGlyph } from '../anim/FileGlyph'
+import { addSubject } from '../lib/subjects'
+      <div className="subjects-grid">
+        {s.subjects.map((x) => {
+          return (
+            <button key={x.id} data-subject={x.id} className="subject-card" style={{ ["--subj" as string]: accent(x.color) }} onClick={(e) => onOpen(x.id, e.currentTarget)}>
+              <span className="subject-icon" style={{ color: accent(x.color) }}><FileGlyph kind="folder" /></span>
+              <b>{x.name}</b>
+            </button>
+          )
+        })}
+SubjectPage.tsx before empty shapes
+          <div className="sb-empty">{query ? 'Nothing matches.' : 'No notes yet. Ask Blob, or make one with the compose button.'}</div>

@@ -1,0 +1,155 @@
+.home-shapes {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+.home-shapes > span {
+  position: absolute;
+  animation: shape-pop 530ms cubic-bezier(.2, 1.15, .3, 1) backwards;
+  transition: translate 500ms cubic-bezier(.22,.68,.28,1), transform 480ms cubic-bezier(.2, 1.15, .3, 1);
+}
+.home-shapes svg {
+  display: block;
+  width: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+}
+.home-shapes svg > * { vector-effect: non-scaling-stroke; }
+.home-shapes > :nth-child(4n) svg { fill: currentColor; stroke: none; }
+/* Leave room for the Profile label when the second row pushes Add widget
+   down beside the corner character on a short laptop. */
+@media (min-width: 721px) and (max-height: 800px) {
+  .subjects:has(.subject-tile:nth-child(6)) .widgets-bar { padding-right: 92px; }
+}
+
+/* One small ornament shared by New subject and the sources empty line. */
+.empty-shapes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 30px;
+  margin: 0 auto 6px;
+  color: var(--subj, var(--blob-accent, var(--accent)));
+  pointer-events: none;
+}
+.empty-shapes::before, .empty-shapes::after, .empty-shapes i {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  border: 2px solid currentColor;
+  rotate: -16deg;
+}
+.empty-shapes i {
+  width: 9px;
+  height: 9px;
+  background: currentColor;
+  border-radius: 50%;
+  translate: 0 -5px;
+}
+.empty-shapes::after {
+  width: 15px;
+  height: 15px;
+  border: none;
+  border-radius: 0;
+  background: currentColor;
+  clip-path: path('M6 2 Q7.5 -0.5 9 2 L14.5 12 Q15.5 14 13 14 H2 Q-0.5 14 0.5 12 Z');
+  rotate: 16deg;
+}
+@keyframes shape-pop { from { scale: 0; } to { scale: 1; } }
+@keyframes shape-drift {
+  0%, 100% { transform: translate(-2px, 2px) rotate(-4deg); }
+  50% { transform: translate(2px, -3px) rotate(5deg); }
+}
+.home-shapes svg, .empty-shapes::before, .empty-shapes::after, .empty-shapes i {
+  animation: shape-drift 10s ease-in-out infinite;
+  animation-play-state: var(--shape-play, running);
+}
+.empty-shapes i { animation-duration: 8s; animation-delay: -3s; }
+.empty-shapes::after { animation-duration: 13s; animation-delay: -6s; }
+.home-shapes > span { animation-play-state: var(--shape-play, running); }
+[inert] .home-shapes, [inert] .empty-shapes { --shape-play: paused; }
+.subjects:has(.widgets-picker) .home-shapes, .widgets-dragging .home-shapes { visibility: hidden; }
+html[data-calm] .home-shapes { display: none; }
+html[data-calm] .empty-shapes::before, html[data-calm] .empty-shapes::after, html[data-calm] .empty-shapes i { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .home-shapes > span, .home-shapes svg, .empty-shapes::before, .empty-shapes::after, .empty-shapes i {
+    animation: none;
+    transition: none;
+    transform: none !important;
+  }
+  .home-shapes > span { translate: none !important; }
+}
+
+.subject-tile { position: relative; min-width: 0; }
+.subject-tile .subject-card {
+  width: 100%;
+  height: 100%;
+  overflow-wrap: anywhere;
+}
+.subject-tile .subject-card[inert] { visibility: hidden; }
+.subjects-grid .subject-card:hover { transform: none; }
+html[data-dark] .subject-tile .subject-card:hover { background: var(--subj); }
+.subject-remove, .subject-confirm button {
+  border: none;
+  border-radius: 999px;
+  font: inherit;
+  cursor: pointer;
+  background: #fff;
+  color: var(--subj);
+}
+.subject-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 38px;
+  height: 38px;
+  background: transparent;
+  color: white;
+  display: grid;
+  place-items: center;
+  transition: opacity 160ms cubic-bezier(.22,.68,.28,1);
+}
+.subject-remove:is(:hover, :focus-visible) { background: white; color: var(--subj); }
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .subject-tile:not(:hover, :focus-within) .subject-remove { opacity: 0; pointer-events: none; }
+}
+.subject-confirm {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 22px;
+  background: var(--subj);
+  color: white;
+  padding: 14px 12px 12px;
+  font-size: 15px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.subject-confirm strong { font-weight: 600; padding-inline: 3px; overflow: auto; }
+.subject-confirm > div { display: flex; justify-content: space-between; gap: 4px; }
+.subject-confirm button { padding: 9px 12px; font-size: 14px; font-weight: 600; }
+.subject-confirm button:first-child { background: transparent; color: white; }
+.subject-confirm button:focus-visible, .subject-remove:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.sb-undo.subject-undo {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  translate: -50%;
+  margin: 0;
+  max-width: min(420px, 80%);
+  border-radius: 999px;
+  z-index: 1;
+}
+@media (max-width: 700px) {
+  .sb-undo.subject-undo { left: 12px; translate: none; max-width: calc(100% - 180px); }
+  .subject-tile .subject-card { min-height: 130px; }
+  .subject-undo.sb-undo { gap: 6px; padding: 7px 8px 7px 12px; }
+  .subject-undo.sb-undo span { font-size: 12px; }
+  .subject-undo.sb-undo button { padding: 6px 10px; }
+}
