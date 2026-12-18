@@ -6,7 +6,7 @@ import { nod } from '../anim/blobGestures'
 import { tickTask } from '../anim/taskInk'
 import { FileGlyph } from '../anim/FileGlyph'
 import { LiquidBlob } from '../anim/LiquidBlob'
-import { isMakingLearn, makeLearnNotes } from '../lib/learnNotes'
+import { isMakingLearn, learnStartedAt, makeLearnNotes } from '../lib/learnNotes'
 import { addTask, toggleTask } from '../lib/actions'
 import { normalizeTaskKind, shortChapterName } from '../lib/calendar'
 import { ALL_NOTES_LABEL, getJourney, LEVEL_COUNT } from '../lib/journey'
@@ -506,6 +506,21 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
   )
 }
 
+/** While Blob makes a subject's levels: the time so far and what it is doing now. */
+const LEARN_STAGES = ['Reading your notes', 'Building the levels', 'Choosing your questions']
+function LearnTimer({ subjectId }: { subjectId: string }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(id) }, [])
+  const secs = Math.max(0, Math.floor((now - learnStartedAt(subjectId)) / 1000))
+  const stage = LEARN_STAGES[Math.min(LEARN_STAGES.length - 1, Math.floor(secs / 3))]
+  return (
+    <div className="learn-timer" role="status">
+      <b>{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</b>
+      <span key={stage}>{stage}</span>
+    </div>
+  )
+}
+
 /** The middle of a subject when no note is open: one unit per chapter, like a game path. */
 export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapter?: string) => void }) {
   const s = useAlar((x) => x)
@@ -530,8 +545,9 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
     return (
       <div className="learn learn-start">
         <LiquidBlob mood={making === 'busy' ? 'thinking' : 'idle'} size={200} expressive />
-        <h2>{making === 'busy' ? `${s.settings.blobName || 'Blob'} is writing your ${sub.name} notes...` : `Learn ${sub.name} with levels and quizzes`}</h2>
-        <p>{making === 'busy' ? 'This takes about half a minute.' : making === 'failed' ? 'That did not work. Check your connection and try again.' : `${s.settings.blobName || 'Blob'} writes short study notes${s.sources.some((n) => n.subjectId === subjectId) ? ' from your files' : ''}, then turns them into levels.`}</p>
+        <h2>{making === 'busy' ? `${s.settings.blobName || 'Blob'} is getting your ${sub.name} levels ready` : `Learn ${sub.name} with levels and quizzes`}</h2>
+        {making === 'busy' && <LearnTimer subjectId={subjectId} />}
+        <p>{making === 'busy' ? '' : making === 'failed' ? 'That did not work. Check your connection and try again.' : `${s.settings.blobName || 'Blob'} writes short study notes${s.sources.some((n) => n.subjectId === subjectId) ? ' from your files' : ''}, then turns them into levels.`}</p>
         {making !== 'busy' && <button type="button" className="learn-start-btn" onClick={begin}>{making === 'failed' ? 'Try again' : 'Start learning'}</button>}
       </div>
     )

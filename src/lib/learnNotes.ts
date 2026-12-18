@@ -4,7 +4,17 @@ import type { Source } from './types'
 
 // Subjects Blob is writing notes for in this tab. A saved learnMaking flag without a running job (the page was reloaded) is ignored.
 const running = new Set<string>()
+const startedAt = new Map<string, number>()
 export const isMakingLearn = (subjectId: string) => running.has(subjectId)
+/** When the current making began, for the timer on the Learn start screen. */
+export const learnStartedAt = (subjectId: string) => startedAt.get(subjectId) ?? Date.now()
+const setMaking = (subjectId: string, on: boolean) => {
+  if (on) { running.add(subjectId); startedAt.set(subjectId, Date.now()) } else running.delete(subjectId)
+  setState((st) => ({ ...st, subjects: st.subjects.map((x) => (x.id === subjectId ? { ...x, learnMaking: on || undefined } : x)) }))
+}
+// Sample subjects already come with their notes, so their levels need no AI: a short wait with the timer, then the levels.
+export const SAMPLE_WAIT = 8000
+const isSampleSubject = (subjectId: string) => getState().sources.some((x) => x.subjectId === subjectId && x.id.startsWith('lib-'))
 
 export interface LearnNote { chapter: string; title: string; text: string }
 
@@ -28,6 +38,13 @@ export async function makeLearnNotes(subjectId: string): Promise<number> {
   const s = getState()
   const sub = s.subjects.find((x) => x.id === subjectId)
   if (!sub) return 0
+  if (isSampleSubject(subjectId)) {
+    setMaking(subjectId, true)
+    await new Promise((r) => setTimeout(r, SAMPLE_WAIT))
+    running.delete(subjectId)
+    setState((st) => ({ ...st, subjects: st.subjects.map((x) => (x.id === subjectId ? { ...x, learnReady: true, learnMaking: undefined } : x)) }))
+    return 0
+  }
   const material = s.sources
     .filter((x) => x.subjectId === subjectId && x.text.trim())
     .slice(0, 6)
@@ -38,7 +55,7 @@ export async function makeLearnNotes(subjectId: string): Promise<number> {
     'Write 3 to 5 notes, each on a different topic, in the order a teacher would teach them. Each text: the key ideas and definitions, one short worked example, ' +
     'and one common mistake to avoid. Plain sentences, British English, no markdown, no bullet symbols.' +
     (material ? ' Base the notes on the student\'s own material below; cover what it covers.' : ' Cover the most important early topics of the syllabus.')
-  const flag = (on: boolean) => { if (on) running.add(subjectId); else running.delete(subjectId); setState((st) => ({ ...st, subjects: st.subjects.map((x) => (x.id === subjectId ? { ...x, learnMaking: on || undefined } : x)) })) }
+  const flag = (on: boolean) => setMaking(subjectId, on)
   flag(true)
   let r: Awaited<ReturnType<typeof callBrain>>
   try { r = await callBrain(system, [{ role: 'user', content: material ? `My material:\n\n${material}` : `Make my first ${sub.name} notes.` }], true, true) } catch (e) { flag(false); throw e }

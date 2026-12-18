@@ -23,13 +23,11 @@ import {
   formatNumericDate,
   formatNumericDateRange,
   formatNumericMonth,
-  isSampleStudent,
   isValidParentCode,
   normalizeParentCode,
   snapshotToAppState,
   type ParentSnapshot,
 } from '../lib/parentLink'
-import { useAlar } from '../lib/store'
 import { accent, accentSoft } from '../lib/theme'
 import type { AppState, Mark, Subject, Task } from '../lib/types'
 import '../styles/parent.css'
@@ -672,7 +670,6 @@ export function Parent({
   onOpenCode?: (code: string) => void
   onEnterCode?: () => void
 }) {
-  const localState = useAlar((x) => x)
   const [remote, setRemote] = useState<
     | { status: 'loading'; forCode: string }
     | { status: 'ready'; forCode: string; code: string; snapshot: ParentSnapshot }
@@ -702,18 +699,8 @@ export function Parent({
     else location.hash = 'parent=enter'
   }
 
-  if (mode === 'local') {
-    return (
-      <ParentOverview
-        state={localState}
-        isSample={isSampleStudent(localState)}
-        onBack={onBack}
-        backText="Back to student"
-      />
-    )
-  }
-
-  if (mode === 'enter') {
+  // The parent view opens only through a link: #parent without a code asks for one.
+  if (mode === 'local' || mode === 'enter') {
     return <ParentCodeEntry onSubmit={openCode} onBack={onBack} />
   }
 

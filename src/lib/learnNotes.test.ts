@@ -14,11 +14,11 @@ describe('Learn notes', () => {
 })
 
 describe('Sample subjects', () => {
-  it('gives the four subjects their PDFs, ready Learn and study data, and keeps an own non-sample subject', () => {
+  it('gives the four subjects their PDFs, Learn to start and study data, and keeps an own non-sample subject', () => {
     const own = { id: 'own', name: 'History', color: 'red' as const, mode: 'notes' as const }
     const s = withSamples(sampleState(Date.now()), sampleState(0).settings, own)
     expect(s.subjects.map((x) => x.name)).toEqual(['Mathematics', 'Physics', 'Chemistry', 'Biology', 'History'])
-    expect(s.subjects.slice(0, 4).every((x) => x.learnReady)).toBe(true)
+    expect(s.subjects.slice(0, 4).every((x) => !x.learnReady)).toBe(true) // Learn is made on Start learning (a short wait for samples)
     expect(s.sources.length).toBeGreaterThanOrEqual(24)
     expect(s.sources.every((x) => x.kind === 'pdf' && x.doc?.endsWith('.pdf'))).toBe(true)
     expect(s.understanding?.some((u) => u.state === 'shaky')).toBe(true)

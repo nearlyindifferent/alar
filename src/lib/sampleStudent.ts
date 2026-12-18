@@ -50,7 +50,7 @@ export function withSamples(base: AppState, settings: Settings, own?: Subject | 
   return {
     ...base,
     settings: { ...settings, onboarded: false },
-    subjects: [...sample.map((x) => ({ ...x, chapters: CHAPTERS[libraryFor(x.name)[0]?.subject] ?? [], learnReady: true })), ...owns],
+    subjects: [...sample.map((x) => ({ ...x, chapters: CHAPTERS[libraryFor(x.name)[0]?.subject] ?? [], learnReady: false })), ...owns],
     // tasks keep their chapter only when it is one of the new sample chapters
     tasks: base.tasks.map(({ chapter, chapters, ...t }) => ({ ...t, ...(chapter && Object.values(CHAPTERS).flat().includes(chapter) ? { chapter, chapters } : {}) })),
     sources,

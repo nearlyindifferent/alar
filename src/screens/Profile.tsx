@@ -3,7 +3,7 @@ import { smooth, useMotionFrame } from '../anim/Gooey'
 import { holdPosition, move, still } from '../anim/startMotion'
 import { cue } from '../anim/onboardingSound'
 import { LiquidBlob } from '../anim/LiquidBlob'
-import { CardAmbient, CardPattern, useCardFace } from '../anim/cardMotion'
+import { CardPattern, useCardFace } from '../anim/cardMotion'
 import { addMark, grade, gradeAdvice, parseMark, predict, removeMark } from '../lib/actions'
 import { DEFAULT_RATING, formatDelta } from '../lib/journey'
 import {
@@ -18,7 +18,7 @@ import {
 import { cardTier, hasPlayed, overallFromRating, profileStats, tierLabel, tierRank, type CardTier } from '../lib/profile'
 import { getState, setState, useAlar } from '../lib/store'
 import { accent } from '../lib/theme'
-import type { CardStyle, Subject } from '../lib/types'
+import type { AppState, CardStyle, Subject } from '../lib/types'
 import { BlobSettings } from './BlobSettings'
 import '../styles/game.css'
 import '../anim/card.css'
@@ -809,7 +809,8 @@ export function Profile() {
   const stats = profileStats(s)
   const fresh = !hasPlayed(s) // nothing done yet: dashes, not a fake 50
   const { cardRef, particleRefs, haloRefs, onPointerMove, onPointerLeave } = useSpecialStage(isSpecial, tierUpSeq)
-  const face = useCardFace(s.settings.card ?? 'tier', cardRef)
+  const card = earnedCards(s).has(s.settings.card ?? 'tier') ? s.settings.card ?? 'tier' : 'tier'
+  const face = useCardFace(card, cardRef)
 
   useEffect(() => {
     const prev = readStoredTier()
@@ -859,7 +860,6 @@ export function Profile() {
               </>
             )}
             <div className="player-card-stage">
-              <CardAmbient face={face} tier={tier} />
               <CardPattern face={face} />
               {fresh ? <strong className="player-card-ovr" aria-hidden>–</strong> : <Overall key={overall} value={overall} />}
               <div className="player-card-tier">
@@ -895,7 +895,7 @@ export function Profile() {
             Studying with <b>{blobName}</b>. {fresh ? 'Play your first Learn level to start your rating.' : 'Play Learn levels to raise your overall rating.'}
           </p>
           {!fresh && <NextTier tier={tier} overall={overall} />}
-          <CardPicker value={s.settings.card ?? 'tier'} />
+          <CardPicker value={card} />
           <button className="cap blue profile-customise-btn" onClick={() => setCustom(true)}>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
               <path d="M3 7h3m6 0h9M3 17h9m6 0h3" />
@@ -961,17 +961,32 @@ const CARDS: { id: CardStyle; label: string }[] = [
   { id: 'physics', label: 'Physics' },
 ]
 
-/** Card looks. The tier still shows on the card; this only changes its colours and pattern. */
+// Cards are earned: Tier from the start, a subject's card after finishing a Learn level in that subject,
+// and the high contrast card at Silver.
+const SUBJECT_CARD: [CardStyle, RegExp][] = [['biology', /bio/i], ['chemistry', /chem/i], ['physics', /phys/i]]
+function earnedCards(s: AppState): Set<CardStyle> {
+  const won = new Set<CardStyle>(['tier'])
+  const played = new Set(Object.values(s.journeys ?? {}).filter((j) => j.levels.some((l) => l.done)).map((j) => s.subjects.find((x) => x.id === j.subjectId)?.name ?? ''))
+  for (const [card, name] of SUBJECT_CARD) if ([...played].some((n) => name.test(n))) won.add(card)
+  if (tierRank(cardTier(overallFromRating(s.rating))) >= tierRank('silver')) won.add('ink')
+  return won
+}
+
+/** Card looks. The tier still shows on the card; this only changes its colours and pattern. Only earned cards show. */
 function CardPicker({ value }: { value: CardStyle }) {
+  const s = useAlar((x) => x)
+  const won = earnedCards(s)
   const pick = (card: CardStyle) => setState((x) => ({ ...x, settings: { ...x.settings, card } }))
+  const next = SUBJECT_CARD.find(([c]) => !won.has(c))
   return (
     <div className="card-pick" role="group" aria-label="Card style">
-      {CARDS.map((c) => (
+      {CARDS.filter((c) => won.has(c.id)).map((c) => (
         <button key={c.id} type="button" className={`card-swatch card-${c.id}`} aria-pressed={value === c.id} title={c.label} onClick={() => pick(c.id)}>
           <span aria-hidden />
           {c.label}
         </button>
       ))}
+      {won.size < CARDS.length && <small className="card-next">{next ? `Finish a Learn level in ${next[0][0].toUpperCase() + next[0].slice(1)} to unlock its card.` : 'Reach Silver to unlock the high contrast card.'}</small>}
     </div>
   )
 }
@@ -1111,13 +1126,17 @@ const A11Y = [
 /** The end of Profile: accessibility, the parent view, and credits for everything we did not make ourselves. */
 /** Parent: a read-only view, and linking a parent's phone. Sits right under the profile card. */
 function ParentSection() {
+  // The parent view only exists through a link: create one, then open exactly what the parent sees.
+  const link = useSyncExternalStore(subscribeParentLink, getParentLink)
   return (
     <section className="parent-section" aria-labelledby="parent-h">
       <h2 id="parent-h">Parent</h2>
-      <button type="button" className="more-toggle parent" onClick={() => { location.hash = 'parent' }}>
-        <SettingIcon k="parent" /><span><b>Parent view</b><small>A read-only summary for a parent or teacher.</small></span>
-        <em aria-hidden>Open</em>
-      </button>
+      {link && (
+        <button type="button" className="more-toggle parent" onClick={() => { location.hash = `parent=${link.code}` }}>
+          <SettingIcon k="parent" /><span><b>Parent view</b><small>See what your parent sees with code {link.code}.</small></span>
+          <em aria-hidden>Open</em>
+        </button>
+      )}
       <LinkParentBlock />
     </section>
   )

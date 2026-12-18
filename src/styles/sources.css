@@ -1097,3 +1097,10 @@ html[data-dark] .src-group:not(.src-group-other) .src-group-name { filter: brigh
 .src-due-start { align-self: flex-start; margin-top: 2px; padding: 5px 12px; border: 0; border-radius: 999px; background: var(--blob-accent, var(--accent)); color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: transform 320ms cubic-bezier(0.2, 1.15, 0.3, 1); }
 .src-due-start:active { transform: scale(0.95); }
 .src-due-more { display: block; padding: 4px 12px 2px; font-size: 12.5px; color: var(--ink-2); }
+/* Learn start: the timer while Blob makes the levels */
+.learn-timer { display: grid; justify-items: center; gap: 4px; margin-top: 4px; }
+.learn-timer b { font-size: 34px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--accent); }
+.learn-timer span { color: var(--ink-2); font-size: 15px; }
+@media (prefers-reduced-motion: no-preference) { html:not([data-calm]) .learn-timer span { animation: learn-stage .4s cubic-bezier(0.2, 1.15, 0.3, 1) both; } }
+@keyframes learn-stage { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.learn-start p:empty { display: none; }
