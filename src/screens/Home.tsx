@@ -217,7 +217,7 @@ export function Home() {
           {lastMainPage === 'work' ? (
             <Work onOpenSubject={(id) => enter(id, null)} onStartLearn={(id, chapter) => enterLearn(id, chapter)} />
           ) : (
-            <Subjects onOpen={enter} />
+            <Subjects onOpen={enter} onLearn={enterLearn} />
           )}
         </div>
         {showProfile && (
@@ -481,7 +481,7 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
             <span ref={plusMenu} className="plus-menu" role="menu">
               <small>Focus on a new board for</small>
               <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); onAsk(text.trim(), false, m) }}>{m} min</button>)}</span>
-              <button type="button" role="menuitem" className="plus-toggle plus-learn" onClick={() => { setPicking(false); openLearnTab() }}>Learn<span>Opens in a new tab</span></button>
+              <button type="button" role="menuitem" className="plus-toggle plus-learn" onClick={() => { setPicking(false); openLearnTab() }}>Learn<span>Levels and quizzes</span></button>
               <button type="button" role="menuitemcheckbox" aria-checked={voice} className="plus-toggle" onClick={toggleVoice}>Read answers aloud<span>{voice ? 'On' : 'Off'}</span></button>
             </span>
           )}
@@ -504,6 +504,10 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" /></svg>
             </button>}
       </form>
+      <button type="button" className="jump-back start-learn" onClick={openLearnTab}>
+        <b>Learn {name}</b><span>Short levels and quizzes from your notes</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+      </button>
       <div className="warn">{note && <b className="mic-error">{note} </b>}{micError && <b className="mic-error">{micError} </b>}{blobName} answers on a new board you can draw on.</div>
     </div>
   )

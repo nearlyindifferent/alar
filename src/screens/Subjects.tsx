@@ -3,16 +3,34 @@ import { FileGlyph } from '../anim/FileGlyph'
 import { addSubject } from '../lib/subjects'
 import { useAlar } from '../lib/store'
 import { THEMES, accent } from '../lib/theme'
-import type { ThemeName } from '../lib/types'
+import type { AppState, ThemeName } from '../lib/types'
 import { Widgets } from '../widgets/Widgets'
 
+/** Where Learn picks up: a unit already started, else the subject with the nearest exam, else the first subject. */
+export function jumpBack(s: AppState, now = Date.now()) {
+  const going = Object.values(s.journeys ?? {}).find((j) => !j.completedAt && (j.xp > 0 || j.start) && s.subjects.some((x) => x.id === j.subjectId))
+  const exam = s.tasks.filter((t) => !t.done && (t.kind === 'exam' || t.kind === 'test') && t.due > now && s.subjects.some((x) => x.id === t.subjectId)).sort((a, b) => a.due - b.due)[0]
+  const subjectId = going?.subjectId ?? exam?.subjectId ?? s.subjects[0]?.id
+  if (!subjectId) return null
+  const days = exam && exam.subjectId === subjectId ? Math.ceil((exam.due - now) / 86_400_000) : null
+  return { subjectId, chapter: going?.chapter, level: going?.unlocked, days, name: s.subjects.find((x) => x.id === subjectId)!.name }
+}
+
 /** My subjects: a card per subject, + New subject. Organise first; studying happens inside a subject. */
-export function Subjects({ onOpen }: { onOpen: (id: string, card: HTMLElement) => void }) {
+export function Subjects({ onOpen, onLearn }: { onOpen: (id: string, card: HTMLElement) => void; onLearn: (id: string, chapter?: string) => void }) {
   const s = useAlar((x) => x)
+  const jump = jumpBack(s)
   const [make, setMake] = useState<{ name: string; color: ThemeName } | null>(null)
 
   return (
     <div className="subjects">
+      {jump && (
+        <button type="button" className="jump-back" onClick={() => onLearn(jump.subjectId, jump.chapter)}>
+          <b>{jump.level ? 'Jump back in' : 'Start learning'}</b>
+          <span>{jump.chapter ?? jump.name}{jump.level ? ` · Level ${jump.level} of 5` : ''}{jump.days != null ? ` · exam in ${jump.days} day${jump.days === 1 ? '' : 's'}` : ''}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+        </button>
+      )}
       <h1>My subjects</h1>
       <div className="subjects-grid">
         {s.subjects.map((x) => {
