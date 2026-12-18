@@ -45,6 +45,8 @@ const NV_VISION = ['nv:nvidia/nemotron-3.5-super-vl-120b-a12b', 'nv:google/gemma
 // Drawings ("draw a human", a heart, a circuit) go to a cheap Gemini model first (Areeb's AI Studio credit); answers stay on DeepSeek.
 const GM_KEY = ENV.ALAR_GEMINI === '0' ? '' : ENV.GEMINI_API_KEY || ''
 const DRAW_MODEL = ENV.ALAR_DRAW_MODEL || 'gemini-3.5-flash-lite'
+// Reading the student's handwriting on a board: a stronger Gemini model first, because a misread power ruins the maths.
+const READ_MODEL = ENV.ALAR_READ_MODEL || 'gemini-3.5-flash'
 const chain = (or, nv) => [...(OR_KEY ? or : []), ...(NV_KEY ? nv : [])]
 // Blob's voice. ElevenLabs is paid per character, so it only voices the short lines of the Learn game (kind 'game').
 // Board answers use OpenRouter's speech models, free one first. Both off: the app uses the browser's own voice.
@@ -237,6 +239,7 @@ const REST_MS = 3 * 60_000
 async function think(body) {
   const tried = []
   const models = [...(body.draw === true && GM_KEY ? [`gm:${DRAW_MODEL}`] : []),
+    ...(body.image && body.ocr !== true && body.draw !== true && GM_KEY ? [`gm:${READ_MODEL}`] : []),
     ...(body.image ? chain(body.ocr === true ? OCR_MODELS : VISION_MODELS, NV_VISION) : chain(body.free ? FREE_MODELS : TEXT_MODELS, NV_TEXT))]
   if (body.quiz && CODEX_QUIZ) {
     try { return { text: await viaCodex(body, 'medium', 180_000), brain: 'codex' } } catch (e) { tried.push(e) }

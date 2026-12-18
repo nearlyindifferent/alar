@@ -148,7 +148,7 @@ async function pngOf(elements: readonly El[], crop?: ReturnType<typeof currentQu
     width: crop.right - crop.left + 20, height: crop.bottom - crop.top + 20 }])[0]
   const blob = await exportToBlob({ elements: elements as never, appState: { exportBackground: true, viewBackgroundColor: '#ffffff' },
     exportingFrame: crop && frame?.type === 'frame' ? { ...frame, x: crop.left - 10, y: crop.top - 10 } : undefined,
-    files: null, mimeType: 'image/png', maxWidthOrHeight: crop ? 4096 : 1200 })
+    files: null, mimeType: 'image/png', maxWidthOrHeight: crop ? 4096 : 2000 })
   return new Promise((res, reject) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.onerror = reject; r.readAsDataURL(blob) })
 }
 
@@ -243,6 +243,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const [study, setStudy] = useState<Extract<Card, { kind: 'flashcards' }> | null>(null)
   const [locks, setLocks] = useState<ReturnType<typeof quizButtons>>([])
   const [markError, setMarkError] = useState('')
+  const [clarify, setClarify] = useState<{ question: string; options: string[]; original: string } | null>(null) // Blob was not sure what it read
   const [jobs, setJobs] = useState<ReturnType<typeof jobButtons>>([])
   const startJob = useJobMotion(motion.home, jobs, busy)
   // Approve, Not now or Undo on a plan card. Kept out of the board's undo history: the calendar change is real.
@@ -300,10 +301,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     const a = api.current
     if (!a || !question.trim() || running.current) return
     running.current = true // a ref, not state, so a double tap can't start two answers on the same spot
-    setQ(''); setBusy(true); setMarkError('')
+    setQ(''); setBusy(true); setMarkError(''); setClarify(null)
     const all = a.getSceneElements().filter((e) => !e.isDeleted)
     const sel = all.filter((e) => a.getAppState().selectedElementIds[e.id])
-    const focus = sel.length ? sel : all
     const board = all.filter((e) => e.type === 'text').sort((p, r) => p.y - r.y || p.x - r.x).map((e) => e.text).join('\n\n') // a blank line between blocks, so Blob can tell them apart
     // Questions go under everything on the board, or beside the part the student selected.
     const left = all.length ? Math.min(...all.map((e) => e.x)) : 0
@@ -324,7 +324,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       const plan = proposal && typeof proposal !== 'string' ? proposal : null
       const reply = proposal
         ? { text: plan ? 'Here is my plan. Approve it on the board if it looks right.' : proposal as string, brain: 'openrouter' as const }
-        : await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(focus), !!note.autoTitle)
+        : await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(sel.length ? sel : all.some((e) => !e.locked) ? all.filter((e) => !e.locked) : all), !!note.autoTitle)
+      if (reply.ask) setClarify({ ...reply.ask, original: question.trim() })
       if (note.autoTitle && (reply.title || plan)) nameBoard(motion.home.current, note.id, () =>
         updateNote(note.id, { title: reply.title ?? (plan?.what === 'calendar' ? 'Calendar plan' : 'Sorting my notes'), autoTitle: undefined }))
       const quiz = reply.card?.kind === 'quiz' ? reply.card.questions : null
@@ -722,6 +723,13 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
                 {I('M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4')}
               </button>}
         </form>
+        {clarify && !busy && (
+          <div className="board-clarify" role="group" aria-label={clarify.question}>
+            <p>{clarify.question}</p>
+            <div>{clarify.options.map((o) => <button key={o} type="button" onClick={() => { const c = clarify; setClarify(null); void ask(`I meant ${o}. ${c.original}`) }}>{o}</button>)}
+              <button type="button" className="board-clarify-other" onClick={() => { setClarify(null); (document.querySelector('.draw .composer input') as HTMLInputElement | null)?.focus() }}>Something else</button></div>
+          </div>
+        )}
         <div className="warn" role="status">{markError || <>{micError && <b className="mic-error">{micError} </b>}AI can make mistakes. Check important answers.{offline && ' Last answer: offline mode.'}</>}</div>
       </div>
       {study && (

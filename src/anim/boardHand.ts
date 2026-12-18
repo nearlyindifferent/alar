@@ -14,7 +14,7 @@ export const plainMaths = (t: string) => t
   .replace(/\$([^$]+)\$/g, '$1')
   .replace(/\^\{([^}]{1,8})\}/g, (m, p) => power(m, p))
   .replace(/\^\(([^()]{1,8})\)/g, (m, p) => power(m, p))
-  .replace(/\^([−-]?[0-9a-z]{1,3})/g, (m, p) => power(m, p))
+  .replace(/\^([−-]?(?:\d{1,3}|[a-z]))/g, (m, p) => power(m, p)) // a bare power is a number or one letter: a^5b^2 is a⁵b², not a⁵ᵇ²
   // small numeric fractions (not dates, not 1/2/3 lists, not decimals): 3/4 -> ³⁄₄
   .replace(/(?<![\d/]|\d\.)(\d{1,3})\/(\d{1,3})(?![\d/]|\.\d)/g, (_, a: string, b: string) => raise(a) + '⁄' + [...b].map((d) => SUB[+d]).join(''))
 
