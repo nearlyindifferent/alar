@@ -4,6 +4,7 @@ import type { Model3d } from '../lib/model3d'
 import type { PanelProps } from './StudyPanel'
 import { offset, play, reduced } from './motion'
 import { mountModel } from './modelScene'
+import { spring } from './pageMotion'
 import './modelViewer.css'
 
 export default function ModelViewer({ home, model, onClose }: PanelProps & { model: Model3d }) {
@@ -33,11 +34,11 @@ export default function ModelViewer({ home, model, onClose }: PanelProps & { mod
     resize.observe(board)
     let disposed = false
     const from = home.current && offset(home.current.getBoundingClientRect(), el.getBoundingClientRect())
-    const arrival = !reduced() && from ? play(el, [
+    const arrival = !reduced() && from ? el.animate([
       { transform: from + ' scale(.08)', opacity: 0 },
       { transform: 'scale(1.012)', opacity: 1, offset: .75 },
       { transform: 'none' },
-    ], 490) : null
+    ], { duration: 490, easing: spring }) : null
     import('three').then(three => {
       if (disposed) return
       scene.current = mountModel(three, stage.current!, model)

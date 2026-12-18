@@ -33,6 +33,10 @@ describe('board requests', () => {
 })
 
 describe('3D requests', () => {
+  it.each(['3D graph', 'plot z = x*y', 'graph in 3D', 'surface', 'paraboloid', 'saddle', 'helix',
+    'plane', 'vectors in 3D', 'three dimensions'])('routes %s to the drawing brain', q => {
+    expect(wants3d(q)).toBe(true)
+  })
   it.each(['3D', 'show me a 3-D model of a cell', 'Rotate a cylinder', 'hologram of DNA',
     'What does the solar system look like in 3d?', 'three dimensional methane'])('recognises %s', q => {
     expect(wants3d(q)).toBe(true)
@@ -44,6 +48,30 @@ describe('3D requests', () => {
 })
 
 describe('model sanitising', () => {
+  it('keeps valid maths without parts and limits each collection after filtering', () => {
+    const surface = { z: 'x^2-y^2', x: [-3, 3], y: [-3, 3], color: 'blue' }
+    const curve = { x: 'cos(t)', y: 'sin(t)', z: 't/4', t: [0, 12.6], color: 'black' }
+    const vector = { from: [0, 0, 0], to: [2, 1, 3], color: 'red', label: 'v' }
+    const p = { at: [1, 2, 0], label: 'P' }
+    const many = (item: unknown) => [null, {}, ...Array(24).fill(item)]
+    const m = cleanModel3d({ axes: { range: [-50, 6] }, surfaces: many(surface), curves: many(curve),
+      vectors: many(vector), points: many(p) })!
+    expect(m.axes).toEqual({ range: [-10, 6] })
+    expect(m.surfaces).toEqual(Array(3).fill(surface))
+    expect(m.curves).toEqual(Array(4).fill(curve))
+    expect(m.vectors).toEqual(Array(8).fill(vector))
+    expect(m.points).toEqual(Array(20).fill(p))
+    expect(cleanModel3d(m)).toEqual(m)
+    expect(cleanModel3d({ axes: true })?.axes).toBe(true)
+  })
+  it('drops invalid maths, keeps independent shapes and never calls supplied expressions', () => {
+    const invalid = { axes: true, surfaces: [{ z: 't' }, { z: 'x', x: [1, -1] }, { z: 'alert(1)' }],
+      curves: [{ x: 'x', y: 't', z: '2', t: [0, 1] }, { x: '1', y: 't', z: '2', t: [0, Infinity] }],
+      vectors: [{ from: [0, 0, 0], to: [0, 0, 0] }], points: [{ at: [4, NaN, 1] }] }
+    expect(cleanModel3d(invalid)).toBeUndefined()
+    expect(cleanModel3d({ ...invalid, parts: [sphere] })?.parts).toHaveLength(1)
+    expect(cleanModel3d({ get curves() { throw Error() } })).toBeUndefined()
+  })
   it('accepts every primitive, rotations and links', () => {
     const parts = ['box', 'capsule', 'cylinder', 'cone', 'torus'].map(shape =>
       ({ ...sphere, shape, size: [2, 1, 3], rotate: [90, 0, -45] }))
@@ -76,6 +104,18 @@ describe('model sanitising', () => {
 })
 
 describe('offline models', () => {
+  it.each(['saddle', 'paraboloid', 'wave', 'helix'])('has a round-trippable offline %s', topic => {
+    const model = offline3d(topic + ' in three dimensions')!.model3d
+    expect(cleanModel3d(model)).toEqual(model)
+    expect(model.title.toLowerCase()).toContain(topic)
+  })
+  it('chooses formulas and distinguishes a helix from DNA', () => {
+    expect(offline3d('Plot z = x² − y²')?.model3d.surfaces?.[0].z).toBe('x^2 - y^2')
+    expect(offline3d('Plot z=x^2+y^2')?.model3d.surfaces?.[0].z).toBe('x^2 + y^2')
+    expect(offline3d('Plot z = sin(x) * cos(y)')?.model3d.surfaces?.[0].z).toBe('sin(x) cos(y)')
+    expect(offline3d('Plot z = x^2 + y^2 + 1')).toBeUndefined()
+    expect(offline3d('double helix')?.model3d.parts).toHaveLength(20)
+  })
   it.each([['H₂O', 2, 104.5], ['methane', 4, 109.47]] as const)('builds %s with the right angles', (name, count, angle) => {
     const model = offline3d(name + ' in 3D')!.model3d
     expect(cleanModel3d(model)).toEqual(model)

@@ -1,0 +1,21 @@
+src/anim/ModelViewer.tsx
+    const arrival = !reduced() && from ? play(el, [
+    ], 490) : null
+src/anim/modelScene.ts
+  for (const { mesh } of pieces) {
+  }
+    pixels = Math.min(width, height) * .4 * zoom / radius
+    pivot.rotateOnWorldAxis(up, x)
+    pivot.rotation.set(.21, -.32, 0, 'YXZ')
+      pivot.rotateOnWorldAxis(up, (vx + speed) * dt)
+src/anim/modelViewer.css
+@media (prefers-reduced-motion: reduce) { .model-spin { display: none; } }
+src/lib/blob.ts
+${modelRequested ? `Also include "model3d": {"title":"short name","parts":[{"shape":"sphere","at":[0,0,0],"size":[1],"rotate":[0,0,0],"color":"blue","label":"short or empty"}],"links":[{"from":[0,0,0],"to":[2,0,0],"color":"grey","radius":0.14}]}. Build the requested object accurately in -10..10 xyz, y up, rotations in degrees, up to 80 parts. Sizes: sphere [radius], box [width,height,depth], cylinder/cone/capsule [radius,height], torus [ring radius,tube radius]. Use blue, black, red, green, orange, purple, grey, white or yellow. Give the usual text answer and leave other visuals and card null.` : ''}
+src/lib/model3d.ts
+export type Model3d = { title: string; parts: Part[]; links: Link[] }
+  return /\b(3[ -]?d|three[ -]dimensional|holograms?|holographic|rotate|rotatable)\b/i.test(question)
+    if (!Array.isArray(input?.parts)) return
+    for (const p of input.parts) {
+    if (!parts.length) return
+    return { title: name(input.title, 64) || '3D model', parts, links }

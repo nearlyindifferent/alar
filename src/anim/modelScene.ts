@@ -2,6 +2,7 @@ import type { BufferGeometry, Mesh } from 'three'
 import { colors3d, type Model3d } from '../lib/model3d'
 import { smooth, spring } from './Gooey'
 import { reduced } from './motion'
+import { mathScene } from './mathScene'
 
 type Three = typeof import('three')
 type Part = Model3d['parts'][number]
@@ -81,18 +82,22 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
     mesh.quaternion.setFromUnitVectors(up, direction.normalize())
   })
 
+  const plot = mathScene(T, model, stage)
+  if (plot) group.add(plot.root)
+  const growPlot = spring()
   // Fit a sphere around the actual vertices so no corner clips as the model turns.
   const center = new T.Box3().setFromObject(group, true).getCenter(new T.Vector3())
   group.position.copy(center).negate()
   let radius = 0
   const v = new T.Vector3()
-  for (const { mesh } of pieces) {
+  group.traverse(mesh => {
+    if (!(mesh instanceof T.Mesh || mesh instanceof T.LineSegments)) return
     const pos = mesh.geometry.getAttribute('position')
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
       radius = Math.max(radius, v.distanceTo(center))
     }
-  }
+  })
 
   // Back faces just outside the solid give smooth objects a continuous ink silhouette.
   const stroke = radius * .011
@@ -123,7 +128,7 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
 
   let width = 0, height = 0, pixels = 0, zoom = 1
   function fit() {
-    pixels = Math.min(width, height) * .4 * zoom / radius
+    pixels = Math.min(width, height) * (plot ? .435 : .4) * zoom / radius
     camera.right = width / (2 * pixels)
     camera.top = height / (2 * pixels)
     camera.left = -camera.right
@@ -136,6 +141,7 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.setSize(width, height, false)
     fit()
+    plot?.measure()
     for (const label of labels) {
       label.width = label.el.offsetWidth
       label.height = label.el.offsetHeight
@@ -156,6 +162,7 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
   }
   function projectLabels() {
     occupied.length = 0
+    plot?.project(camera, width, height, occupied)
     for (const { mesh, el, width: w, height: h } of labels) {
       v.setFromMatrixPosition(mesh.matrixWorld)
       const extent = mesh.geometry.boundingSphere!.radius
@@ -189,14 +196,19 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
   let calm = reduced(), paused = false, frame = 0, previous = 0, elapsed = 0, built = false
   let vx = 0, vy = 0, released = 0, lastMove = 0
   const spin = spring()
+  function yaw(angle: number) {
+    if (plot) pivot.rotateZ(angle)
+    else pivot.rotateOnWorldAxis(up, angle)
+  }
   function turn(x: number, y: number) {
-    pivot.rotateOnWorldAxis(up, x)
+    yaw(x)
     pivot.rotateOnWorldAxis(right, y)
     wake()
   }
   const right = new T.Vector3(1, 0, 0)
   function reset() {
-    pivot.rotation.set(.21, -.32, 0, 'YXZ')
+    if (plot) pivot.rotation.set(-Math.PI / 2 + (model.surfaces ? .53 : .31), 0, -1.08, 'XYZ')
+    else pivot.rotation.set(.21, -.32, 0, 'YXZ')
     zoom = 1
     vx = vy = 0
     released = performance.now()
@@ -219,6 +231,7 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
       ring.style.transform = 'scale(' + scale + ')'
       ring.style.borderWidth = 2.5 / scale + 'px'
       ring.style.opacity = String(1 - progress)
+      if (plot) plot.root.scale.setScalar(built ? 1 : elapsed < .09 ? 0 : growPlot(1, dt, 14, 16))
       for (const p of pieces) {
         const growth = built ? 1 : elapsed < p.delay + .09 ? 0 : p.grow(1, dt, 14, 16)
         p.mesh.visible = growth > 0
@@ -228,7 +241,7 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
     const idle = !calm && !paused && !pointers.size
     const speed = spin(idle && now - released > 850 ? .16 : 0, dt, 5, 3, !idle)
     if (idle) {
-      pivot.rotateOnWorldAxis(up, (vx + speed) * dt)
+      yaw((vx + speed) * dt)
       pivot.rotateOnWorldAxis(right, vy * dt)
       vx *= Math.exp(-5 * dt)
       vy *= Math.exp(-5 * dt)
@@ -308,6 +321,7 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
     if (calm) { elapsed = 1.12; vx = vy = 0 }
     outline.color.set(document.documentElement.hasAttribute('data-dark') ? '#ececf0' : '#1e1e1e')
     edges.color.copy(outline.color)
+    plot?.preferences(document.documentElement.hasAttribute('data-dark'))
     wake()
   }
   const theme = new MutationObserver(preferences)
@@ -334,6 +348,7 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
       events.abort()
       observer.disconnect()
       theme.disconnect()
+      plot?.dispose()
       geometries.forEach(g => g.dispose())
       materials.forEach(m => m.dispose())
       edges.dispose()

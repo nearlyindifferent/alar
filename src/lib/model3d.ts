@@ -1,3 +1,5 @@
+import { mathExpr } from './mathExpr'
+
 export const colors3d = {
   blue: '#1d3fe0', black: '#1e1e1e', red: '#e03131', green: '#2f9e44', orange: '#f08c00',
   purple: '#7048e8', grey: '#adb5bd', white: '#ffffff', yellow: '#fab005',
@@ -8,10 +10,20 @@ type Shape = keyof typeof dimensions
 type Point = [number, number, number]
 type Part = { shape: Shape; at: Point; size: number[]; rotate: Point; color: Color; label: string }
 type Link = { from: Point; to: Point; color: Color; radius: number }
-export type Model3d = { title: string; parts: Part[]; links: Link[] }
+export type Range3d = [number, number]
+export type Surface = { z: string; x: Range3d; y: Range3d; color: Color }
+export type Curve = { x: string; y: string; z: string; t: Range3d; color: Color }
+export type Model3d = {
+  title: string; parts: Part[]; links: Link[]
+  axes?: true | { range: Range3d }
+  surfaces?: Surface[]
+  curves?: Curve[]
+  vectors?: { from: Point; to: Point; color: Color; label: string }[]
+  points?: { at: Point; label: string }[]
+}
 
 export function wants3d(question: string) {
-  return /\b(3[ -]?d|three[ -]dimensional|holograms?|holographic|rotate|rotatable)\b/i.test(question)
+  return /\b(3[ -]?d|three[ -]dimension(?:al|s)|holograms?|holographic|rotate|rotatable|paraboloids?|saddles?|helix|planes?|surfaces?(?!\s+(?:area|tension|temperature)))\b|\b(?:plot|graph|draw)\s+z\s*=/i.test(question)
 }
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
@@ -27,13 +39,60 @@ function point(raw: unknown, limit = 10): Point | undefined {
   if ([x, y, z].every(Number.isFinite)) return [clamp(x, -limit, limit), clamp(y, -limit, limit), clamp(z, -limit, limit)]
 }
 
+function range(raw: unknown, limit = 10): Range3d | undefined {
+  if (!Array.isArray(raw) || raw.length !== 2 || !Number.isFinite(raw[0]) || !Number.isFinite(raw[1])) return
+  const lo = Math.max(raw[0], -limit), hi = Math.min(raw[1], limit)
+  if (hi - lo >= .001) return [lo, hi]
+}
+
+function cleanPlots(input: Partial<Model3d>) {
+  const plots: Partial<Model3d> = {}
+  if (input.axes === true) plots.axes = true
+  else {
+    const bounds = range(input.axes?.range)
+    if (bounds) plots.axes = { range: bounds }
+  }
+  const bounds: Range3d = plots.axes && plots.axes !== true ? plots.axes.range : [-5, 5]
+  const surfaces: Surface[] = [], curves: Curve[] = []
+  const vectors: NonNullable<Model3d['vectors']> = [], points: NonNullable<Model3d['points']> = []
+  for (const s of Array.isArray(input.surfaces) ? input.surfaces : []) {
+    const x = s?.x === undefined ? bounds : range(s.x), y = s?.y === undefined ? bounds : range(s.y)
+    if (!x || !y || !mathExpr(s?.z, 'xy')) continue
+    surfaces.push({ z: s.z.trim(), x, y, color: color(s.color, 'blue') })
+    if (surfaces.length === 3) break
+  }
+  for (const c of Array.isArray(input.curves) ? input.curves : []) {
+    const t = range(c?.t, 1000)
+    if (!t || ![c.x, c.y, c.z].every(expr => mathExpr(expr, 't'))) continue
+    curves.push({ x: c.x.trim(), y: c.y.trim(), z: c.z.trim(), t, color: color(c.color, 'blue') })
+    if (curves.length === 4) break
+  }
+  for (const v of Array.isArray(input.vectors) ? input.vectors : []) {
+    const from = point(v?.from), to = point(v?.to)
+    if (!from || !to || from.every((n, i) => n === to[i])) continue
+    vectors.push({ from, to, label: name(v.label, 24), color: color(v.color, 'red') })
+    if (vectors.length === 8) break
+  }
+  for (const p of Array.isArray(input.points) ? input.points : []) {
+    const at = point(p?.at)
+    if (at) points.push({ at, label: name(p.label, 24) })
+    if (points.length === 20) break
+  }
+  if (surfaces.length) plots.surfaces = surfaces
+  if (curves.length) plots.curves = curves
+  if (vectors.length) plots.vectors = vectors
+  if (points.length) plots.points = points
+  return plots
+}
+
 /** Size is [radius], [width,height,depth], [radius,height] or [ring radius,tube radius]. */
 export function cleanModel3d(raw: unknown): Model3d | undefined {
   try {
     const input = raw as Partial<Model3d> | null
-    if (!Array.isArray(input?.parts)) return
+    if (!input || typeof input !== 'object') return
+    const plots = cleanPlots(input)
     const parts: Part[] = [], links: Link[] = []
-    for (const p of input.parts) {
+    for (const p of Array.isArray(input.parts) ? input.parts : []) {
       if (typeof p?.shape !== 'string' || !Object.hasOwn(dimensions, p.shape)) continue
       const at = point(p.at)
       const n = dimensions[p.shape]
@@ -46,14 +105,15 @@ export function cleanModel3d(raw: unknown): Model3d | undefined {
       })
       if (parts.length === 80) break
     }
-    if (!parts.length) return
+    if (!parts.length && !plots.surfaces && !plots.curves && !plots.vectors && !plots.points &&
+      (!plots.axes || input.surfaces || input.curves || input.vectors || input.points)) return
     for (const link of Array.isArray(input.links) ? input.links : []) {
       const from = point(link?.from), to = point(link?.to)
       if (!from || !to || from.every((x, i) => x === to[i])) continue
       links.push({ from, to, color: color(link.color, 'grey'), radius: Number.isFinite(link.radius) ? clamp(link.radius, .03, 2) : .14 })
       if (links.length === 120) break
     }
-    return { title: name(input.title, 64) || '3D model', parts, links }
+    return { title: name(input.title, 64) || '3D model', parts, links, ...plots }
   } catch {
     return undefined
   }
@@ -71,6 +131,26 @@ export function offline3d(question: string): { text: string; model3d: Model3d } 
   if (!wants3d(question)) return
   const q = question.normalize('NFKC')
   const origin: Point = [0, 0, 0]
+  const formula = question.toLowerCase().replace(/²/g, '^2').replace(/[\s*×]/g, '').replace(/−/g, '-')
+  const equation = formula.split('z=')[1]?.replace(/(?:in3d)?[?.!]*$/, '')
+  const saddle = equation === undefined ? /\bsaddle\b/i.test(q) : equation === 'x^2-y^2'
+  const bowl = equation === undefined ? /\bparaboloid\b/i.test(q) : equation === 'x^2+y^2'
+  const wave = equation === undefined ? /\bwaves?\b/i.test(q) : equation === 'sin(x)cos(y)'
+  if (saddle || bowl || wave) {
+    const z = saddle ? 'x^2 - y^2' : bowl ? 'x^2 + y^2' : 'sin(x) cos(y)'
+    const title = saddle ? 'Saddle · z = x² − y²' : bowl ? 'Paraboloid · z = x² + y²' : 'Wave · z = sin(x) cos(y)'
+    const text = saddle ? 'The saddle rises along x and falls along y. The origin is neither a peak nor a valley.'
+      : bowl ? 'The lowest point is (0, 0, 0). Slice the bowl horizontally above it and you get a circle.'
+        : 'The surface rises to 1 and dips to −1. Along y = 0, the cross-section is z = sin(x).'
+    const domain: Range3d = saddle ? [-1.5, 1.5] : bowl ? [-1.8, 1.8] : [-4, 4]
+    return { text, model3d: { title, parts: [], links: [], axes: { range: saddle ? [-2.5, 2.5] : bowl ? [-2, 3] : [-4, 4] },
+      surfaces: [{ z, x: domain, y: domain, color: saddle ? 'blue' : bowl ? 'purple' : 'green' }] } }
+  }
+  if (/\bhelix\b/i.test(q) && !/\b(dna|double helix)\b/i.test(q)) {
+    return { text: 'The helix circles the z-axis at radius 2. Each full turn raises z by π/2.',
+      model3d: { title: 'Helix · (2 cos t, 2 sin t, t/4)', parts: [], links: [], axes: { range: [-3, 3] },
+        curves: [{ x: '2cos(t)', y: '2sin(t)', z: 't/4', t: [-3 * Math.PI, 3 * Math.PI], color: 'blue' }] } }
+  }
   const water = /\b(water|h2o)\b/i.test(q)
   if (water || /\b(methane|ch4)\b/i.test(q)) {
     const half = 104.5 * Math.PI / 360
