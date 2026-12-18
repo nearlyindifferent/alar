@@ -189,6 +189,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const asked = useRef(false)
   const [tools, setTools] = useState(false)
   const [tool, setTool] = useState('selection')
+  // While drawing, the ask bar folds into a small pill with just the mic and the call button. Tapping the pill opens it.
+  const [barOpen, setBarOpen] = useState(false)
+  useEffect(() => { setBarOpen(false) }, [tool])
   // An empty board starts like an empty chat: the ask bar in the middle, and a click anywhere writes.
   // The moment there is anything on it (or Blob is asked), the bar glides down and it is a normal board.
   const [empty, setEmpty] = useState(false)
@@ -531,7 +534,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
 
   const seat = (
     <button type="button" className="board-top-blob" onClick={(e) => { openedFrom(e.currentTarget.querySelector('svg')); setCustomising(true) }} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
-      <span className="board-blob" ref={motion.home}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={64} compact expressive longQuestion={q.length >= 72} /></span>
+      <span className="board-blob" ref={motion.home}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={54} compact expressive longQuestion={q.length >= 72} /></span>
       <span className="board-top-name">{blobName}</span>
     </button>
   )
@@ -708,7 +711,14 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
             {locks.length > 0 && <button className="chip" onClick={() => void markQuiz()}>Mark my quiz</button>}
           </div>
         )}
-        <form className="composer" onSubmit={(e) => {
+        <form className={`composer ${['freedraw', 'eraser', 'rectangle', 'ellipse', 'arrow', 'line', 'diamond'].includes(tool) && !barOpen && !q.trim() && !busy && !calling && !dict.on && !clarify ? 'is-pill' : ''}`}
+          onPointerDownCapture={(e) => {
+            if (!e.currentTarget.classList.contains('is-pill') || (e.target as Element).closest('.board-mic, .voice-call')) return
+            e.preventDefault(); setBarOpen(true)
+            const form = e.currentTarget
+            requestAnimationFrame(() => form.querySelector<HTMLInputElement>('input')?.focus())
+          }}
+          onSubmit={(e) => {
           e.preventDefault()
           const pitch = pitchCommand(q)
           if (pitch) { setMicError(pitch); setQ(''); return }
