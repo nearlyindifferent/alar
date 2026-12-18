@@ -7,7 +7,6 @@ import { reduced } from '../anim/motion'
 import '../anim/learn.css'
 import '../styles/lesson.css'
 import { AnswerFeedback, BlankSentence, GettingStarted, ReadingCard } from './JourneyLesson'
-import { accent } from '../lib/theme'
 import { Rich } from '../components/Rich'
 import { Check } from '../components/icons'
 import {
@@ -360,7 +359,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
 
   return (
     <div ref={screen} className="journey" data-view={view}
-      style={{ '--accent': accent(sub?.color ?? 'blue') } as React.CSSProperties}>
+      >
       {view === 'start' && (
         <GettingStarted subject={sub?.name ?? 'subject'} unit={chapter ?? sub?.name ?? ALL_NOTES_LABEL}
           topics={titles.length ? [...new Set(titles)].slice(0, LEVEL_COUNT) : levels.map(l => l.title)}

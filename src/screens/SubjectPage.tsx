@@ -502,7 +502,7 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
       makeLearnNotes(subjectId).catch(() => setFailed(true))
     }
     return (
-      <div className="learn learn-start" style={{ ['--accent' as string]: accent(sub.color) } as React.CSSProperties}>
+      <div className="learn learn-start">
         <LiquidBlob mood={making === 'busy' ? 'thinking' : 'idle'} size={200} expressive />
         <h2>{making === 'busy' ? `${s.settings.blobName || 'Blob'} is writing your ${sub.name} notes...` : `Learn ${sub.name} with levels and quizzes`}</h2>
         <p>{making === 'busy' ? 'This takes about half a minute.' : making === 'failed' ? 'That did not work. Check your connection and try again.' : `${s.settings.blobName || 'Blob'} writes short study notes${s.sources.some((n) => n.subjectId === subjectId) ? ' from your files' : ''}, then turns them into levels.`}</p>
@@ -515,7 +515,7 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
   const rawUnits: (string | undefined)[] = [...chapters, ...(loose || !chapters.length ? [undefined] : [])]
   const orderedUnits = sortLearnUnits(rawUnits, s.tasks, subjectId)
   return (
-    <div onPointerDownCapture={holdPosition} className="learn" style={{ ['--unit' as string]: accent(sub.color) } as React.CSSProperties}>
+    <div onPointerDownCapture={holdPosition} className="learn" style={{ ['--unit' as string]: 'var(--accent)' } as React.CSSProperties}>
       {orderedUnits.map(({ chapter: c, unitNumber, urgentTest }, i) => {
         const done = getJourney(s, subjectId, c).levels.filter((l) => l.done).length
         return (

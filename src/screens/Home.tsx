@@ -359,7 +359,7 @@ export function Home() {
           onDragOver={(e) => { if (e.dataTransfer.types.includes('text/alar-tab')) e.preventDefault() }}
           onDrop={(e) => { const id = e.dataTransfer.getData('text/alar-tab'); if (id) openNote(id) }}>
           {learn && (
-            <div role="tab" aria-selected={!open} className={`tab tab-learn ${!open ? 'on' : ''}`} style={{ ['--subj' as string]: accent(sub.color) } as React.CSSProperties}>
+            <div role="tab" aria-selected={!open} className={`tab tab-learn ${!open ? 'on' : ''}`} style={{ ['--subj' as string]: 'var(--accent)' } as React.CSSProperties}>
               <button onClick={() => { setOpen(null); setPair(null) }}><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" /></svg>Learn</button>
               <button className="tab-x" onClick={closeLearn} aria-label="Close Learn">×</button>
             </div>
