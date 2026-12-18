@@ -27,7 +27,7 @@
 
 /* Blob's bar at the bottom: the board's ask bar, flat */
 .page-ask { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; width: min(680px, calc(100% - 32px)); text-align: center; }
-.page-ask .composer { padding-left: 8px; background: var(--paper); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; border: 1px solid var(--line); }
+.page-ask .composer { padding-left: 14px; background: var(--paper); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; border: 1px solid var(--line); }
 .page-ask .composer input:disabled { background: none; }
 .page-ask .plus-menu { box-shadow: none; }
 .page-ask .plus-menu .plus-toggle { text-align: left; }

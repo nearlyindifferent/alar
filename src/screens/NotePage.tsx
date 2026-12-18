@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { holdPosition, move, still } from '../anim/startMotion'
 import { pickChoice, revealBlocks, spring, startChoices } from '../anim/pageMotion'
 import { filterSuggestionItems, type BlockNoteEditor } from '@blocknote/core'
+import { en } from '@blocknote/core/locales'
 import { getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/ariakit'
 import '@blocknote/ariakit/style.css'
@@ -12,7 +13,6 @@ import { jpeg, pageText } from '../lib/page'
 import { useAlar } from '../lib/store'
 import { updateNote } from '../lib/subjects'
 import { ArrowUp } from '../components/icons'
-import { useCloseOnOutside } from '../components/AtMenu'
 import type { Source } from '../lib/types'
 
 // The / menu keeps what a study page needs: text, headings, lists, checklists, toggles, quotes and pictures.
@@ -44,6 +44,7 @@ export default function NotePage({ note, subjectName }: { note: Source; subjectN
   const editor = useCreateBlockNote({
     initialContent: note.blocks ? JSON.parse(note.blocks) : undefined,
     uploadFile: async (f) => jpeg(await dataUrl(f)), // pictures are kept in the page, made small enough for the browser's storage
+    dictionary: { ...en, placeholders: { ...en.placeholders, default: 'Write here, or type / for headings, lists and pictures', emptyDocument: 'Write here, or type / for headings, lists and pictures' } },
   }) as unknown as BlockNoteEditor
   const saved = useRef(note.blocks)
   const scroll = useRef<HTMLDivElement>(null)
@@ -73,12 +74,9 @@ export default function NotePage({ note, subjectName }: { note: Source; subjectN
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [picking, setPicking] = useState(false)
-  const closePick = useCallback(() => setPicking(false), [])
-  useCloseOnOutside(picking, closePick, '.plus-pick')
   const ask = async (question: string) => {
     if (!question.trim() || busy) return
-    setQ(''); setPicking(false); setBusy(true); setError('')
+    setQ(''); setBusy(true); setError('')
     const md = await askPage(question.trim(), pageText(editor.blocksToMarkdownLossy(editor.document)), note.subjectId, note.chapter)
     setBusy(false)
     if (!md) return setError(`${blobName} could not be reached. Try again in a moment.`)
@@ -87,6 +85,8 @@ export default function NotePage({ note, subjectName }: { note: Source; subjectN
       const added = isEmpty(editor) ? editor.replaceBlocks(editor.document, blocks).insertedBlocks
         : editor.insertBlocks(blocks, editor.document[editor.document.length - 1], 'after')
       if (scroll.current) revealBlocks(scroll.current, new Set(added.map(b => b.id)))
+      const heading = md.match(/^#{1,3}\s+(.+)$/m)?.[1]?.replace(/[*_`]/g, '').trim()
+      if (heading && /^(untitled page|notes)?$/i.test(note.title.trim())) updateNote(note.id, { title: heading.slice(0, 60) }) // an untitled page takes the name of what Blob wrote
     } catch {
       setError(`${blobName}'s notes could not be added. Try again.`)
     }
@@ -95,10 +95,9 @@ export default function NotePage({ note, subjectName }: { note: Source; subjectN
   const named = !/^(untitled page|notes)$/i.test(note.title.trim()) && note.title.trim()
   const topic = note.chapter ?? subjectName
   const starts = [
-    [`Ask ${blobName} to write notes`, `Write clear study notes on ${named || topic} in ${subjectName}.`],
+    [`Write notes with ${blobName}`, `Write clear study notes on ${named || topic} in ${subjectName}.`],
     [note.chapter ? 'Summary of this chapter' : 'Summary of this subject', `Summarise ${topic} in ${subjectName}: the big ideas as short bullets.`],
     ['Key terms', `List the key terms in ${topic} (${subjectName}), each with a one-line meaning.`],
-    ['Practice questions', `Write 5 practice questions on ${topic} in ${subjectName}, with short answers in their own section at the end.`],
   ]
 
   return (
@@ -119,17 +118,6 @@ export default function NotePage({ note, subjectName }: { note: Source; subjectN
       <div className="page-ask">
         <PageWriter busy={busy} />
         <form className="composer" onSubmit={(e) => { e.preventDefault(); void ask(q) }}>
-          <span className="focus-pick plus-pick">
-            <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="More" title={`Ask ${blobName} to write`}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
-            </button>
-            {picking && (
-              <span className="plus-menu" role="menu">
-                <small>{blobName} writes on this page</small>
-                {starts.map(([label, prompt]) => <button key={label} type="button" role="menuitem" className="plus-toggle" onClick={() => void ask(prompt)}>{label}</button>)}
-              </span>
-            )}
-          </span>
           <input value={q} onChange={(e) => setQ(e.target.value)} disabled={busy} aria-label={`Ask ${blobName}`}
             placeholder={busy ? `${blobName} is writing...` : `Ask ${blobName} to write on this page`} />
           <button className="round-send" disabled={!q.trim() || busy} aria-label="Send"><ArrowUp /></button>

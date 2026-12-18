@@ -29,9 +29,9 @@ function PlanRing({ done, total }: { done: number; total: number }) {
   const c = 2 * Math.PI * 7.5
   return (
     <svg className="plan-ring" width="20" height="20" viewBox="0 0 20 20" aria-hidden>
-      <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" strokeWidth="2.2" opacity=".2" />
-      <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"
-        strokeDasharray={`${total ? (done / total) * c : 0} ${c}`} transform="rotate(-90 10 10)" />
+      <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" strokeWidth="2.2" opacity={total ? .2 : .55} />
+      {done > 0 && <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"
+        strokeDasharray={`${(done / total) * c} ${c}`} transform="rotate(-90 10 10)" />}
       {total > 0 && done === total && <path d="M6.6 10.2l2.2 2.2 4.6-4.8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
     </svg>
   )
