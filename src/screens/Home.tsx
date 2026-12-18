@@ -33,7 +33,6 @@ import { Subjects } from './Subjects'
 import { Journey } from './Journey'
 import { Work } from './Work'
 import { Profile } from './Profile'
-import { Parent } from './Parent'
 import { cardTier, hasPlayed, overallFromRating } from '../lib/profile'
 import '../styles/game.css'
 import '../styles/shell.css'
@@ -88,14 +87,28 @@ export function Home() {
     return () => window.removeEventListener('alar:ask', go)
   }, [])
   const [firstAsk, setFirstAsk] = useState<{ id: string; q: string; spoken?: boolean; focus?: number; call?: boolean } | null>(null) // started on the start page before its board existed
-  const [parentView, setParentView] = useState(() => location.hash === '#parent')
   const shellRef = useRef<HTMLDivElement>(null)
   const bloom = useRef<Bloom | null>(null)
   const showBtnRef = useRef<HTMLButtonElement>(null)
+  // Browser Back steps back inside Alar (profile, a board or Learn, the subject, My work) instead of leaving it.
+  const stepBack = useRef<() => void>(() => {})
+  const [pops, setPops] = useState(0)
+  const skipPop = useRef(false)
+  const guard = useRef(false) // this page pushed the one history entry that Back uses
+  const deep = page !== 'subjects' || !!subId
   useEffect(() => {
-    const onHash = () => setParentView(location.hash === '#parent')
-    addEventListener('hashchange', onHash)
-    return () => removeEventListener('hashchange', onHash)
+    if (deep && !guard.current) { history.pushState({ alar: 1 }, ''); guard.current = true }
+    else if (!deep && guard.current) { guard.current = false; skipPop.current = true; history.back() }
+  }, [deep, pops])
+  useEffect(() => {
+    const on = () => {
+      if (skipPop.current) { skipPop.current = false; return }
+      if (history.state?.alar) { guard.current = true; return } // Forward: nothing to undo
+      guard.current = false
+      stepBack.current(); setPops((n) => n + 1)
+    }
+    addEventListener('popstate', on)
+    return () => removeEventListener('popstate', on)
   }, [])
   useLayoutEffect(() => {
     if (open) document.querySelector('.ws .tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -109,17 +122,6 @@ export function Home() {
     addEventListener('alar:open', on)
     return () => removeEventListener('alar:open', on)
   }, [s.sources])
-
-  if (parentView) {
-    return (
-      <Parent
-        onBack={() => {
-          location.hash = ''
-          setParentView(false)
-        }}
-      />
-    )
-  }
 
   const changeProfile = (opening: boolean, target = lastMainPage) => {
     flushSync(() => {
@@ -246,6 +248,7 @@ export function Home() {
       </button>
     </div>
   )
+  stepBack.current = () => { if (page === 'profile') changeProfile(false); else if (page === 'work') goPage('subjects') }
   if (!sub) return grid
 
   const note = s.sources.find((x) => x.id === open && x.subjectId === sub.id)
@@ -259,6 +262,7 @@ export function Home() {
     changeSubject(card, () => setSubId(null), true)
   }
   const newChat = () => { if (learn || open) openLearn(() => { setOpen(null); setPair(null); setPlaying(null); setLearn(false) }) }
+  stepBack.current = () => { if (custom) setCustom(false); else if (learn || open) newChat(); else back() }
   const closeTab = (id: string) => {
     if (pair?.includes(id)) setPair(null)
     const rest = subTabs.filter((x) => x !== id)

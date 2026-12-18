@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { smooth, useMotionFrame } from '../anim/Gooey'
 import { LiquidBlob } from '../anim/LiquidBlob'
-import { CardPattern, useCardFace } from '../anim/cardMotion'
+import { CardAmbient, CardPattern, useCardFace } from '../anim/cardMotion'
 import { addMark, grade, gradeAdvice, parseMark, predict, removeMark } from '../lib/actions'
 import { DEFAULT_RATING, formatDelta } from '../lib/journey'
 import {
@@ -857,6 +857,7 @@ export function Profile() {
               </>
             )}
             <div className="player-card-stage">
+              <CardAmbient face={face} tier={tier} />
               <CardPattern face={face} />
               {fresh ? <strong className="player-card-ovr" aria-hidden>–</strong> : <Overall key={overall} value={overall} />}
               <div className="player-card-tier">
