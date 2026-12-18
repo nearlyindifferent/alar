@@ -1,5 +1,10 @@
+import { move, still } from './startMotion'
 import { flushSync } from 'react-dom'
-import { centre, offset, play, reduced } from './motion'
+import { centre, ease, offset, reduced } from './motion'
+
+export function sceneMove(el: Element, frames: Keyframe[], duration: number, delay = 0, fill: FillMode = 'backwards') {
+  return move(el, frames, duration, delay, ease, fill)
+}
 
 function snapshot(element: HTMLElement) {
   const frame = element.cloneNode(true) as HTMLElement
@@ -10,16 +15,16 @@ function snapshot(element: HTMLElement) {
 }
 
 function fadeOut(el: HTMLElement, direction: number) {
-  return el.animate([
+  return move(el, [
     { opacity: 1, transform: 'none' },
     { opacity: 0, transform: `translateY(${-14 * direction}px)` },
-  ], { duration: 185, easing: 'ease-in', fill: 'forwards' })
+  ], 185, 0, 'ease-in', 'forwards')
 }
 
 // Change layout once and invert the measured displacement before the next paint.
 // The outgoing copy has no focusable controls or running character.
 export function changeScene(root: HTMLElement, change: () => void, direction = 1) {
-  const calm = reduced()
+  const calm = still()
   const old = root.querySelector<HTMLElement>('.onb-form')!
   const blob = root.querySelector<HTMLElement>('.onb-character')!
   const from = blob.getBoundingClientRect()
@@ -34,17 +39,14 @@ export function changeScene(root: HTMLElement, change: () => void, direction = 1
   const focus = form.querySelector<HTMLElement>('.onb-name, .onb-paste') ?? form.querySelector('h1')!
   focus.focus({ preventScroll: true })
   if (focus instanceof HTMLInputElement) focus.select()
-  if (calm) {
-    play(form, [{ opacity: 0 }, { opacity: 1 }], 135)
-    return
-  }
+  if (calm) return
   if (ghost) {
     Object.assign(ghost.style, { position: 'fixed', top: `${box.top}px`, left: `${box.left}px`, width: `${box.width}px` })
     root.append(ghost)
     fadeOut(ghost, direction).onfinish = () => ghost.remove()
   }
   const to = blob.getBoundingClientRect()
-  play(blob, [
+  sceneMove(blob, [
     { transform: `${offset(from, to)} scale(${from.width / to.width})` },
     { transform: 'none' },
   ], 590)
@@ -55,14 +57,18 @@ export function changeScene(root: HTMLElement, change: () => void, direction = 1
     if (ghost) ghost.querySelector<HTMLElement>(selector)!.style.visibility = 'hidden'
     const end = target.getBoundingClientRect()
     moving.add(target)
-    play(target, [
+    sceneMove(target, [
       { transform: `${offset(rect, end)} scale(${rect.width / end.width})` },
       { transform: 'none' },
     ], 510)
   }
   Array.from(form.children).filter(el => !moving.has(el)).forEach((el, i) => {
-    play(el, [{ opacity: 0, transform: `translateY(${18 * direction}px)` }, { opacity: 1, transform: 'none' }],
-      395, (el.matches('.onb-subject-name') ? 255 : 150) + i * 37)
+    const delay = (el.matches('.onb-subject-name') ? 255 : 150) + i * 37
+    const parts = el.matches('.onb-levels, .onb-links') ? Array.from(el.children) : [el]
+    parts.forEach((part, j) => {
+      sceneMove(part, [{ opacity: 0, transform: `translateY(${18 * direction}px)` }, { opacity: 1, transform: 'none' }],
+        395, delay + j * 37)
+    })
   })
 }
 
@@ -78,11 +84,10 @@ export function handOver(root: HTMLElement, finish: () => void) {
   if (!home) { layer.remove(); return }
   if (reduced()) {
     layer.remove()
-    play(home, [{ opacity: 0 }, { opacity: 1 }], 165)
     return
   }
   for (const el of layer.querySelectorAll<HTMLElement>('.onb-form, .onb-dots, .onb-sound')) fadeOut(el, 1)
-  play(home, [{ opacity: 0 }, { opacity: 1 }], 470, 315)
+  sceneMove(home, [{ opacity: 0 }, { opacity: 1 }], 470, 315)
   const fly = (source: string, target: string, factor: number, bow: number) => {
     const el = layer.querySelector<HTMLElement>(source)!
     const dest = home.querySelector<HTMLElement>(target)!
@@ -91,17 +96,17 @@ export function handOver(root: HTMLElement, finish: () => void) {
     const scale = factor * end.width / start.width
     const position = (u: number, lift: number) =>
       `translate(${(b.x - a.x) * u}px,${(b.y - a.y) * u + lift}px) scale(${1 + (scale - 1) * u})`
-    el.animate([
+    move(el, [
       { transform: 'none' },
       { transform: position(.51, bow), offset: .5 },
       { transform: position(1, 0) },
-    ], { duration: 825, easing: 'cubic-bezier(.45,0,.19,1)', fill: 'forwards' })
-    play(dest, [{ opacity: 0 }, { opacity: 1 }], 125, 845)
-    play(el, [{ opacity: 1 }, { opacity: 0 }], 125, 845, 'forwards')
+    ], 825, 0, 'cubic-bezier(.45,0,.19,1)', 'forwards')
+    sceneMove(dest, [{ opacity: 0 }, { opacity: 1 }], 125, 845)
+    sceneMove(el, [{ opacity: 1 }, { opacity: 0 }], 125, 845, 'forwards')
   }
   // Compact Blob has a narrower viewBox (138 instead of 160).
   fly('.onb-character', '.corner-blob-figure svg', 160 / 138, -55)
   fly('.onb-brand svg', '.topbar-brand svg', 1, -6)
   fly('.onb-brand span', '.topbar-brand span', 1, -6)
-  play(layer, [{ opacity: 1 }, { opacity: 0 }], 100, 900, 'forwards').onfinish = () => layer.remove()
+  sceneMove(layer, [{ opacity: 1 }, { opacity: 0 }], 100, 900, 'forwards').onfinish = () => layer.remove()
 }

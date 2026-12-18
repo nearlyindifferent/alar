@@ -1,5 +1,5 @@
 import { flushSync } from 'react-dom'
-import { move, still } from '../anim/startMotion'
+import { ease, move, still } from '../anim/startMotion'
 
 const cards = (row: HTMLElement) => Array.from(row.querySelectorAll<HTMLElement>('.widgets-grid > .widget-card'))
 
@@ -49,6 +49,7 @@ export function rearrange(row: HTMLElement, change: () => void, picker?: HTMLEle
   if (still()) return flushSync(change)
   const source = picker?.getBoundingClientRect()
   const before = new Map(cards(row).map(el => [el, el.getBoundingClientRect()]))
+  const wide = new Set(row.querySelectorAll('.widget-card.is-wide'))
   const held = row.querySelector('.is-dragging')
   row.querySelector('.widgets-grid')?.getAnimations().forEach(a => a.cancel())
   for (const el of before.keys()) {
@@ -62,11 +63,19 @@ export function rearrange(row: HTMLElement, change: () => void, picker?: HTMLEle
   const after = new Map(cards(row).map(el => [el, el.getBoundingClientRect()]))
   const delay = before.size > after.size ? 100 : 0
   const grid = row.querySelector('.widgets-grid')
-  if (grid && Array.from(after).some(([el, rect]) => before.has(el) && before.get(el)!.height !== rect.height)) {
+  const resized = Array.from(after.keys()).find(el => before.has(el) && wide.has(el) !== el.classList.contains('is-wide'))
+  // A wrapping card crosses the width of the row. Clear that row before
+  // sliding across, and follow the same route backwards when shrinking.
+  const wraps = resized && Array.from(after).some(([el, rect]) => {
+    const old = before.get(el)
+    return old && Math.abs(old.top - rect.top) > rect.height / 2
+  })
+  const duration = wraps ? 395 : resized ? 300 : 245
+  if (grid && (resized || Array.from(after).some(([el, rect]) => before.has(el) && before.get(el)!.height !== rect.height))) {
     // A tall card moving between rows must not push the next row twice:
     // the translations below already account for the change in row height.
     const tracks = { gridTemplateRows: getComputedStyle(grid).gridTemplateRows }
-    move(grid, [tracks, tracks], 245, delay)
+    move(grid, [tracks, tracks], duration, delay)
   }
   const empty = row.querySelector('.widgets-none')
   if (empty) move(empty, [{ opacity: 0 }, { opacity: 1 }], 150, delay)
@@ -92,6 +101,11 @@ export function rearrange(row: HTMLElement, change: () => void, picker?: HTMLEle
   for (const [el, rect] of after) {
     if (el.classList.contains('is-dragging')) continue
     const old = before.get(el)
+    if (el === resized) {
+      // Even in a single-column layout the arrows should acknowledge the tap.
+      const arrows = el.querySelector('.widget-size svg')
+      if (arrows) move(arrows, [{ transform: 'scale(.55)' }, { transform: 'none' }], 245)
+    }
     const from = old ?? source
     if (!from || !rect.width || !rect.height) continue
     const dx = (from.left - rect.left) * unit
@@ -108,11 +122,18 @@ export function rearrange(row: HTMLElement, change: () => void, picker?: HTMLEle
       const transform = `${translate} scale(${from.width / rect.width},${from.height / rect.height})`
       move(el, [{ transform, zIndex: 10 }, { transform: 'none', zIndex: 10 }], 300, 0, 'cubic-bezier(.2,.78,.3,1.14)')
     } else if (dx || dy || from.width !== rect.width || from.height !== rect.height) {
-      // Resize the frame, not the print, when switching column counts.
-      move(el, [
-        { transform: translate, width: from.width * unit + 'px', height: from.height * unit + 'px' },
-        { transform: 'none', width: rect.width * unit + 'px', height: rect.height * unit + 'px' },
-      ], 245, delay)
+      // Match the drop glide for a resize. Clip reflowing contents to the
+      // moving frame while Grid already holds the final row measurements.
+      const frame = resized ? { overflow: 'clip' } : {}
+      const start = { ...frame, transform: translate, width: from.width * unit + 'px', height: from.height * unit + 'px' }
+      const end = { ...frame, transform: 'none', width: rect.width * unit + 'px', height: rect.height * unit + 'px' }
+      if (wraps && resized) {
+        const growing = !wide.has(resized)
+        const turn = growing
+          ? { ...start, transform: `translateX(${dx}px)`, height: end.height }
+          : { ...end, transform: `translateY(${dy}px)`, height: start.height }
+        move(el, [{ ...start, easing: ease }, { ...turn, easing: ease, offset: growing ? .38 : .62 }, end], duration, 0, 'linear')
+      } else move(el, [start, end], duration, delay)
     }
   }
 }

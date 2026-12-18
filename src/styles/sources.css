@@ -436,6 +436,8 @@
 
 .src-group-count {
   flex: none;
+  overflow: clip;
+  interpolate-size: allow-keywords;
   font-size: 11.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -443,6 +445,21 @@
   border-radius: 999px;
   background: #ebebe8;
   color: var(--ink-2);
+}
+
+/* Let the chapter number slide over with the count, including on reversal. */
+.src-group-count[aria-hidden] {
+  visibility: hidden;
+  width: 0;
+  padding-inline: 0;
+  margin-left: -7px;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm]) .src-group-count {
+    transition: width 265ms, padding-inline 265ms, margin-left 265ms, opacity 265ms, visibility 265ms;
+    transition-timing-function: cubic-bezier(.22,.68,.28,1);
+  }
 }
 
 .src-group-other .src-group-title {
@@ -469,18 +486,38 @@
   color: var(--accent-strong);
 }
 
-.src-group.is-folded:not([data-folding]) .src-group-body {
-  display: none;
+/* Keep each fold in flow. The browser can reverse a partial fold even
+   while another chapter is moving, without translating the whole rail. */
+.src-drawer, .src-group-body {
+  overflow: clip;
+  transition-property: none;
+  display: grid;
+  grid-template-rows: 1fr;
+  flex: none;
+  overflow-anchor: none;
+}
+.src-clip { min-height: 0; }
+.src-drawer[inert], .src-group-body[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+.src-drawer[inert] { margin-bottom: -8px; } /* cancel its rail gap */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm]) :is(.src-drawer, .src-group-body) {
+    transition: grid-template-rows 265ms, margin-bottom 265ms, opacity 265ms, visibility 265ms;
+    transition-timing-function: cubic-bezier(.22,.68,.28,1);
+  }
+  html:not([data-calm]) .src-drawer { transition-duration: 350ms; }
 }
 
 .src-group-items {
-  overflow: hidden;
   min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-top: 2px;
 }
+.src-group-items > :first-child { margin-top: 2px; }
 
 .src-group .sb-row {
   padding: 8px 10px;
@@ -1030,15 +1067,6 @@ html[data-dark] .note-sub { filter: brightness(1.7); }
 /* Sources panel: only the files Blob reads, opened from the Sources line. */
 .src-files { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px; padding: 6px; border-radius: 16px; background: rgb(0 0 0 / 0.035); }
 html[data-dark] .src-files { background: rgb(255 255 255 / 0.05); }
-/* The Sources panel unfolds from the Sources line */
-.src-files { transform-origin: top center; animation: src-files-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.src-files > * { animation: src-file-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.src-files > :nth-child(2) { animation-delay: 30ms; } .src-files > :nth-child(3) { animation-delay: 60ms; } .src-files > :nth-child(4) { animation-delay: 90ms; } .src-files > :nth-child(n+5) { animation-delay: 120ms; }
-@keyframes src-files-in { from { opacity: 0; transform: scaleY(0.92); } }
-@keyframes src-file-in { from { opacity: 0; transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .src-files, .src-files > * { animation: none; } }
-html[data-calm] .src-files, html[data-calm] .src-files > * { animation: none; }
-
 /* Learn before it starts: Blob, one line, one button */
 .learn-start { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 70vh; text-align: center; padding: 24px; }
 .learn-start h2 { margin: 8px 0 0; font-size: clamp(24px, 2vw + 10px, 34px); font-weight: 500; letter-spacing: -0.04em; max-width: 22ch; text-wrap: balance; }

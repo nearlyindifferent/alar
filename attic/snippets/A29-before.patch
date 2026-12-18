@@ -1,0 +1,979 @@
+diff --git b/src/anim/Filing.tsx a/src/anim/Filing.tsx
+index 29c66d0..2349324 100644
+--- b/src/anim/Filing.tsx
++++ a/src/anim/Filing.tsx
+@@ -2,8 +2,7 @@ import { useRef } from 'react'
+ import { accent } from '../lib/theme'
+ import type { Subject } from '../lib/types'
+ import { FileGlyph } from './FileGlyph'
+-import { offset, reduced } from './motion'
+-import { sceneMove } from './onboardingMotion'
++import { offset, play, reduced } from './motion'
+ 
+ const stagger = 70
+ 
+@@ -11,8 +10,8 @@ const stagger = 70
+ export function useFiling(subjects: Subject[], next: () => void) {
+   const origin = useRef<DOMRect | undefined>(undefined)
+   const tray = useRef<HTMLDivElement>(null)
+-  function remember(source?: Element) {
+-    origin.current = source?.getBoundingClientRect() ?? document.querySelector('.onb-drop .file-glyph, .onb-paste')?.getBoundingClientRect()
++  function remember() {
++    origin.current = document.querySelector('.onb-drop .file-glyph, .onb-paste')?.getBoundingClientRect()
+   }
+ 
+   function fileInto(id?: string | string[]) {
+@@ -36,20 +35,20 @@ export function useFiling(subjects: Subject[], next: () => void) {
+       const appear = { transform: `${from} scale(.92) rotate(-7deg)`, opacity: 1 }
+       const above = { transform: 'translateY(-98px) scale(1.25) rotate(-4deg)' }
+       // Sample sheets start as one crisp outline, then fan out to their subjects.
+-      sceneMove(paper, [
++      play(paper, [
+         { transform: `${from} scale(.55) rotate(-7deg)`, opacity: 0 }, appear,
+       ], 320, 100, 'both')
+-      sceneMove(paper, [appear, above], 550, delay + 420, 'forwards')
+-      sceneMove(paper, [above, { transform: 'none' }], 420, delay + 1070, 'forwards')
++      play(paper, [appear, above], 550, delay + 420, 'forwards')
++      play(paper, [above, { transform: 'none' }], 420, delay + 1070, 'forwards')
+       for (const part of folder.querySelectorAll('.filing-back, b')) {
+-        sceneMove(part, [{ opacity: 0 }, { opacity: 1 }], 360, delay + 530)
++        play(part, [{ opacity: 0 }, { opacity: 1 }], 360, delay + 530)
+       }
+       // Only show the lid once the back is opaque so they read as one flat shape.
+-      sceneMove(lid, [{ opacity: 0 }, { opacity: 1 }], 100, delay + 890)
+-      sceneMove(lid, [{ transform: 'scaleY(.32)' }, { transform: 'none' }], 360, delay + 1430)
+-      sceneMove(folder, [{ transform: 'none' }, { transform: 'translateY(5px)' }], 320, delay + 1490, 'forwards')
++      play(lid, [{ opacity: 0 }, { opacity: 1 }], 100, delay + 890)
++      play(lid, [{ transform: 'scaleY(.32)' }, { transform: 'none' }], 360, delay + 1430)
++      play(folder, [{ transform: 'none' }, { transform: 'translateY(5px)' }], 320, delay + 1490, 'forwards')
+     })
+-    const fade = sceneMove(layer, [{ opacity: 1 }, { opacity: 0 }], 180, 2010 + (visible.length - 1) * stagger, 'forwards')
++    const fade = play(layer, [{ opacity: 1 }, { opacity: 0 }], 180, 2010 + (visible.length - 1) * stagger, 'forwards')
+     fade.onfinish = () => {
+       if (layer.isConnected) next()
+     }
+diff --git b/src/anim/askMotion.ts a/src/anim/askMotion.ts
+index 0c953cf..8524a7e 100644
+--- b/src/anim/askMotion.ts
++++ a/src/anim/askMotion.ts
+@@ -97,7 +97,7 @@ export function enterBoard(change: () => void, focus: boolean, fromNote?: (main:
+     const units = form.offsetWidth / to.width
+     // Blob flies from the start page up to his seat at the top of the board (he no longer sits in the ask bar).
+     const seat = board.querySelector<HTMLElement>('.board-top-blob .board-blob')
+-    if (seat && !board.querySelector('.call-stage')) {
++    if (seat) {
+       const target = seat.getBoundingClientRect()
+       const dx = (centre(origin).x - centre(target).x) * units
+       const dy = (centre(origin).y - centre(target).y) * units
+diff --git b/src/anim/board.css a/src/anim/board.css
+index fc3ad17..b984d0f 100644
+--- b/src/anim/board.css
++++ a/src/anim/board.css
+@@ -109,15 +109,12 @@
+ /* Blob at the top of the board: centred, his name in a pill under him (like a chat avatar), not beside the ask bar */
+ .board-top-blob { position: absolute; top: 12px; left: 50%; translate: -50% 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none; padding: 4px 10px; cursor: pointer; border-radius: 18px; transition: transform 160ms ease; }
+ .board-top-blob:hover { transform: translateY(-2px); }
+-/* Resetting the seat to measure it must be synchronous. The global reduced
+-   motion rule otherwise creates a short transition even on unstyled spans. */
+-.board-top-blob .board-blob, .call-stage, .call-seat { transition-property: none; }
+ .board-top-blob .board-blob { pointer-events: none; }
+ .board-top-name { font-size: 13px; font-weight: 600; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; }
+ html[data-call] .board-top-blob { visibility: hidden; } /* during a call Blob is the big one; his seat keeps its place for flights */
+ 
+ /* Blob is not sure what it read: a question card with tap-to-answer readings, just above the ask bar */
+-.board-clarify { position: absolute; left: 50%; bottom: calc(100% + 14px); translate: -50% 0; width: min(560px, calc(100% - 24px)); padding: 14px 16px; border-radius: 20px; background: var(--paper); border: 1px solid var(--line); z-index: 8; }
++.board-clarify { position: absolute; left: 50%; bottom: calc(100% + 14px); translate: -50% 0; width: min(560px, calc(100% - 24px)); padding: 14px 16px; border-radius: 20px; background: var(--paper); border: 1px solid var(--line); z-index: 8; animation: plus-menu-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+ .board-clarify p { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--ink); }
+ .board-clarify div { display: flex; flex-wrap: wrap; gap: 8px; }
+ .board-clarify button { border: 1.5px solid var(--accent); border-radius: 999px; padding: 8px 14px; background: var(--paper); color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+@@ -125,11 +122,11 @@ html[data-call] .board-top-blob { visibility: hidden; } /* during a call Blob is
+ .board-clarify .board-clarify-other { border-color: var(--line); color: var(--ink-2); }
+ 
+ /* Call stage: Blob pops out of his seat at the top and settles big in the middle; while drawing he steps back up small */
+-.call-stage { position: absolute; left: 50%; top: 22%; translate: -50% 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; transform-origin: top center; }
++.call-stage { position: absolute; left: 50%; top: 22%; translate: -50% 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; transform-origin: top center; animation: call-pop 520ms cubic-bezier(0.2, 1.2, 0.3, 1) both; transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1), top 420ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+ .call-stage.is-drawing { top: 12px; transform: scale(0.36); }
+ .call-status { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+ .call-stage.is-drawing .call-status { opacity: 0; }
+-.call-seat { width: 220px; aspect-ratio: 160 / 102.4; }
+-.draw:has(.call-stage) .board-blob { visibility: visible; }
+-.draw:has(.call-stage) .board-blob > svg { transform: none !important; }
+-@media (max-width: 700px) { .call-stage { top: 16%; } .call-seat { width: 160px; } }
++@keyframes call-pop { from { top: 12px; transform: scale(0.3); opacity: 0.4; } }
++@media (max-width: 700px) { .call-stage { top: 16%; } .call-stage svg { width: 160px; height: auto; } }
++@media (prefers-reduced-motion: reduce) { .call-stage { animation: none; transition: none; } }
++html[data-calm] .call-stage { animation: none; transition: none; }
+diff --git b/src/anim/boardMotion.ts a/src/anim/boardMotion.ts
+index 8ceb819..5f7e892 100644
+--- b/src/anim/boardMotion.ts
++++ a/src/anim/boardMotion.ts
+@@ -83,8 +83,7 @@ export function useBoardMotion() {
+     if (reduced() || !home.current) return
+     home.current.firstElementChild?.getAnimations({ subtree: true }).forEach(a => a.cancel())
+     flight.current = { api, x, y, start: performance.now() }
+-    // During calls the stage owns Blob, but the pen still writes line by line.
+-    if (!home.current.closest('.draw')?.querySelector('.call-stage')) wake.current()
++    wake.current()
+   }
+ 
+   function finish(instant = false) {
+diff --git b/src/anim/motion.ts a/src/anim/motion.ts
+index b6d148b..c09f237 100644
+--- b/src/anim/motion.ts
++++ a/src/anim/motion.ts
+@@ -1,5 +1,5 @@
+ 
+-export const ease = 'cubic-bezier(.22,.6,.35,1)'
++const ease = 'cubic-bezier(.22,.6,.35,1)'
+ export const panelDuration = 540
+ export const reduced = () => 'calm' in document.documentElement.dataset || matchMedia('(prefers-reduced-motion: reduce)').matches // the Reduce motion option in Profile counts too
+ 
+diff --git b/src/anim/onboardingMotion.ts a/src/anim/onboardingMotion.ts
+index 439242b..093591c 100644
+--- b/src/anim/onboardingMotion.ts
++++ a/src/anim/onboardingMotion.ts
+@@ -1,10 +1,5 @@
+-import { move, still } from './startMotion'
+ import { flushSync } from 'react-dom'
+-import { centre, ease, offset, reduced } from './motion'
+-
+-export function sceneMove(el: Element, frames: Keyframe[], duration: number, delay = 0, fill: FillMode = 'backwards') {
+-  return move(el, frames, duration, delay, ease, fill)
+-}
++import { centre, offset, play, reduced } from './motion'
+ 
+ function snapshot(element: HTMLElement) {
+   const frame = element.cloneNode(true) as HTMLElement
+@@ -15,16 +10,16 @@ function snapshot(element: HTMLElement) {
+ }
+ 
+ function fadeOut(el: HTMLElement, direction: number) {
+-  return move(el, [
++  return el.animate([
+     { opacity: 1, transform: 'none' },
+     { opacity: 0, transform: `translateY(${-14 * direction}px)` },
+-  ], 185, 0, 'ease-in', 'forwards')
++  ], { duration: 185, easing: 'ease-in', fill: 'forwards' })
+ }
+ 
+ // Change layout once and invert the measured displacement before the next paint.
+ // The outgoing copy has no focusable controls or running character.
+ export function changeScene(root: HTMLElement, change: () => void, direction = 1) {
+-  const calm = still()
++  const calm = reduced()
+   const old = root.querySelector<HTMLElement>('.onb-form')!
+   const blob = root.querySelector<HTMLElement>('.onb-character')!
+   const from = blob.getBoundingClientRect()
+@@ -39,14 +34,17 @@ export function changeScene(root: HTMLElement, change: () => void, direction = 1
+   const focus = form.querySelector<HTMLElement>('.onb-name, .onb-paste') ?? form.querySelector('h1')!
+   focus.focus({ preventScroll: true })
+   if (focus instanceof HTMLInputElement) focus.select()
+-  if (calm) return
++  if (calm) {
++    play(form, [{ opacity: 0 }, { opacity: 1 }], 135)
++    return
++  }
+   if (ghost) {
+     Object.assign(ghost.style, { position: 'fixed', top: `${box.top}px`, left: `${box.left}px`, width: `${box.width}px` })
+     root.append(ghost)
+     fadeOut(ghost, direction).onfinish = () => ghost.remove()
+   }
+   const to = blob.getBoundingClientRect()
+-  sceneMove(blob, [
++  play(blob, [
+     { transform: `${offset(from, to)} scale(${from.width / to.width})` },
+     { transform: 'none' },
+   ], 590)
+@@ -57,18 +55,14 @@ export function changeScene(root: HTMLElement, change: () => void, direction = 1
+     if (ghost) ghost.querySelector<HTMLElement>(selector)!.style.visibility = 'hidden'
+     const end = target.getBoundingClientRect()
+     moving.add(target)
+-    sceneMove(target, [
++    play(target, [
+       { transform: `${offset(rect, end)} scale(${rect.width / end.width})` },
+       { transform: 'none' },
+     ], 510)
+   }
+   Array.from(form.children).filter(el => !moving.has(el)).forEach((el, i) => {
+-    const delay = (el.matches('.onb-subject-name') ? 255 : 150) + i * 37
+-    const parts = el.matches('.onb-levels, .onb-links') ? Array.from(el.children) : [el]
+-    parts.forEach((part, j) => {
+-      sceneMove(part, [{ opacity: 0, transform: `translateY(${18 * direction}px)` }, { opacity: 1, transform: 'none' }],
+-        395, delay + j * 37)
+-    })
++    play(el, [{ opacity: 0, transform: `translateY(${18 * direction}px)` }, { opacity: 1, transform: 'none' }],
++      395, (el.matches('.onb-subject-name') ? 255 : 150) + i * 37)
+   })
+ }
+ 
+@@ -84,10 +78,11 @@ export function handOver(root: HTMLElement, finish: () => void) {
+   if (!home) { layer.remove(); return }
+   if (reduced()) {
+     layer.remove()
++    play(home, [{ opacity: 0 }, { opacity: 1 }], 165)
+     return
+   }
+   for (const el of layer.querySelectorAll<HTMLElement>('.onb-form, .onb-dots, .onb-sound')) fadeOut(el, 1)
+-  sceneMove(home, [{ opacity: 0 }, { opacity: 1 }], 470, 315)
++  play(home, [{ opacity: 0 }, { opacity: 1 }], 470, 315)
+   const fly = (source: string, target: string, factor: number, bow: number) => {
+     const el = layer.querySelector<HTMLElement>(source)!
+     const dest = home.querySelector<HTMLElement>(target)!
+@@ -96,17 +91,17 @@ export function handOver(root: HTMLElement, finish: () => void) {
+     const scale = factor * end.width / start.width
+     const position = (u: number, lift: number) =>
+       `translate(${(b.x - a.x) * u}px,${(b.y - a.y) * u + lift}px) scale(${1 + (scale - 1) * u})`
+-    move(el, [
++    el.animate([
+       { transform: 'none' },
+       { transform: position(.51, bow), offset: .5 },
+       { transform: position(1, 0) },
+-    ], 825, 0, 'cubic-bezier(.45,0,.19,1)', 'forwards')
+-    sceneMove(dest, [{ opacity: 0 }, { opacity: 1 }], 125, 845)
+-    sceneMove(el, [{ opacity: 1 }, { opacity: 0 }], 125, 845, 'forwards')
++    ], { duration: 825, easing: 'cubic-bezier(.45,0,.19,1)', fill: 'forwards' })
++    play(dest, [{ opacity: 0 }, { opacity: 1 }], 125, 845)
++    play(el, [{ opacity: 1 }, { opacity: 0 }], 125, 845, 'forwards')
+   }
+   // Compact Blob has a narrower viewBox (138 instead of 160).
+   fly('.onb-character', '.corner-blob-figure svg', 160 / 138, -55)
+   fly('.onb-brand svg', '.topbar-brand svg', 1, -6)
+   fly('.onb-brand span', '.topbar-brand span', 1, -6)
+-  sceneMove(layer, [{ opacity: 1 }, { opacity: 0 }], 100, 900, 'forwards').onfinish = () => layer.remove()
++  play(layer, [{ opacity: 1 }, { opacity: 0 }], 100, 900, 'forwards').onfinish = () => layer.remove()
+ }
+diff --git b/src/anim/startMotion.ts a/src/anim/startMotion.ts
+index d7c48d9..71b62b7 100644
+--- b/src/anim/startMotion.ts
++++ a/src/anim/startMotion.ts
+@@ -3,7 +3,7 @@ import { reduced } from './motion'
+ import { nod } from './blobGestures'
+ 
+ export const still = () => document.hidden || reduced() || !Element.prototype.animate
+-export const ease = 'cubic-bezier(.22,.68,.28,1)'
++const ease = 'cubic-bezier(.22,.68,.28,1)'
+ const active = new Set<Animation>()
+ let unwatch: () => void
+ 
+@@ -35,25 +35,6 @@ export function move(el: Element, frames: Keyframe[], duration = 270, delay = 0,
+   return a
+ }
+ 
+-// Keep a moving target under a held pointer. Don't capture it or defer the
+-// action. A drag or a second fold may cancel these animations before release.
+-export function holdPosition({ currentTarget, pointerId }: React.PointerEvent<HTMLElement>) {
+-  if (still()) return
+-  const running = currentTarget.getAnimations({ subtree: true }).filter(a =>
+-    a.playState === 'running' && (!(a instanceof CSSTransition) || /^(grid-template-rows|margin|width|padding|visibility|opacity)/.test(a.transitionProperty)))
+-  if (!running.length) return
+-  running.forEach(a => a.pause())
+-  const events = new AbortController()
+-  const resume = (e: Event) => {
+-    if (e instanceof PointerEvent && e.pointerId !== pointerId) return
+-    events.abort()
+-    for (const a of running) if (a.playState === 'paused') a.play()
+-  }
+-  window.addEventListener('pointerup', resume, { signal: events.signal, capture: true })
+-  window.addEventListener('pointercancel', resume, { signal: events.signal, capture: true })
+-  window.addEventListener('blur', resume, { signal: events.signal })
+-}
+-
+ export function slidePage(shell: HTMLElement, direction: number, change: () => void) {
+   const indicator = shell.querySelector('.on .tab-fill')
+   if (!indicator || still()) return change()
+@@ -134,14 +115,16 @@ export function fold(box: HTMLElement, open: boolean, change: () => void, onFold
+     if (!open) onFolded?.()
+     return
+   }
++  const chapter = box.classList.contains('src-group')
+   if (!open) box.dataset.folding = ''
+   flushSync(change)
+   const body = box.lastElementChild as HTMLElement
+   const distance = body.offsetHeight + parseFloat(getComputedStyle(body).marginTop)
+   const following: Element[] = []
+   for (let el = box.nextElementSibling; el; el = el.nextElementSibling) following.push(el)
+-  const radius = 20
+-  const duration = 350
++  if (chapter && box.parentElement?.nextElementSibling) following.push(box.parentElement.nextElementSibling)
++  const radius = chapter ? 18 : 20
++  const duration = chapter ? 265 : 350
+   const start = distance * (open ? progress ?? 1 : 1 - (progress ?? 1))
+   const end = open ? 0 : distance
+   const clip = (v: number) => ({ clipPath: `inset(0 0 ${v}px round ${radius}px)` })
+diff --git b/src/anim/workspaceMotion.ts a/src/anim/workspaceMotion.ts
+index 4c908fa..6b8a93b 100644
+--- b/src/anim/workspaceMotion.ts
++++ a/src/anim/workspaceMotion.ts
+@@ -145,32 +145,19 @@ function carryFile(main: Element, from: DOMRect) {
+   if (tab) move(tab, rise, 340, 150)
+ }
+ 
+-// Learn occupies the first slot. Slide existing tabs from their painted
+-// positions and use the same entrance as a newly opened source.
+-export function openLearn(change: () => void, closing = false) {
+-  const tabs = document.querySelector<HTMLElement>('.ws-main > .tabs')
+-  if (!tabs || still()) return change()
+-  tabs.querySelector('.tab-learn[inert]')?.remove()
+-  const old = tabs.querySelector<HTMLElement>('.tab-learn')
+-  const from = new Map(Array.from(tabs.querySelectorAll<HTMLElement>('[data-board]'), el => [el, el.getBoundingClientRect().left]))
++export function openLearn(change: () => void) {
++  const row = document.querySelector('.ws-learn')
++  if (!row || still() || row.classList.contains('on')) return change()
++  const from = row.getBoundingClientRect()
+   const main = swap(change)
+-  const unit = tabs.offsetWidth / (tabs.getBoundingClientRect().width || 1)
+-  for (const [el, left] of from) {
+-    el.getAnimations().filter(a => a.id === 'learn-shift').forEach(a => a.cancel())
+-    const dx = (left - el.getBoundingClientRect().left) * unit
+-    if (dx) move(el, [{ translate: dx + 'px' }, { translate: 'none' }], 310, closing ? 100 : 0).id = 'learn-shift'
+-  }
+-  const tab = tabs.querySelector('.tab-learn')
+-  if (tab && !old) move(tab, rise, 340, 150)
+-  const intro = main.querySelector('.learn-start:not([inert])')
+-  if (intro) move(intro, rise, 430, 85)
+-  if (closing && old) {
+-    old.inert = true
+-    if (from.size) old.style.position = 'absolute'
+-    tabs.prepend(old)
+-    const exit = move(old, [{}, rise[0]], 185, 0, 'ease-in', 'forwards')
+-    exit.oncancel = exit.onfinish = () => old.remove()
+-    const home = main.querySelector('.subject-home:not([inert])')
+-    if (home) move(home, rise, 430, 85)
+-  }
++  const first = main.querySelector<HTMLElement>('.learn .unit')
++  if (!first) return
++  const to = first.getBoundingClientRect()
++  const start = offset(from, to, first.offsetWidth / to.width)
++  move(first, [
++    { transform: `${start} scale(${from.width / to.width},${from.height / to.height})`, opacity: 0 },
++    { transform: 'none', opacity: 1 },
++  ], 510, 0, glide)
++  Array.from(first.children).forEach(el => move(el, rise, 320, 180))
+ }
++
+diff --git b/src/components/AtMenu.tsx a/src/components/AtMenu.tsx
+index 14c2255..c49f835 100644
+--- b/src/components/AtMenu.tsx
++++ a/src/components/AtMenu.tsx
+@@ -1,6 +1,3 @@
+-import { holdPosition } from '../anim/startMotion'
+-import { useAskPopup } from '../anim/askPopup'
+-
+ /** Typing @ in an ask bar opens a short menu of things Blob can do. Picking one fills the bar (or, for Learn, opens Learn). */
+ export const AT_ITEMS = [
+   { id: 'learn', label: 'Learn', hint: 'Levels and quizzes from your notes, in a new tab', fill: '' },
+@@ -29,18 +26,13 @@ export function applyAt(text: string, fill: string) {
+ 
+ export function AtMenu({ text, onPick }: { text: string; onPick: (item: (typeof AT_ITEMS)[number]) => void }) {
+   const items = atMatches(text)
+-  const menu = useAskPopup<HTMLSpanElement>(!!items?.length)
+   if (!items?.length) return null
+   return (
+-    <span onPointerDownCapture={holdPosition} ref={menu} className="plus-menu at-menu" role="menu" aria-label="Ask Blob to">
+-      {AT_ITEMS.map((i) => (
+-        <span className="at-option" key={i.id} inert={!items.includes(i)}>
+-          <span>
+-            <button type="button" role="menuitem" className="at-item" onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(i)}>
+-              <b>@{i.label}</b><span>{i.hint}</span>
+-            </button>
+-          </span>
+-        </span>
++    <span className="plus-menu at-menu" role="menu" aria-label="Ask Blob to">
++      {items.map((i) => (
++        <button key={i.id} type="button" role="menuitem" className="at-item" onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(i)}>
++          <b>@{i.label}</b><span>{i.hint}</span>
++        </button>
+       ))}
+     </span>
+   )
+diff --git b/src/index.css a/src/index.css
+index 78f2bb8..748a7fc 100644
+--- b/src/index.css
++++ a/src/index.css
+@@ -599,7 +599,7 @@ button.tab, .tab > button:first-child { font: inherit; border: 0; background: no
+ @keyframes ink-in { from { clip-path: inset(0 0 100%); opacity: 0; } to { clip-path: inset(0); opacity: 1; } }
+ @media (prefers-reduced-motion: no-preference) {
+   .ws-side { animation: sources-in 720ms cubic-bezier(.22,.6,.35,1) backwards; }
+-  html:not([data-calm]) .learn:not([inert]) .unit { animation: unit-in 400ms cubic-bezier(.22,.6,.35,1) backwards; }
++  .unit:not(:first-child) { animation: unit-in 400ms cubic-bezier(.22,.6,.35,1) backwards; }
+   .note-board .draw .excalidraw__canvas.static { animation: ink-in 1150ms 360ms cubic-bezier(.25,.45,.45,1) backwards; }
+ }
+ @media (prefers-reduced-motion: reduce) {
+@@ -941,21 +941,24 @@ html[data-dark] .subject-card[data-subject], html[data-dark] .subjects-grid .sub
+ .subject-plus { font-size: 28px; }
+ 
+ /* Mic on: the + turns into an X (it rotates), the typing line steps aside and the voice line fills the whole bar */
+-.plus-pick > .board-voice svg { transition-property: none; }
+-.plus-x { transform: rotate(45deg); }
+-@media (prefers-reduced-motion: no-preference) {
+-  html:not([data-calm]) .plus-pick > .board-voice svg { transition: transform 260ms cubic-bezier(.22,.68,.28,1); }
+-  html:not([data-calm]) .composer .waveform { animation: voice-in 310ms cubic-bezier(.22,.68,.28,1) backwards; }
+-}
+-@keyframes voice-in { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
++.plus-x { transform: rotate(45deg); animation: plus-to-x 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
++@keyframes plus-to-x { from { transform: rotate(0deg); } }
+ .composer:has(.waveform) > input { display: none; }
+ .composer .waveform { flex: 1; max-width: none; min-width: 0; justify-content: space-between; padding: 0 10px; }
+-html[data-calm] .waveform i { transition: none; }
++@media (prefers-reduced-motion: reduce) { .plus-x { animation: none; } }
+ 
+ /* New subject: the name box always shows dark text on white, whatever the card colour */
+ .subjects-grid .subject-make input { color: #111; background: #fff; }
+ .subjects-grid .subject-make input::placeholder { color: #8a8a86; }
+ 
++/* The + menu opens with a small rise, like the other menus */
++.plus-menu { transform-origin: bottom left; animation: plus-menu-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
++.plus-menu > * { animation: plus-item-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
++.plus-menu > :nth-child(2) { animation-delay: 30ms; } .plus-menu > :nth-child(3) { animation-delay: 60ms; } .plus-menu > :nth-child(n+4) { animation-delay: 90ms; }
++@keyframes plus-menu-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
++@keyframes plus-item-in { from { opacity: 0; transform: translateY(4px); } }
++@media (prefers-reduced-motion: reduce) { .plus-menu, .plus-menu > * { animation: none; } }
++html[data-calm] .plus-menu, html[data-calm] .plus-menu > * { animation: none; }
+ /* With 6 cards a row, the new-subject form takes two slots so its 5 x 2 colours fit */
+ .subjects-grid .subject-make { grid-column: span 2; }
+ .subject-make .subj-colors { grid-template-columns: repeat(5, 28px); justify-content: space-between; max-width: 260px; }
+@@ -967,20 +970,7 @@ html[data-calm] .waveform i { transition: none; }
+ .tab.tab-learn.on button { color: #fff; }
+ 
+ /* @ menu above the ask bar */
+-/* Keep the list above the home character, even while its rows fold. */
+-.subject-home .composer:has(.plus-menu) { z-index: 2; }
+-.at-menu { left: 8px; min-width: 300px; gap: 0; padding: 8px; }
+-.at-option { overflow: clip; transition-property: none; display: grid; grid-template-rows: 1fr; }
+-.at-option > span { min-height: 0; }
+-.at-option:not([inert]) ~ .at-option:not([inert]) { margin-top: 2px; }
+-.at-option[inert] { grid-template-rows: 0fr; opacity: 0; visibility: hidden; contain: inline-size; }
+-.at-option .at-item { width: 100%; }
+-@media (prefers-reduced-motion: no-preference) {
+-  html:not([data-calm]) .at-option {
+-    transition: grid-template-rows 245ms, margin-top 245ms, opacity 245ms, visibility 245ms;
+-    transition-timing-function: cubic-bezier(.22,.68,.28,1);
+-  }
+-}
++.at-menu { left: 8px; min-width: 300px; gap: 2px; padding: 8px; }
+ .at-item { display: grid !important; gap: 1px; text-align: left; border-radius: 12px !important; padding: 8px 12px !important; background: none !important; }
+ .at-item:hover, .at-item:focus-visible { background: var(--paper-2) !important; }
+ .at-item b { font-size: 14px; color: var(--accent); }
+diff --git b/src/screens/Draw.tsx a/src/screens/Draw.tsx
+index c52b75e..e34d094 100644
+--- b/src/screens/Draw.tsx
++++ a/src/screens/Draw.tsx
+@@ -1,5 +1,3 @@
+-import { useCallMotion } from '../anim/callMotion'
+-import { useAskPopup } from '../anim/askPopup'
+ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+ import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, getCommonBounds, newElementWith } from '@excalidraw/excalidraw'
+ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+@@ -274,11 +272,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
+   // Talking to Blob: speak, the words appear in the box, then Blob answers on the board and out loud.
+   const [micError, setMicError] = useState('')
+   const [calling, setCalling] = useState(!!firstCall) // talking with Blob out loud, on this board
+-  const stage = useCallMotion(motion.home, calling, busy || !empty)
+   const callingRef = useRef(calling)
+   callingRef.current = calling
+   const dict = useDictation(setQ, setMicError) // the mic: words go in the box; nothing is sent on a pause
+-  const askBack = useAskPopup<HTMLDivElement>(!!clarify && !busy)
+ 
+ 
+   // Excalidraw registers the font's pieces only when the board mounts, so text measured before that (the note
+@@ -374,7 +370,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
+     return 'Drawing it on the board now; it appears in a few seconds. Talk them through it briefly.'
+   }
+   const call = useBoardCall(calling, note.subjectId, boardText, drawFromCall, (why) => { setCalling(false); setMicError(why) })
+-  useLayoutEffect(() => {
++  useEffect(() => {
+     if (!calling) return
+     document.documentElement.dataset.call = '' // the side panel and tabs fold away; the board and the ask bar stay
+     if (firstCall) onFirstAskDone?.()
+@@ -469,7 +465,6 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
+   // in front of you counts (the timer pauses when you switch tabs), and the minutes go to the focus log.
+   const [focus, setFocus] = useState<{ planned: number; studied: number; away: number } | null>(null)
+   const [picking, setPicking] = useState(false)
+-  const plusMenu = useAskPopup<HTMLSpanElement>(picking && !dict.on)
+   const [customising, setCustomising] = useState(false)
+   const [ending, setEnding] = useState(false)
+   const [focusNote, setFocusNote] = useState('')
+@@ -663,8 +658,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
+       {/* A call: Blob jumps out of his seat at the top and talks with you in the middle of the board. No captions:
+           one word says what he is doing. While he draws he steps back up so the board is clear. */}
+       {calling && (
+-        <div ref={stage} className={`call-stage ${busy || !empty ? 'is-drawing' : ''}`} aria-live="polite">
+-          <span className="call-seat" aria-hidden />
++        <div className={`call-stage ${busy || !empty ? 'is-drawing' : ''}`} aria-live="polite">
++          <LiquidBlob mood={call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking'} size={220} expressive />
+           <p className="call-status">{call.state === 'connecting' ? `Calling ${blobName}...` : busy ? 'Drawing it on the board' : call.muted ? 'Mic off' : call.state === 'speaking' ? `${blobName} is talking` : 'Listening'}</p>
+         </div>
+       )}
+@@ -692,15 +687,12 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
+           if (calling) { call.send(q); setQ(''); return } // typed into the call: Blob answers out loud, and draws if it should
+           void ask(q)
+         }}>
+-          <span className="focus-pick plus-pick">
+-            <button type="button" className={`board-voice ${dict.on ? 'dict-cancel' : picking ? 'on' : ''}`}
+-              onClick={dict.on ? dict.cancel : () => setPicking(!picking)} aria-expanded={dict.on ? undefined : picking}
+-              aria-label={dict.on ? 'Cancel' : 'More'} title={dict.on ? 'Cancel' : 'Focus mode and sound'}>
+-              <svg className={dict.on ? 'plus-x' : undefined} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+-                strokeWidth={dict.on ? '1.8' : '1.9'} strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
++          {dict.on ? <button type="button" className="board-voice dict-cancel" onClick={dict.cancel} aria-label="Cancel" title="Cancel"><svg className="plus-x" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg></button> : <span className="focus-pick plus-pick">
++            <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="More" title="Focus mode and sound">
++              {I('M12 5v14M5 12h14')}
+             </button>
+-            {!dict.on && picking && (
+-              <span ref={plusMenu} className="plus-menu" role="menu">
++            {picking && (
++              <span className="plus-menu" role="menu">
+                 {!focus && <>
+                   <small>Focus on this board for</small>
+                   <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); setFocus({ planned: m, studied: 0, away: 0 }) }}>{m} min</button>)}</span>
+@@ -709,7 +701,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
+                 <button type="button" role="menuitemcheckbox" aria-checked={voice} className="plus-toggle" onClick={() => setVoice(!voice)}>Read answers aloud<span>{voice ? 'On' : 'Off'}</span></button>
+               </span>
+             )}
+-          </span>
++          </span>}
+           <AtMenu text={q} onPick={(i) => { if (i.id === 'learn') { setQ(''); openLearnTab() } else setQ(applyAt(q, i.fill)) }} />
+           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : dict.on ? '' : busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
+           {dict.on && <><Waveform levels={dict.levels} /><button type="button" className="board-voice dict-stop" onClick={dict.stop} aria-label="Pause listening" title="Pause: fix the words, then tap the mic to go on"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><rect x="6" y="5" width="4" height="14" rx="2" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="2" fill="currentColor" /></svg></button></>}
+@@ -734,7 +726,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
+               </button>}
+         </form>
+         {clarify && !busy && (
+-          <div ref={askBack} className="board-clarify" role="group" aria-label={clarify.question}>
++          <div className="board-clarify" role="group" aria-label={clarify.question}>
+             <p>{clarify.question}</p>
+             <div>{clarify.options.map((o) => <button key={o} type="button" onClick={() => { const c = clarify; setClarify(null); void ask(`I meant ${o}. ${c.original}`) }}>{o}</button>)}
+               <button type="button" className="board-clarify-other" onClick={() => { setClarify(null); (document.querySelector('.draw .composer input') as HTMLInputElement | null)?.focus() }}>Something else</button></div>
+diff --git b/src/screens/Home.tsx a/src/screens/Home.tsx
+index ea1a060..277d4f4 100644
+--- b/src/screens/Home.tsx
++++ a/src/screens/Home.tsx
+@@ -1,4 +1,3 @@
+-import { useAskPopup } from '../anim/askPopup'
+ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+ import { LiquidBlob } from '../anim/LiquidBlob'
+ import { MotionPaused } from '../anim/Gooey'
+@@ -7,7 +6,7 @@ import { AnimatedLogo } from '../anim/AnimatedLogo'
+ import { FileGlyph } from '../anim/FileGlyph'
+ import { flushSync } from 'react-dom'
+ import { profileBloom, type Bloom } from '../anim/profileBloom'
+-import { holdPosition, slidePage, slidePanel } from '../anim/startMotion'
++import { slidePage, slidePanel } from '../anim/startMotion'
+ import { changeSubject, fitBoard, openSource, openLearn } from '../anim/workspaceMotion'
+ import { tabDrag, menuOrigin, dismissMenu, changeSplit, openMerged } from '../anim/combineMotion'
+ import { accent } from '../lib/theme'
+@@ -251,7 +250,7 @@ export function Home() {
+     const card = document.querySelector<HTMLElement>(`[data-subject="${CSS.escape(sub.id)}"]`)
+     changeSubject(card, () => setSubId(null), true)
+   }
+-  const closeLearn = () => openLearn(() => { setLearn(false); setPlaying(null) }, true)
++  const closeLearn = () => { setLearn(false); setPlaying(null) }
+   const closeTab = (id: string) => {
+     if (pair?.includes(id)) setPair(null)
+     const rest = subTabs.filter((x) => x !== id)
+@@ -346,7 +345,7 @@ export function Home() {
+         >
+           <PanelShowIcon />
+         </button>
+-        <div onPointerDownCapture={holdPosition} className="tabs" role="tablist" aria-label="Open boards" {...tabDrag}
++        <div className="tabs" role="tablist" aria-label="Open boards" {...tabDrag}
+           onDragOver={(e) => { if (e.dataTransfer.types.includes('text/alar-tab')) e.preventDefault() }}
+           onDrop={(e) => { const id = e.dataTransfer.getData('text/alar-tab'); if (id) openNote(id) }}>
+           {learn && (
+@@ -436,7 +435,6 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
+   const [note, setNote] = useState('')
+   const toggleVoice = () => ((v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } })))(!voice)
+   const dict = useDictation(type, setMicError) // the mic: words go in the box; nothing is sent on a pause
+-  const plusMenu = useAskPopup<HTMLSpanElement>(picking && !dict.on)
+   return (
+     <div className="subject-home" ref={home} data-docked={docked || undefined}>
+       <div className="subject-brand" aria-hidden><AnimatedLogo size={22} play="still" /><span>alar</span></div>
+@@ -452,22 +450,19 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
+         if (pitch) { setNote(pitch); setText(''); return }
+         onAsk(text.trim()); setText('')
+       }}>
+-        <span className="focus-pick plus-pick">
+-          <button type="button" className={`board-voice ${dict.on ? 'dict-cancel' : picking ? 'on' : ''}`}
+-            onClick={dict.on ? dict.cancel : () => setPicking(!picking)} aria-expanded={dict.on ? undefined : picking}
+-            aria-label={dict.on ? 'Cancel' : 'More'} title={dict.on ? 'Cancel' : 'Focus mode and sound'}>
+-            <svg className={dict.on ? 'plus-x' : undefined} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+-              strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
++        {dict.on ? <button type="button" className="board-voice dict-cancel" onClick={dict.cancel} aria-label="Cancel" title="Cancel"><svg className="plus-x" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg></button> : <span className="focus-pick plus-pick">
++          <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="More" title="Focus mode and sound">
++            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
+           </button>
+-          {!dict.on && picking && (
+-            <span ref={plusMenu} className="plus-menu" role="menu">
++          {picking && (
++            <span className="plus-menu" role="menu">
+               <small>Focus on a new board for</small>
+               <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); onAsk(text.trim(), false, m) }}>{m} min</button>)}</span>
+               <button type="button" role="menuitem" className="plus-toggle plus-learn" onClick={() => { setPicking(false); openLearnTab() }}>Learn<span>Opens in a new tab</span></button>
+               <button type="button" role="menuitemcheckbox" aria-checked={voice} className="plus-toggle" onClick={toggleVoice}>Read answers aloud<span>{voice ? 'On' : 'Off'}</span></button>
+             </span>
+           )}
+-        </span>
++        </span>}
+         <span className="ask-seat" aria-hidden />
+         <AtMenu text={text} onPick={(i) => { if (i.id === 'learn') { type(''); openLearnTab() } else type(applyAt(text, i.fill)) }} />
+         <input autoFocus value={text} onChange={(e) => type(e.target.value)} onBlur={() => { if (!text.trim()) setDocked(false) }}
+diff --git b/src/screens/Onboarding.tsx a/src/screens/Onboarding.tsx
+index d6abf8a..a000bc4 100644
+--- b/src/screens/Onboarding.tsx
++++ a/src/screens/Onboarding.tsx
+@@ -1,4 +1,3 @@
+-import { holdPosition } from '../anim/startMotion'
+ import { useCallback, useRef, useState } from 'react'
+ import { LiquidBlob } from '../anim/LiquidBlob'
+ import { FileGlyph } from '../anim/FileGlyph'
+@@ -111,10 +110,10 @@ export function Onboarding() {
+   }
+   // Use sample subjects: Mathematics, Physics, Chemistry and Biology with their ready PDF notes and a few weeks of
+   // pretend study (tests, marks, study time, shaky ideas), so every widget and report has something to show.
+-  const useSamples = (event: React.MouseEvent<HTMLButtonElement>) => {
++  const useSamples = () => {
+     if (busy || filingNow) return
+     cue('tap')
+-    filing.remember(event.currentTarget)
++    filing.remember()
+     setFilingNow(true)
+     setState(() => withSamples(sampleState(Date.now()), saved, mine))
+     filing.fileInto(['math', 'phy', 'chem', 'bio']) // the same filing animation as a dropped file, then on to the last page
+@@ -166,7 +165,7 @@ export function Onboarding() {
+           {opening ? <Birth onEnd={arrive} /> :
+             <LiquidBlob expressive look={look} mood={busy ? 'thinking' : step === 'name' && name.trim() ? 'happy' : 'idle'} size={320} />}
+         </div>
+-        <form onPointerDownCapture={holdPosition} key={step} className={`onb-form onb-screen-${step}`} inert={opening}
++        <form key={step} className={`onb-form onb-screen-${step}`} inert={opening}
+           onSubmit={e => { e.preventDefault(); next() }}>
+           {step === 'hello' && <h1 tabIndex={-1}>Hi. I help you study.</h1>}
+ 
+diff --git b/src/screens/SubjectPage.tsx a/src/screens/SubjectPage.tsx
+index e66ba39..c77751f 100644
+--- b/src/screens/SubjectPage.tsx
++++ a/src/screens/SubjectPage.tsx
+@@ -1,6 +1,6 @@
+-import { holdPosition } from '../anim/startMotion'
+ import { useEffect, useRef, useState } from 'react'
+ import { reduced } from '../anim/motion'
++import { fold } from '../anim/startMotion'
+ import { nod } from '../anim/blobGestures'
+ import { tickTask } from '../anim/taskInk'
+ import { FileGlyph } from '../anim/FileGlyph'
+@@ -170,7 +170,6 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen,
+   const allNotes = s.sources.filter((x) => x.subjectId === subjectId)
+   const files = allNotes.filter((x) => x.kind !== 'text' || !!x.original)
+   const openNote = open ? allNotes.find((x) => x.id === open) : undefined
+-  const filesVisible = showSources || (!!openNote && files.includes(openNote) && !openNote.chapter)
+   const openGroupKey = openNote ? (openNote.chapter ?? OTHER_CHAPTER_KEY) : null
+ 
+   if (!sub) return null
+@@ -185,11 +184,15 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen,
+     })
+   }
+ 
+-  const toggleChapter = (key: string) => updateFolded((next) => {
+-    if (next.has(key)) next.delete(key)
+-    else next.add(key)
+-    return true
+-  })
++  const toggleChapter = (button: HTMLButtonElement, key: string, _open: boolean) => { // the chapter holding the open note folds too
++    const change = () => updateFolded((next) => {
++      if (next.has(key)) next.delete(key)
++      else next.add(key)
++      return true
++    })
++    if (query) return change()
++    fold(button.closest('.src-group')!, folded.has(key), change)
++  }
+ 
+   const unfoldChapter = (key: string) => {
+     updateFolded((next) => next.delete(key))
+@@ -239,7 +242,7 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen,
+     .sort((a, b) => Number(a.done) - Number(b.done) || a.due - b.due)
+ 
+   return (
+-    <nav onPointerDownCapture={holdPosition} className={`ws-side ${panelOpen ? '' : 'is-closed'}`} style={{ ['--subj' as string]: accent(sub.color) } as React.CSSProperties} aria-label={`${sub.name} sources`} inert={!panelOpen}>
++    <nav className={`ws-side ${panelOpen ? '' : 'is-closed'}`} style={{ ['--subj' as string]: accent(sub.color) } as React.CSSProperties} aria-label={`${sub.name} sources`} inert={!panelOpen}>
+       <div className="ws-side-top">
+         <button type="button" className="ws-back" onClick={onBack}>‹ My subjects</button>
+         {onHide && (
+@@ -279,17 +282,16 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen,
+       </div>
+ 
+       {/* Sources open right under the Sources line and push Learn down. They are only the files Blob reads (PDFs, photos, uploaded text), not the notes and chats you make. */}
+-      <div className="src-drawer" inert={!filesVisible}>
+-        <div className="src-clip">
+-          <div className="src-files" aria-label="Sources">
+-            {files.map(row)}
+-            {!files.length && <div className="src-group-empty">No files yet. Add a PDF, photo or text file for Blob to read.</div>}
+-            <button type="button" className="src-add-file" onClick={() => fileRef.current?.click()} title="Add a PDF, photo or text file">
+-              <PlusIcon size={14} /><span>Add a file</span>
+-            </button>
+-          </div>
++      {(showSources || (!!openNote && files.includes(openNote) && !openNote.chapter)) && (
++        <div className="src-files" aria-label="Sources">
++          {files.map(row)}
++          {!files.length && <div className="src-group-empty">No files yet. Add a PDF, photo or text file for Blob to read.</div>}
++          <button type="button" className="src-add-file" onClick={() => fileRef.current?.click()} title="Add a PDF, photo or text file">
++            <PlusIcon size={14} /><span>Add a file</span>
++          </button>
+         </div>
+-      </div>
++      )}
++
+ 
+       <input
+         ref={fileRef}
+@@ -328,14 +330,14 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen,
+                     className="src-group-toggle"
+                     aria-expanded={!isFolded}
+                     title={isFolded ? `Unfold ${group.name}` : `Fold ${group.name}`}
+-                    onClick={() => toggleChapter(group.name)}
++                    onClick={e => toggleChapter(e.currentTarget, group.name, locked)}
+                   >
+                     <ChevronIcon />
+                     {markOf(group.name)}
+                     <span className="src-group-name">{shortChapterName(group.name)}</span>
+                     {locked && <span className="src-group-num">Chapter {numberOf(group.name)}</span>}
+-                    {group.items.length > 0 && (
+-                      <span className="src-group-count" aria-hidden={!isFolded || undefined} aria-label={`${group.items.length} note${group.items.length === 1 ? '' : 's'}`}>
++                    {isFolded && group.items.length > 0 && (
++                      <span className="src-group-count" aria-label={`${group.items.length} note${group.items.length === 1 ? '' : 's'}`}>
+                         {group.items.length}
+                       </span>
+                     )}
+@@ -386,13 +388,15 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen,
+                   className="src-group-toggle"
+                   aria-expanded={!otherFolded}
+                   title={otherFolded ? 'Unfold Other notes' : 'Fold Other notes'}
+-                  onClick={() => toggleChapter(OTHER_CHAPTER_KEY)}
++                  onClick={e => toggleChapter(e.currentTarget, OTHER_CHAPTER_KEY, otherLocked)}
+                 >
+                   <ChevronIcon />
+                   <span className="src-group-name">Other notes</span>
+-                  <span className="src-group-count" aria-hidden={!otherFolded || undefined} aria-label={`${otherNotes.length} note${otherNotes.length === 1 ? '' : 's'}`}>
+-                    {otherNotes.length}
+-                  </span>
++                  {otherFolded && (
++                    <span className="src-group-count" aria-label={`${otherNotes.length} note${otherNotes.length === 1 ? '' : 's'}`}>
++                      {otherNotes.length}
++                    </span>
++                  )}
+                 </button>
+               </h3>
+             </div>
+@@ -515,7 +519,7 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
+   const rawUnits: (string | undefined)[] = [...chapters, ...(loose || !chapters.length ? [undefined] : [])]
+   const orderedUnits = sortLearnUnits(rawUnits, s.tasks, subjectId)
+   return (
+-    <div onPointerDownCapture={holdPosition} className="learn" style={{ ['--unit' as string]: accent(sub.color) } as React.CSSProperties}>
++    <div className="learn" style={{ ['--unit' as string]: accent(sub.color) } as React.CSSProperties}>
+       {orderedUnits.map(({ chapter: c, unitNumber, urgentTest }, i) => {
+         const done = getJourney(s, subjectId, c).levels.filter((l) => l.done).length
+         return (
+diff --git b/src/styles/onboarding.css a/src/styles/onboarding.css
+index ad387d5..8deaa19 100644
+--- b/src/styles/onboarding.css
++++ a/src/styles/onboarding.css
+@@ -280,10 +280,7 @@ html[data-calm] .onb, html[data-calm] .onb-back { animation: onb-fade 155ms back
+ .onb-how li:last-child { font-size: inherit; color: inherit; } /* the AI note moved under Start studying; every line is equal now */
+ .onb-ask { margin: 22px 0 10px; font-size: 16px; font-weight: 500; color: #555; text-align: center; }
+ .onb-levels { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+-.onb-levels button { border: 1.5px solid var(--accent); border-radius: 999px; padding: 10px 18px; background: #fff; color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
++.onb-levels button { border: 1.5px solid var(--accent); border-radius: 999px; padding: 10px 18px; background: #fff; color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: transform 150ms ease; }
+ .onb-levels button.on { background: var(--accent); color: #fff; }
+-@media (prefers-reduced-motion: no-preference) {
+-  html:not([data-calm]) .onb-levels button.on { animation: level-pick 245ms cubic-bezier(.22,.68,.28,1); }
+-}
+-@keyframes level-pick { from { scale: .95; } to { scale: 1; } }
++.onb-levels button:active { transform: scale(0.97); }
+ .onb-levels { margin-bottom: 18px; }
+diff --git b/src/styles/sources.css a/src/styles/sources.css
+index 675270d..b0a3930 100644
+--- b/src/styles/sources.css
++++ a/src/styles/sources.css
+@@ -436,8 +436,6 @@
+ 
+ .src-group-count {
+   flex: none;
+-  overflow: clip;
+-  interpolate-size: allow-keywords;
+   font-size: 11.5px;
+   font-weight: 600;
+   font-variant-numeric: tabular-nums;
+@@ -447,21 +445,6 @@
+   color: var(--ink-2);
+ }
+ 
+-/* Let the chapter number slide over with the count, including on reversal. */
+-.src-group-count[aria-hidden] {
+-  visibility: hidden;
+-  width: 0;
+-  padding-inline: 0;
+-  margin-left: -7px;
+-  opacity: 0;
+-}
+-@media (prefers-reduced-motion: no-preference) {
+-  html:not([data-calm]) .src-group-count {
+-    transition: width 265ms, padding-inline 265ms, margin-left 265ms, opacity 265ms, visibility 265ms;
+-    transition-timing-function: cubic-bezier(.22,.68,.28,1);
+-  }
+-}
+-
+ .src-group-other .src-group-title {
+   color: var(--ink-2);
+ }
+@@ -486,38 +469,18 @@
+   color: var(--accent-strong);
+ }
+ 
+-/* Keep each fold in flow. The browser can reverse a partial fold even
+-   while another chapter is moving, without translating the whole rail. */
+-.src-drawer, .src-group-body {
+-  overflow: clip;
+-  transition-property: none;
+-  display: grid;
+-  grid-template-rows: 1fr;
+-  flex: none;
+-  overflow-anchor: none;
+-}
+-.src-clip { min-height: 0; }
+-.src-drawer[inert], .src-group-body[inert] {
+-  grid-template-rows: 0fr;
+-  opacity: 0;
+-  visibility: hidden;
+-}
+-.src-drawer[inert] { margin-bottom: -8px; } /* cancel its rail gap */
+-@media (prefers-reduced-motion: no-preference) {
+-  html:not([data-calm]) :is(.src-drawer, .src-group-body) {
+-    transition: grid-template-rows 265ms, margin-bottom 265ms, opacity 265ms, visibility 265ms;
+-    transition-timing-function: cubic-bezier(.22,.68,.28,1);
+-  }
+-  html:not([data-calm]) .src-drawer { transition-duration: 350ms; }
++.src-group.is-folded:not([data-folding]) .src-group-body {
++  display: none;
+ }
+ 
+ .src-group-items {
++  overflow: hidden;
+   min-height: 0;
+   display: flex;
+   flex-direction: column;
+   gap: 2px;
++  padding-top: 2px;
+ }
+-.src-group-items > :first-child { margin-top: 2px; }
+ 
+ .src-group .sb-row {
+   padding: 8px 10px;
+@@ -1067,6 +1030,15 @@ html[data-dark] .note-sub { filter: brightness(1.7); }
+ /* Sources panel: only the files Blob reads, opened from the Sources line. */
+ .src-files { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px; padding: 6px; border-radius: 16px; background: rgb(0 0 0 / 0.035); }
+ html[data-dark] .src-files { background: rgb(255 255 255 / 0.05); }
++/* The Sources panel unfolds from the Sources line */
++.src-files { transform-origin: top center; animation: src-files-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
++.src-files > * { animation: src-file-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
++.src-files > :nth-child(2) { animation-delay: 30ms; } .src-files > :nth-child(3) { animation-delay: 60ms; } .src-files > :nth-child(4) { animation-delay: 90ms; } .src-files > :nth-child(n+5) { animation-delay: 120ms; }
++@keyframes src-files-in { from { opacity: 0; transform: scaleY(0.92); } }
++@keyframes src-file-in { from { opacity: 0; transform: translateY(-6px); } }
++@media (prefers-reduced-motion: reduce) { .src-files, .src-files > * { animation: none; } }
++html[data-calm] .src-files, html[data-calm] .src-files > * { animation: none; }
++
+ /* Learn before it starts: Blob, one line, one button */
+ .learn-start { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 70vh; text-align: center; padding: 24px; }
+ .learn-start h2 { margin: 8px 0 0; font-size: clamp(24px, 2vw + 10px, 34px); font-weight: 500; letter-spacing: -0.04em; max-width: 22ch; text-wrap: balance; }
+diff --git b/src/widgets/Widgets.tsx a/src/widgets/Widgets.tsx
+index 3952e75..0c29d35 100644
+--- b/src/widgets/Widgets.tsx
++++ a/src/widgets/Widgets.tsx
+@@ -1,4 +1,3 @@
+-import { holdPosition } from '../anim/startMotion'
+ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+ import { tickTask } from '../anim/taskInk'
+ import { arrive, rearrange } from './widgetMotion'
+@@ -657,7 +656,7 @@ export function Widgets() {
+         : 'widgets-grid'
+ 
+   return (
+-    <section onPointerDownCapture={holdPosition} ref={rowRef} className="widgets" aria-label="Widgets">
++    <section ref={rowRef} className="widgets" aria-label="Widgets">
+       <div className="widgets-bar">
+         <h2 className="widgets-heading">At a glance</h2>
+         <div className="widgets-picker-wrap" ref={pickerWrapRef}>
+diff --git b/src/widgets/widgetMotion.ts a/src/widgets/widgetMotion.ts
+index 40e12f8..e0c5bfc 100644
+--- b/src/widgets/widgetMotion.ts
++++ a/src/widgets/widgetMotion.ts
+@@ -1,5 +1,5 @@
+ import { flushSync } from 'react-dom'
+-import { ease, move, still } from '../anim/startMotion'
++import { move, still } from '../anim/startMotion'
+ 
+ const cards = (row: HTMLElement) => Array.from(row.querySelectorAll<HTMLElement>('.widgets-grid > .widget-card'))
+ 
+@@ -49,7 +49,6 @@ export function rearrange(row: HTMLElement, change: () => void, picker?: HTMLEle
+   if (still()) return flushSync(change)
+   const source = picker?.getBoundingClientRect()
+   const before = new Map(cards(row).map(el => [el, el.getBoundingClientRect()]))
+-  const wide = new Set(row.querySelectorAll('.widget-card.is-wide'))
+   const held = row.querySelector('.is-dragging')
+   row.querySelector('.widgets-grid')?.getAnimations().forEach(a => a.cancel())
+   for (const el of before.keys()) {
+@@ -63,19 +62,11 @@ export function rearrange(row: HTMLElement, change: () => void, picker?: HTMLEle
+   const after = new Map(cards(row).map(el => [el, el.getBoundingClientRect()]))
+   const delay = before.size > after.size ? 100 : 0
+   const grid = row.querySelector('.widgets-grid')
+-  const resized = Array.from(after.keys()).find(el => before.has(el) && wide.has(el) !== el.classList.contains('is-wide'))
+-  // A wrapping card crosses the width of the row. Clear that row before
+-  // sliding across, and follow the same route backwards when shrinking.
+-  const wraps = resized && Array.from(after).some(([el, rect]) => {
+-    const old = before.get(el)
+-    return old && Math.abs(old.top - rect.top) > rect.height / 2
+-  })
+-  const duration = wraps ? 395 : resized ? 300 : 245
+-  if (grid && (resized || Array.from(after).some(([el, rect]) => before.has(el) && before.get(el)!.height !== rect.height))) {
++  if (grid && Array.from(after).some(([el, rect]) => before.has(el) && before.get(el)!.height !== rect.height)) {
+     // A tall card moving between rows must not push the next row twice:
+     // the translations below already account for the change in row height.
+     const tracks = { gridTemplateRows: getComputedStyle(grid).gridTemplateRows }
+-    move(grid, [tracks, tracks], duration, delay)
++    move(grid, [tracks, tracks], 245, delay)
+   }
+   const empty = row.querySelector('.widgets-none')
+   if (empty) move(empty, [{ opacity: 0 }, { opacity: 1 }], 150, delay)
+@@ -101,11 +92,6 @@ export function rearrange(row: HTMLElement, change: () => void, picker?: HTMLEle
+   for (const [el, rect] of after) {
+     if (el.classList.contains('is-dragging')) continue
+     const old = before.get(el)
+-    if (el === resized) {
+-      // Even in a single-column layout the arrows should acknowledge the tap.
+-      const arrows = el.querySelector('.widget-size svg')
+-      if (arrows) move(arrows, [{ transform: 'scale(.55)' }, { transform: 'none' }], 245)
+-    }
+     const from = old ?? source
+     if (!from || !rect.width || !rect.height) continue
+     const dx = (from.left - rect.left) * unit
+@@ -122,18 +108,11 @@ export function rearrange(row: HTMLElement, change: () => void, picker?: HTMLEle
+       const transform = `${translate} scale(${from.width / rect.width},${from.height / rect.height})`
+       move(el, [{ transform, zIndex: 10 }, { transform: 'none', zIndex: 10 }], 300, 0, 'cubic-bezier(.2,.78,.3,1.14)')
+     } else if (dx || dy || from.width !== rect.width || from.height !== rect.height) {
+-      // Match the drop glide for a resize. Clip reflowing contents to the
+-      // moving frame while Grid already holds the final row measurements.
+-      const frame = resized ? { overflow: 'clip' } : {}
+-      const start = { ...frame, transform: translate, width: from.width * unit + 'px', height: from.height * unit + 'px' }
+-      const end = { ...frame, transform: 'none', width: rect.width * unit + 'px', height: rect.height * unit + 'px' }
+-      if (wraps && resized) {
+-        const growing = !wide.has(resized)
+-        const turn = growing
+-          ? { ...start, transform: `translateX(${dx}px)`, height: end.height }
+-          : { ...end, transform: `translateY(${dy}px)`, height: start.height }
+-        move(el, [{ ...start, easing: ease }, { ...turn, easing: ease, offset: growing ? .38 : .62 }, end], duration, 0, 'linear')
+-      } else move(el, [start, end], duration, delay)
++      // Resize the frame, not the print, when switching column counts.
++      move(el, [
++        { transform: translate, width: from.width * unit + 'px', height: from.height * unit + 'px' },
++        { transform: 'none', width: rect.width * unit + 'px', height: rect.height * unit + 'px' },
++      ], 245, delay)
+     }
+   }
+ }

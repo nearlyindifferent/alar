@@ -280,7 +280,10 @@ html[data-calm] .onb, html[data-calm] .onb-back { animation: onb-fade 155ms back
 .onb-how li:last-child { font-size: inherit; color: inherit; } /* the AI note moved under Start studying; every line is equal now */
 .onb-ask { margin: 22px 0 10px; font-size: 16px; font-weight: 500; color: #555; text-align: center; }
 .onb-levels { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.onb-levels button { border: 1.5px solid var(--accent); border-radius: 999px; padding: 10px 18px; background: #fff; color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: transform 150ms ease; }
+.onb-levels button { border: 1.5px solid var(--accent); border-radius: 999px; padding: 10px 18px; background: #fff; color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .onb-levels button.on { background: var(--accent); color: #fff; }
-.onb-levels button:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm]) .onb-levels button.on { animation: level-pick 245ms cubic-bezier(.22,.68,.28,1); }
+}
+@keyframes level-pick { from { scale: .95; } to { scale: 1; } }
 .onb-levels { margin-bottom: 18px; }

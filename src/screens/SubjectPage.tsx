@@ -1,6 +1,6 @@
+import { holdPosition } from '../anim/startMotion'
 import { useEffect, useRef, useState } from 'react'
 import { reduced } from '../anim/motion'
-import { fold } from '../anim/startMotion'
 import { nod } from '../anim/blobGestures'
 import { tickTask } from '../anim/taskInk'
 import { FileGlyph } from '../anim/FileGlyph'
@@ -170,6 +170,7 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
   const allNotes = s.sources.filter((x) => x.subjectId === subjectId)
   const files = allNotes.filter((x) => x.kind !== 'text' || !!x.original)
   const openNote = open ? allNotes.find((x) => x.id === open) : undefined
+  const filesVisible = showSources || (!!openNote && files.includes(openNote) && !openNote.chapter)
   const openGroupKey = openNote ? (openNote.chapter ?? OTHER_CHAPTER_KEY) : null
 
   if (!sub) return null
@@ -184,15 +185,11 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
     })
   }
 
-  const toggleChapter = (button: HTMLButtonElement, key: string, _open: boolean) => { // the chapter holding the open note folds too
-    const change = () => updateFolded((next) => {
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return true
-    })
-    if (query) return change()
-    fold(button.closest('.src-group')!, folded.has(key), change)
-  }
+  const toggleChapter = (key: string) => updateFolded((next) => {
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    return true
+  })
 
   const unfoldChapter = (key: string) => {
     updateFolded((next) => next.delete(key))
@@ -242,7 +239,7 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
     .sort((a, b) => Number(a.done) - Number(b.done) || a.due - b.due)
 
   return (
-    <nav className={`ws-side ${panelOpen ? '' : 'is-closed'}`} style={{ ['--subj' as string]: accent(sub.color) } as React.CSSProperties} aria-label={`${sub.name} sources`} inert={!panelOpen}>
+    <nav onPointerDownCapture={holdPosition} className={`ws-side ${panelOpen ? '' : 'is-closed'}`} style={{ ['--subj' as string]: accent(sub.color) } as React.CSSProperties} aria-label={`${sub.name} sources`} inert={!panelOpen}>
       <div className="ws-side-top">
         <button type="button" className="ws-back" onClick={onBack}>‹ My subjects</button>
         {onHide && (
@@ -282,16 +279,17 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
       </div>
 
       {/* Sources open right under the Sources line and push Learn down. They are only the files Blob reads (PDFs, photos, uploaded text), not the notes and chats you make. */}
-      {(showSources || (!!openNote && files.includes(openNote) && !openNote.chapter)) && (
-        <div className="src-files" aria-label="Sources">
-          {files.map(row)}
-          {!files.length && <div className="src-group-empty">No files yet. Add a PDF, photo or text file for Blob to read.</div>}
-          <button type="button" className="src-add-file" onClick={() => fileRef.current?.click()} title="Add a PDF, photo or text file">
-            <PlusIcon size={14} /><span>Add a file</span>
-          </button>
+      <div className="src-drawer" inert={!filesVisible}>
+        <div className="src-clip">
+          <div className="src-files" aria-label="Sources">
+            {files.map(row)}
+            {!files.length && <div className="src-group-empty">No files yet. Add a PDF, photo or text file for Blob to read.</div>}
+            <button type="button" className="src-add-file" onClick={() => fileRef.current?.click()} title="Add a PDF, photo or text file">
+              <PlusIcon size={14} /><span>Add a file</span>
+            </button>
+          </div>
         </div>
-      )}
-
+      </div>
 
       <input
         ref={fileRef}
@@ -330,14 +328,14 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
                     className="src-group-toggle"
                     aria-expanded={!isFolded}
                     title={isFolded ? `Unfold ${group.name}` : `Fold ${group.name}`}
-                    onClick={e => toggleChapter(e.currentTarget, group.name, locked)}
+                    onClick={() => toggleChapter(group.name)}
                   >
                     <ChevronIcon />
                     {markOf(group.name)}
                     <span className="src-group-name">{shortChapterName(group.name)}</span>
                     {locked && <span className="src-group-num">Chapter {numberOf(group.name)}</span>}
-                    {isFolded && group.items.length > 0 && (
-                      <span className="src-group-count" aria-label={`${group.items.length} note${group.items.length === 1 ? '' : 's'}`}>
+                    {group.items.length > 0 && (
+                      <span className="src-group-count" aria-hidden={!isFolded || undefined} aria-label={`${group.items.length} note${group.items.length === 1 ? '' : 's'}`}>
                         {group.items.length}
                       </span>
                     )}
@@ -388,15 +386,13 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
                   className="src-group-toggle"
                   aria-expanded={!otherFolded}
                   title={otherFolded ? 'Unfold Other notes' : 'Fold Other notes'}
-                  onClick={e => toggleChapter(e.currentTarget, OTHER_CHAPTER_KEY, otherLocked)}
+                  onClick={() => toggleChapter(OTHER_CHAPTER_KEY)}
                 >
                   <ChevronIcon />
                   <span className="src-group-name">Other notes</span>
-                  {otherFolded && (
-                    <span className="src-group-count" aria-label={`${otherNotes.length} note${otherNotes.length === 1 ? '' : 's'}`}>
-                      {otherNotes.length}
-                    </span>
-                  )}
+                  <span className="src-group-count" aria-hidden={!otherFolded || undefined} aria-label={`${otherNotes.length} note${otherNotes.length === 1 ? '' : 's'}`}>
+                    {otherNotes.length}
+                  </span>
                 </button>
               </h3>
             </div>
@@ -519,7 +515,7 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
   const rawUnits: (string | undefined)[] = [...chapters, ...(loose || !chapters.length ? [undefined] : [])]
   const orderedUnits = sortLearnUnits(rawUnits, s.tasks, subjectId)
   return (
-    <div className="learn" style={{ ['--unit' as string]: accent(sub.color) } as React.CSSProperties}>
+    <div onPointerDownCapture={holdPosition} className="learn" style={{ ['--unit' as string]: accent(sub.color) } as React.CSSProperties}>
       {orderedUnits.map(({ chapter: c, unitNumber, urgentTest }, i) => {
         const done = getJourney(s, subjectId, c).levels.filter((l) => l.done).length
         return (

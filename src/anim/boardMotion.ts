@@ -83,7 +83,8 @@ export function useBoardMotion() {
     if (reduced() || !home.current) return
     home.current.firstElementChild?.getAnimations({ subtree: true }).forEach(a => a.cancel())
     flight.current = { api, x, y, start: performance.now() }
-    wake.current()
+    // During calls the stage owns Blob, but the pen still writes line by line.
+    if (!home.current.closest('.draw')?.querySelector('.call-stage')) wake.current()
   }
 
   function finish(instant = false) {

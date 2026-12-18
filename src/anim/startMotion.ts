@@ -3,7 +3,7 @@ import { reduced } from './motion'
 import { nod } from './blobGestures'
 
 export const still = () => document.hidden || reduced() || !Element.prototype.animate
-const ease = 'cubic-bezier(.22,.68,.28,1)'
+export const ease = 'cubic-bezier(.22,.68,.28,1)'
 const active = new Set<Animation>()
 let unwatch: () => void
 
@@ -33,6 +33,25 @@ export function move(el: Element, frames: Keyframe[], duration = 270, delay = 0,
   a.addEventListener('finish', remove)
   a.addEventListener('cancel', remove)
   return a
+}
+
+// Keep a moving target under a held pointer. Don't capture it or defer the
+// action. A drag or a second fold may cancel these animations before release.
+export function holdPosition({ currentTarget, pointerId }: React.PointerEvent<HTMLElement>) {
+  if (still()) return
+  const running = currentTarget.getAnimations({ subtree: true }).filter(a =>
+    a.playState === 'running' && (!(a instanceof CSSTransition) || /^(grid-template-rows|margin|width|padding|visibility|opacity)/.test(a.transitionProperty)))
+  if (!running.length) return
+  running.forEach(a => a.pause())
+  const events = new AbortController()
+  const resume = (e: Event) => {
+    if (e instanceof PointerEvent && e.pointerId !== pointerId) return
+    events.abort()
+    for (const a of running) if (a.playState === 'paused') a.play()
+  }
+  window.addEventListener('pointerup', resume, { signal: events.signal, capture: true })
+  window.addEventListener('pointercancel', resume, { signal: events.signal, capture: true })
+  window.addEventListener('blur', resume, { signal: events.signal })
 }
 
 export function slidePage(shell: HTMLElement, direction: number, change: () => void) {
@@ -115,16 +134,14 @@ export function fold(box: HTMLElement, open: boolean, change: () => void, onFold
     if (!open) onFolded?.()
     return
   }
-  const chapter = box.classList.contains('src-group')
   if (!open) box.dataset.folding = ''
   flushSync(change)
   const body = box.lastElementChild as HTMLElement
   const distance = body.offsetHeight + parseFloat(getComputedStyle(body).marginTop)
   const following: Element[] = []
   for (let el = box.nextElementSibling; el; el = el.nextElementSibling) following.push(el)
-  if (chapter && box.parentElement?.nextElementSibling) following.push(box.parentElement.nextElementSibling)
-  const radius = chapter ? 18 : 20
-  const duration = chapter ? 265 : 350
+  const radius = 20
+  const duration = 350
   const start = distance * (open ? progress ?? 1 : 1 - (progress ?? 1))
   const end = open ? 0 : distance
   const clip = (v: number) => ({ clipPath: `inset(0 0 ${v}px round ${radius}px)` })
