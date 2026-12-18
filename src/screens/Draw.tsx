@@ -1,3 +1,5 @@
+import { AskInput } from '../components/AskInput'
+import { FocusTimer } from '../components/FocusTimer'
 import { useCallMotion } from '../anim/callMotion'
 import { move, still } from '../anim/startMotion'
 import { useAskPopup } from '../anim/askPopup'
@@ -844,7 +846,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
               <span ref={plusMenu} className="plus-menu" role="menu">
                 {!focus && <>
                   <small>Focus on this board for</small>
-                  <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); setFocus({ planned: m, studied: 0, away: 0 }) }}>{m} min</button>)}</span>
+                  <FocusTimer onStart={m => { setPicking(false); setFocus({ planned: m, studied: 0, away: 0 }) }} />
                 </>}
                 <button type="button" role="menuitem" className="plus-toggle plus-learn" onClick={() => { setPicking(false); openLearnTab() }}>Learn<span>Opens in a new tab</span></button>
                 <button type="button" role="menuitem" className="plus-toggle" onClick={() => { setPicking(false); void makeNotes() }}>Make notes from this board<span>New page</span></button>
@@ -854,7 +856,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           </span>
           <AtMenu text={q} onPick={(i) => { if (i.id === 'learn') { setQ(''); openLearnTab() } else { setAtItem(i); setQ(applyAt(q, '')) } }} />
           {atItem && <AtToken item={atItem} onRemove={() => setAtItem(null)} />}
-          <input value={q} onKeyDown={(e) => { if (e.key === 'Backspace' && !q && atItem) setAtItem(null) }} onChange={(e) => setQ(e.target.value)} placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : dict.on ? '' : busy ? `${blobName} is ${waited < 3 ? 'reading your question' : waited < 8 ? 'looking through your notes' : waited < 14 ? 'working it out' : waited < 20 ? 'drawing it for you' : 'nearly done'}...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
+          <AskInput board subject={subjectName} blob={blobName} suggest={!calling && !dict.on && !busy && !picked && !atItem && !pill} onValue={setQ}
+            value={q} onKeyDown={(e) => { if (e.key === 'Backspace' && !q && atItem) setAtItem(null) }}
+            placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : dict.on ? '' : busy ? `${blobName} is ${waited < 3 ? 'reading your question' : waited < 8 ? 'looking through your notes' : waited < 14 ? 'working it out' : waited < 20 ? 'drawing it for you' : 'nearly done'}...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
           {dict.on && <><Waveform levels={dict.levels} /><button type="button" className="board-voice dict-stop" onClick={dict.stop} aria-label="Pause listening" title="Pause: fix the words, then tap the mic to go on"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><rect x="6" y="5" width="4" height="14" rx="2" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="2" fill="currentColor" /></svg></button></>}
           {canListen && !calling && !dict.on && (
             <button type="button" className="board-voice board-mic" onClick={() => { setMicError(''); dict.start(q) }} disabled={busy} aria-label={`Talk to ${blobName}`} title={`Talk to ${blobName}`}>
