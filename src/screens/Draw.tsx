@@ -23,6 +23,7 @@ import { useDictation, Waveform } from '../components/Dictation'
 import { ArrowUp } from '../components/icons'
 import { useBoardCall } from '../components/BoardCall'
 import { pitchCommand } from '../lib/live'
+import { BlobSettings } from './BlobSettings'
 import type { Source } from '../lib/types'
 
 type El = { id: string; type: string; text?: string; x: number; y: number; width: number; height: number; isDeleted?: boolean }
@@ -462,6 +463,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   // in front of you counts (the timer pauses when you switch tabs), and the minutes go to the focus log.
   const [focus, setFocus] = useState<{ planned: number; studied: number; away: number } | null>(null)
   const [picking, setPicking] = useState(false)
+  const [customising, setCustomising] = useState(false)
   const [ending, setEnding] = useState(false)
   const [focusNote, setFocusNote] = useState('')
   const focusRef = useRef(focus)
@@ -556,6 +558,12 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       />
 
       <div className="board-ink" aria-hidden ref={motion.layer} />
+      {/* Blob lives at the top of the board with his name; he flies out from here to write. Tap him to customise. */}
+      <button type="button" className="board-top-blob" onClick={() => setCustomising(true)} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
+        <span className="board-blob" ref={motion.home}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={64} compact expressive longQuestion={q.length >= 72} /></span>
+        <span className="board-top-name">{blobName}</span>
+      </button>
+      {customising && <BlobSettings onClose={() => setCustomising(false)} />}
       {locks.map(({ id, locked, x, y, compact }) => (
         <button type="button" className={compact ? 'quiz-lock compact' : 'quiz-lock'} key={id} style={{ left: x, top: y }} onClick={() => toggleQuiz(id)}>
           {I(locked ? 'M7 10V7a5 5 0 0110 0v3M5 10h14v11H5zM12 15v2' : 'M7 10V7a5 5 0 0110 0M5 10h14v11H5zM12 15v2')}
@@ -622,7 +630,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
               aria-label={label} title={label}>{icon}</button>
           ))}
         </div>
-        <button className="toolbox-btn" onClick={() => { setTools(!tools); if (tools) api.current?.setActiveTool({ type: 'selection' }) }} aria-label={tools ? 'Close tools' : 'Draw and write'} aria-expanded={tools} title={tools ? 'Close tools' : 'Draw and write'}>
+        <button className="toolbox-btn" onClick={() => setTools(!tools)} /* closing the toolbox keeps the tool you picked */ aria-label={tools ? 'Close tools' : 'Draw and write'} aria-expanded={tools} title={tools ? 'Close tools' : 'Draw and write'}>
           {tools ? I('M6 6l12 12M18 6L6 18') : I('M11 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5M17.5 3.5l3 3L12 15H9v-3z')}
         </button>
       </div>
@@ -675,7 +683,6 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           if (calling) { call.send(q); setQ(''); return } // typed into the call: Blob answers out loud, and draws if it should
           void ask(q)
         }}>
-          <span className="board-blob" ref={motion.home}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={44} compact expressive longQuestion={q.length >= 72} /></span>
           {dict.on ? <button type="button" className="board-voice dict-cancel" onClick={dict.cancel} aria-label="Cancel" title="Cancel"><svg className="plus-x" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg></button> : <span className="focus-pick plus-pick">
             <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="More" title="Focus mode and sound">
               {I('M12 5v14M5 12h14')}

@@ -105,3 +105,10 @@
   .board-chips > :nth-child(3) { animation-delay: 180ms; }
   .board-chips > :nth-child(4) { animation-delay: 240ms; }
 }
+
+/* Blob at the top of the board: centred, his name in a pill under him (like a chat avatar), not beside the ask bar */
+.board-top-blob { position: absolute; top: 12px; left: 50%; translate: -50% 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none; padding: 4px 10px; cursor: pointer; border-radius: 18px; transition: transform 160ms ease; }
+.board-top-blob:hover { transform: translateY(-2px); }
+.board-top-blob .board-blob { pointer-events: none; }
+.board-top-name { font-size: 13px; font-weight: 600; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; }
+html[data-call] .board-top-blob { display: none; } /* during a call Blob is the big one */

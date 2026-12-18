@@ -946,3 +946,20 @@ html[data-dark] .subject-card[data-subject], html[data-dark] .subjects-grid .sub
 .composer:has(.waveform) > input { display: none; }
 .composer .waveform { flex: 1; max-width: none; min-width: 0; justify-content: space-between; padding: 0 10px; }
 @media (prefers-reduced-motion: reduce) { .plus-x { animation: none; } }
+
+/* New subject: the name box always shows dark text on white, whatever the card colour */
+.subjects-grid .subject-make input { color: #111; background: #fff; }
+.subjects-grid .subject-make input::placeholder { color: #8a8a86; }
+
+/* The + menu opens with a small rise, like the other menus */
+.plus-menu { transform-origin: bottom left; animation: plus-menu-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.plus-menu > * { animation: plus-item-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.plus-menu > :nth-child(2) { animation-delay: 30ms; } .plus-menu > :nth-child(3) { animation-delay: 60ms; } .plus-menu > :nth-child(n+4) { animation-delay: 90ms; }
+@keyframes plus-menu-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+@keyframes plus-item-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .plus-menu, .plus-menu > * { animation: none; } }
+html[data-calm] .plus-menu, html[data-calm] .plus-menu > * { animation: none; }
+/* With 6 cards a row, the new-subject form takes two slots so its 5 x 2 colours fit */
+.subjects-grid .subject-make { grid-column: span 2; }
+.subject-make .subj-colors { grid-template-columns: repeat(5, 28px); justify-content: space-between; max-width: 260px; }
+@media (max-width: 700px) { .subjects-grid .subject-make { grid-column: auto; } }
