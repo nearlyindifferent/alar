@@ -87,3 +87,29 @@ export function deleteNote(id: string): { note: Source; at: number } | null {
 export function restoreNote({ note, at }: { note: Source; at: number }) {
   setState((st) => (st.sources.some((x) => x.id === note.id) ? st : { ...st, sources: [...st.sources.slice(0, at), note, ...st.sources.slice(at)] }))
 }
+
+export type SubjectUndo = { at: number; subject: Subject; removed: Record<string, unknown[]> }
+/** Deletes a subject and everything filed under it (notes, tasks, quizzes...). Returns what Undo needs. */
+export function deleteSubject(id: string): SubjectUndo | null {
+  const s = getState()
+  const at = s.subjects.findIndex((x) => x.id === id)
+  if (at < 0) return null
+  const removed: Record<string, unknown[]> = {}
+  const next: Record<string, unknown> = { ...s, subjects: s.subjects.filter((x) => x.id !== id) }
+  for (const [k, v] of Object.entries(s)) {
+    if (k === 'subjects' || !Array.isArray(v)) continue
+    const gone = v.filter((x) => (x as { subjectId?: string })?.subjectId === id)
+    if (gone.length) { removed[k] = gone; next[k] = v.filter((x) => !gone.includes(x)) }
+  }
+  setState(() => next as typeof s)
+  return { at, subject: s.subjects[at], removed }
+}
+
+export function restoreSubject(u: SubjectUndo) {
+  setState((st) => {
+    if (st.subjects.some((x) => x.id === u.subject.id)) return st
+    const next: Record<string, unknown> = { ...st, subjects: [...st.subjects.slice(0, u.at), u.subject, ...st.subjects.slice(u.at)] }
+    for (const [k, gone] of Object.entries(u.removed)) next[k] = [...((st as unknown as Record<string, unknown[]>)[k] ?? []), ...gone]
+    return next as typeof st
+  })
+}
