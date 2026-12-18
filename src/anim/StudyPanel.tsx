@@ -23,7 +23,8 @@ export function StudyPanel({ home, onClose, title, count, progress, step, shortc
   useLayoutEffect(() => {
     const el = panel.current!
     const board = el.parentElement!
-    const bar = home.current!.closest('.board-ask')!
+    // Blob sits at the top of the board now, so find the ask bar from the board.
+    const bar = board.querySelector('.board-ask')!
     // A native modal keeps Tab and pointer input off the canvas. Its fixed
     // position needs the real board bounds, including sidebars and phone tools.
     function position() {

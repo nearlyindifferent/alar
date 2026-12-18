@@ -1,4 +1,5 @@
 import { clozeQuiz } from './blob'
+import { orderQuestions, type JourneyQuestion } from './journeyOrder'
 import { getState, setState, uid } from './store'
 import type { AppState, ChapterJourney, JourneyLevelProgress, QuizQuestion, Source, UnitStart } from './types'
 
@@ -33,9 +34,10 @@ export function blankParts(question: string): string[] | null {
 }
 
 // Preserve the maths, citations and existing emphasis understood by Rich.
-export function emphasiseKeywords(sentence: string, questions: QuizQuestion[]) {
+export function emphasiseKeywords(sentence: string, questions: JourneyQuestion[]) {
   const terms = new Set(questions.flatMap(q =>
-    ((blankParts(q.q) ? '' : q.q) + ' ' + q.options[q.answer]).toLowerCase().match(/[\p{L}]{4,}/gu) ?? []))
+    ('steps' in q ? q.steps.join(' ') : (blankParts(q.q) ? '' : q.q) + ' ' + q.options[q.answer])
+      .toLowerCase().match(/[\p{L}]{4,}/gu) ?? []))
   return sentence.replace(/\$[^$]+\$|\[\d+\]|\*\*[^*]+\*\*|[\p{L}]+/gu, word => {
     const key = word.toLowerCase()
     if (!terms.has(key) || /^(which|what|where|when|that|this|have|does|from|with|into|their|also|they|both|than|these|there|fill|through|other|only|between|about|some|then|more|most|each|will|your|using|first|after|before)$/.test(key)) return word
@@ -48,7 +50,7 @@ export interface JourneyLevel {
   number: number // 1..5
   title: string
   reading: string[] // 2 to 4 sentences from the chapter's notes
-  questions: QuizQuestion[] // up to 3 questions
+  questions: JourneyQuestion[] // up to 3 questions
   isDestination: boolean
 }
 
@@ -159,6 +161,11 @@ export function totalStars(journey: ChapterJourney): number {
 export function answerXp(combo: number): number {
   if (combo <= 0) return 0
   return 10 + (combo - 1) * 5
+}
+
+export function levelXpLimit(count: number, hard: boolean) {
+  const perfect = Array.from({ length: count }, (_, i) => answerXp(i + 1))
+  return hardModeXp(perfect.reduce((sum, gain) => sum + gain, 0), hard)
 }
 
 /** Apply the hard-mode XP multiplier (1.5x, rounded) when hard mode is on. */
@@ -335,6 +342,7 @@ export function buildJourneyLevels(
   const sentences = splitSentences(sources)
   const readings = buildReadingCards(sentences, chapter ?? ALL_NOTES_LABEL, sub?.name ?? 'this subject')
   const pool = buildQuestionPool(s, subjectId, sources, chapter)
+  const sequences = sources.flatMap(orderQuestions)
 
   const hardPool = pool.filter((q) => q.hard)
   const normalPool = pool.filter((q) => !q.hard)
@@ -342,16 +350,18 @@ export function buildJourneyLevels(
   const ordered = hardMode ? [...hardPool, ...normalPool] : [...normalPool, ...hardPool]
 
   return Array.from({ length: LEVEL_COUNT }, (_, levelIdx) => {
-    const questions: QuizQuestion[] = []
+    const questions: JourneyQuestion[] = []
+    const sequence = sequences[levelIdx % sequences.length]
     if (ordered.length > 0) {
       const usedInLevel = new Set<string>()
-      const want = Math.min(QUESTIONS_PER_LEVEL, ordered.length)
-      const offset = (levelIdx * QUESTIONS_PER_LEVEL) % ordered.length
+      const slots = QUESTIONS_PER_LEVEL - (sequence ? 1 : 0)
+      const want = Math.min(slots, ordered.length)
+      const offset = (levelIdx * slots) % ordered.length
 
       // In hard mode (or on Level 5 Destination), place hard questions first if available.
       if ((hardMode || levelIdx === LEVEL_COUNT - 1) && hardPool.length > 0) {
         // Start each level further into the hard pool so levels do not repeat the same hard questions.
-        const hardOffset = (levelIdx * QUESTIONS_PER_LEVEL) % hardPool.length
+        const hardOffset = (levelIdx * slots) % hardPool.length
         for (let step = 0; step < hardPool.length; step++) {
           const hq = hardPool[(hardOffset + step) % hardPool.length]
           if (questions.length >= want) break
@@ -371,9 +381,11 @@ export function buildJourneyLevels(
       }
     }
 
+    if (sequence) questions.splice(1, 0, sequence)
+
     // A generated gap belongs with the sentence it tests. The general reading
     // window can otherwise land many paragraphs away in a long set of notes.
-    const tested = questions.filter(q => q.origin === 'notes' && blankParts(q.q)).map(q => q.why)
+    const tested = questions.filter(q => q.origin === 'notes' && ('steps' in q || blankParts(q.q))).map(q => q.why)
     const reading = tested.length
       ? [...new Set([...tested, ...readings[levelIdx]])].slice(0, Math.max(2, tested.length))
       : readings[levelIdx]

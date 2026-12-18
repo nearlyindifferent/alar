@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { LevelFinishResult } from '../lib/journey'
-import { offset, play, reduced } from './motion'
+import { centre, offset, play, reduced } from './motion'
 
 type Moment = {
   view: string
-  picked: number | null
+  qIdx: number
+  picked: number | 'right' | 'wrong' | null
+  right: boolean
   combo: number
   unlocked: boolean
   result: LevelFinishResult | null
@@ -45,18 +47,18 @@ function burst(animate: Animate, host: Element, delay: number, answer = false) {
   }
 }
 
-function answerMotion(root: Element, animate: Animate, combo: number) {
-  animate(root.querySelector('.journey-shine')!, [
-    { transform: 'translateX(-100%) skewX(-25deg)', opacity: 0 },
-    { opacity: .52, offset: .52 },
-    { transform: 'translateX(840%) skewX(-25deg)', opacity: 0 },
-  ], 820, 90, 'ease-in-out')
-
-  const wrong = root.querySelector('.journey-opt.wrong')
-  if (wrong) {
-    animate(wrong, [0, -5, 4, -2, 0].map(x => ({
+function answerMotion(root: Element, animate: Animate, combo: number, right: boolean) {
+  const feedback = root.querySelector('.journey-feedback')!
+  animate(feedback, [
+    { transform: 'translateY(22px)', opacity: 0 },
+    { transform: 'none', opacity: 1 },
+  ], 320, 55)
+  const list = root.querySelector('.order-list')
+  if (!right) {
+    const wrong = list ?? root.querySelector('.journey-opt.wrong') ?? root.querySelector('.journey-opts')!
+    animate(wrong, [0, -6, 5, -3, 0].map(x => ({
       transform: `translateX(${x}px)`, easing: 'ease-in-out',
-    })), 640, 0, 'linear')
+    })), 290, 0, 'linear')
     root.querySelectorAll('.journey-break svg').forEach((half, i) => {
       const side = i ? 1 : -1
       animate(half, [
@@ -68,17 +70,26 @@ function answerMotion(root: Element, animate: Animate, combo: number) {
     return
   }
 
-  const option = root.querySelector('.journey-opt.right')!
-  pop(animate, option, 1.024)
+  const option = list ?? root.querySelector('.journey-opt.right')!
+  animate(option, [
+    { transform: 'scale(.975)' }, { transform: 'scale(1.035)', offset: .42 }, { transform: 'none' },
+  ], 360)
   burst(animate, option, 100, true)
-  const gain = option.querySelector('.journey-gain')
+  const gain = root.querySelector('.journey-gain')
   if (!gain) return // No XP or combo in the warm-up.
+  const from = centre(option.getBoundingClientRect())
+  const to = centre(root.querySelector('.journey-bar')!.getBoundingClientRect())
+  const origin = centre(gain.getBoundingClientRect())
+  const at = (t: number, lift: number) =>
+    `translate(${from.x + (to.x - from.x) * t - origin.x}px,${from.y + (to.y - from.y) * t - origin.y - lift}px)`
   animate(gain, [
-    { transform: 'translate(50%, 0) scale(.8)', opacity: 0 },
-    { transform: 'translate(50%, -22px)', opacity: 1, offset: .34 },
-    { transform: 'translate(50%, -42px)', opacity: 1, offset: .73 },
-    { transform: 'translate(50%, -62px)', opacity: 0 },
-  ], 1350, 100, 'ease-out')
+    { transform: at(0, 0) + ' scale(.65)', opacity: 0 },
+    { transform: at(.05, 26) + ' scale(1.1)', offset: .23, opacity: 1 },
+    { transform: at(.5, 54), offset: .62, opacity: 1 },
+    { transform: at(.89, 12), offset: .88, opacity: 1 },
+    { transform: at(1, 0) + ' scale(.55)', opacity: 0 },
+  ], 610, 30, 'linear')
+  pop(animate, root.querySelector('.journey-xp')!, 1.12, 400)
   pop(animate, root.querySelector('.journey-combo')!, combo === 5 ? 1.21 : combo === 3 ? 1.15 : 1.08, 220)
 }
 
@@ -194,8 +205,9 @@ function countRating(root: Element, animate: Animate, result: LevelFinishResult)
   }
 }
 
-export function useJourneyMotion({ view, picked, combo, unlocked, result }: Moment) {
+export function useJourneyMotion({ view, qIdx, picked, right, combo, unlocked, result }: Moment) {
   const screen = useRef<HTMLDivElement>(null)
+  const previous = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
     const root = screen.current!
     if ((view === 'play' || view === 'warm-up') && picked !== null) return
@@ -206,7 +218,38 @@ export function useJourneyMotion({ view, picked, combo, unlocked, result }: Mome
       const target = node?.nextElementSibling ? node : root.querySelector('.journey-actions')
       if (target) root.scrollTop = Math.max(0, target.getBoundingClientRect().bottom - root.getBoundingClientRect().bottom + 112)
     }
-  }, [view, picked, unlocked])
+  }, [view, qIdx, picked, unlocked])
+
+  // Like the ask popup, let the detached, inert surface finish its exit.
+  useLayoutEffect(() => {
+    const card = screen.current!.querySelector<HTMLElement>('.lesson-deck > .journey-card')
+    const old = previous.current
+    previous.current = card
+    if (!card || reduced()) return
+    const animations: Animation[] = []
+    if (old && old !== card) {
+      old.inert = true
+      old.setAttribute('aria-hidden', 'true')
+      old.classList.add('lesson-leaving')
+      card.parentElement!.append(old)
+      const exit = play(old, [{ transform: 'none' }, { transform: 'translateX(-106%)' }], 420)
+      exit.onfinish = () => old.remove()
+      animations.push(exit)
+    }
+    animations.push(play(card, [
+      { transform: old && old !== card ? 'translateX(106%)' : 'translateX(44px)', opacity: old ? 1 : 0 },
+      { transform: 'none', opacity: 1 },
+    ], 420))
+    card.querySelectorAll('.journey-opt, .order-list li').forEach((el, i) => {
+      animations.push(play(el, [
+        { transform: 'translateY(14px)', opacity: 0 }, { transform: 'none', opacity: 1 },
+      ], 290, 95 + i * 42))
+    })
+    return untilReduced(() => {
+      animations.forEach(a => a.cancel())
+      if (old !== card) old?.remove()
+    })
+  }, [view, qIdx])
 
   useLayoutEffect(() => {
     if (reduced()) return
@@ -219,7 +262,7 @@ export function useJourneyMotion({ view, picked, combo, unlocked, result }: Mome
       return motion
     }
     let stopCount: (() => void) | undefined
-    if ((view === 'play' || view === 'warm-up') && picked !== null && picked >= 0) answerMotion(root, animate, combo)
+    if ((view === 'play' || view === 'warm-up') && picked !== null) answerMotion(root, animate, combo, right)
     if (view === 'path' && unlocked) unlock(root, animate)
     if ((view === 'level-done' || view === 'destination') && result?.passed) {
       awardStars(root, animate)
@@ -229,15 +272,24 @@ export function useJourneyMotion({ view, picked, combo, unlocked, result }: Mome
       }
     }
     if (!animations.length) return
-    const media = matchMedia('(prefers-reduced-motion: reduce)')
-    function stop() {
-      media.removeEventListener('change', stop)
+    return untilReduced(() => {
       animations.forEach(a => a.cancel())
       root.querySelectorAll('.journey-particle, .journey-ribbon').forEach(piece => piece.remove())
       stopCount?.()
-    }
-    media.addEventListener('change', stop)
-    return stop
-  }, [view, picked, combo, unlocked, result])
+    })
+  }, [view, picked, right, combo, unlocked, result])
   return screen
+}
+
+function untilReduced(cleanup: () => void) {
+  const media = matchMedia('(prefers-reduced-motion: reduce)')
+  const observer = new MutationObserver(stop)
+  function stop() {
+    observer.disconnect()
+    media.removeEventListener('change', stop)
+    cleanup()
+  }
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-calm'] })
+  media.addEventListener('change', stop)
+  return stop
 }
