@@ -20,6 +20,13 @@ export function addNote(subjectId: string, chapter?: string): string {
   return n.id
 }
 
+/** A notes page: typed like a document (headings, bullets, checklists), not drawn. blocks: the BlockNote document as JSON. */
+export function addPage(subjectId: string, chapter?: string, blocks?: unknown[], title = 'Untitled page', text = ''): string {
+  const n: Source = { id: uid(), subjectId, title, kind: 'page', text, addedAt: Date.now(), chapter, ...(blocks?.length ? { blocks: JSON.stringify(blocks) } : {}) }
+  setState((s) => ({ ...s, sources: [...s.sources, n] }))
+  return n.id
+}
+
 /** A file the student added (PDF, photo or text), already read into text. */
 export function addSource(subjectId: string, f: { title: string; kind: 'pdf' | 'text'; text: string; doc?: string }, chapter?: string): string {
   const n: Source = { id: uid(), subjectId, title: f.title, kind: f.kind, text: f.text, addedAt: Date.now(), chapter, ...(f.doc ? { doc: f.doc } : {}) }
@@ -27,7 +34,7 @@ export function addSource(subjectId: string, f: { title: string; kind: 'pdf' | '
   return n.id
 }
 
-export function updateNote(id: string, patch: Partial<Pick<Source, 'title' | 'text' | 'chapter' | 'scene' | 'files' | 'reading' | 'original' | 'autoTitle'>>) {
+export function updateNote(id: string, patch: Partial<Pick<Source, 'title' | 'text' | 'chapter' | 'scene' | 'files' | 'reading' | 'original' | 'autoTitle' | 'blocks'>>) {
   setState((s) => ({ ...s, sources: s.sources.map((x) => (x.id === id ? { ...x, ...patch } : x)) }))
 }
 

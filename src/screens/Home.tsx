@@ -24,7 +24,7 @@ import { canListen } from '../lib/voice'
 import { useDictation, Waveform } from '../components/Dictation'
 import { makeQuiz } from '../lib/blob'
 import { Rich } from '../components/Rich'
-import { ArrowUp } from '../components/icons'
+import { ArrowUp, PageGlyph } from '../components/icons'
 import { BlobSettings } from './BlobSettings'
 import { openedFrom } from '../anim/blobMotion'
 import { AtMenu, AtToken, applyAt, atPrompt, openLearnTab, useCloseOnOutside, type AtItem } from '../components/AtMenu'
@@ -39,6 +39,7 @@ import '../styles/game.css'
 import '../styles/shell.css'
 
 const Draw = lazy(() => import('./Draw'))
+const NotePage = lazy(() => import('./NotePage'))
 
 function PanelShowIcon() {
   return (
@@ -102,7 +103,7 @@ export function Home() {
   useLayoutEffect(() => () => bloom.current?.cancel(), [])
   useEffect(() => { // a source link in Blob's answer opens that source
     const on = (e: Event) => {
-      const n = s.sources.find((x) => x.id === (e as CustomEvent<string>).detail)
+      const n = getState().sources.find((x) => x.id === (e as CustomEvent<string>).detail) // read fresh: a page made a moment ago is not in this render yet
       if (n) { setSubId(n.subjectId); setTabs((t) => (t.includes(n.id) ? t : [...t, n.id])); setOpen(n.id) }
     }
     addEventListener('alar:open', on)
@@ -307,6 +308,17 @@ export function Home() {
         </div>
         <iframe className="note-doc" src={n.doc + '#toolbar=0&view=FitH'} title={n.title} />
       </div>
+    ) : n.kind === 'page' ? (
+      <div className="note-board note-page" key={n.id}>
+        <div className="note-head">
+          <span className="note-sub" style={{ color: accent(sub.color) }}>{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</span>
+          <input className="note-title" value={n.title} placeholder="Untitled page" title="Rename" onChange={(e) => updateNote(n.id, { title: e.target.value })}
+            onBlur={(e) => { if (!e.target.value.trim()) updateNote(n.id, { title: 'Untitled page' }) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }} aria-label="Page title" />
+        </div>
+        <Suspense fallback={<div className="page" />}>
+          <NotePage note={n} subjectName={sub.name} />
+        </Suspense>
+      </div>
     ) : n.kind === 'text' ? (
       <div className="note-board" key={n.id} ref={main ? fitBoard : undefined}>
         <div className="note-head">
@@ -335,7 +347,7 @@ export function Home() {
       {sideMounted && <Sources subjectId={sub.id} open={note?.id} learning={!note && learn} panelOpen={side}
         onAddFile={takeFile}
         onLearn={() => openLearn(() => { setOpen(null); setPlaying(null); setLearn(true); if (innerWidth <= 700) setSide(false) })}
-        onOpen={(id, row) => openSource(row, () => openNote(id), s.sources.some(n => n.id === id && n.kind === 'text'))}
+        onOpen={(id, row) => openSource(row, () => openNote(id), s.sources.some(n => n.id === id && (n.kind === 'text' || n.kind === 'page')))}
         onBack={back} onHide={hidePanel} onDeleted={closeTab} />}
 
       <main className="ws-main"
@@ -374,7 +386,7 @@ export function Home() {
                   e.preventDefault(); e.stopPropagation()
                   setCombine({ a: id, b, x: e.clientX, y: e.clientY })
                 }}>
-                <button onClick={() => { setOpen(id); setPair(null) }}><FileGlyph kind="file" height={17} />{n.title}</button>
+                <button onClick={() => { setOpen(id); setPair(null) }}>{n.kind === 'page' ? <PageGlyph height={17} /> : <FileGlyph kind="file" height={17} />}{n.title}</button>
                 <button className="tab-x" onClick={() => closeTab(id)} aria-label={`Close ${n.title}`}>×</button>
               </div>
             )

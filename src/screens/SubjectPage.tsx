@@ -1,5 +1,5 @@
 import { holdPosition } from '../anim/startMotion'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { reduced } from '../anim/motion'
 import { nod } from '../anim/blobGestures'
 import { tickTask } from '../anim/taskInk'
@@ -10,15 +10,16 @@ import { addTask, toggleTask } from '../lib/actions'
 import { normalizeTaskKind, shortChapterName } from '../lib/calendar'
 import { ALL_NOTES_LABEL, getJourney, LEVEL_COUNT } from '../lib/journey'
 import { dueLabel, isOverdue, sortLearnUnits } from '../lib/planner'
-import { addChapter, addNote, chaptersOf, deleteNote, renameChapter, restoreNote, setChapterLook } from '../lib/subjects'
+import { addChapter, addNote, addPage, chaptersOf, deleteNote, renameChapter, restoreNote, setChapterLook } from '../lib/subjects'
 import { dropFile } from '../lib/files'
 import { useAlar } from '../lib/store'
 import { dragKey } from '../lib/nav'
 import { accent, THEMES } from '../lib/theme'
 import type { ChapterLook, Task, ThemeName } from '../lib/types'
-import { ChapterMark, CHAPTER_SYMBOLS } from '../components/icons'
-import { openLearnTab } from '../components/AtMenu'
+import { ChapterMark, CHAPTER_SYMBOLS, PageGlyph } from '../components/icons'
+import { openLearnTab, useCloseOnOutside } from '../components/AtMenu'
 import '../styles/sources.css'
+import '../styles/notePage.css'
 
 export function dueIn(due: number) {
   return dueLabel(due)
@@ -161,6 +162,10 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
   const [undo, setUndo] = useState<{ gone: NonNullable<ReturnType<typeof deleteNote>>; timer: number } | null>(null)
   const [editing, setEditing] = useState<string | null>(null) // chapter whose name, colour and symbol are being changed
   const [searching, setSearching] = useState(false)
+  const [making, setMaking] = useState(false) // the Create note menu: a board or a notes page
+  const closeMaking = useCallback(() => setMaking(false), [])
+  useCloseOnOutside(making, closeMaking, '.new-pick')
+  const makeBtn = useRef<HTMLButtonElement>(null)
   const [showSources, setShowSources] = useState(false)
   const [foldedState, setFoldedState] = useState<{ subjectId: string; set: Set<string> }>(() => ({
     subjectId,
@@ -169,7 +174,7 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
 
   const folded = foldedState.subjectId === subjectId ? foldedState.set : readFoldedChapters(subjectId)
   const allNotes = s.sources.filter((x) => x.subjectId === subjectId)
-  const files = allNotes.filter((x) => x.kind !== 'text' || !!x.original)
+  const files = allNotes.filter((x) => (x.kind !== 'text' && x.kind !== 'page') || !!x.original) // boards and notes pages are notes, not files
   const openNote = open ? allNotes.find((x) => x.id === open) : undefined
   const filesVisible = showSources || (!!openNote && files.includes(openNote) && !openNote.chapter)
   const openGroupKey = openNote ? (openNote.chapter ?? OTHER_CHAPTER_KEY) : null
@@ -220,7 +225,7 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
   const row = (n: (typeof notes)[number]) => (
     <div key={n.id} className="sb-row-wrap">
       <button data-source={n.id} type="button" {...dragKey(n.id)} className={`sb-row ${open === n.id ? 'on' : ''}`} onClick={(e) => onOpen(n.id, e.currentTarget)}>
-        <FileGlyph kind="file" height={18} />
+        {n.kind === 'page' ? <PageGlyph height={18} /> : <FileGlyph kind="file" height={18} />}
         <span className="grow">{n.title}</span>
         {n.reading
           ? <span className="src-reading" title="Blob is reading this file. You can keep working.">{n.reading.total > 1 ? `${n.reading.done}/${n.reading.total}` : 'Reading'}</span>
@@ -276,11 +281,23 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
           onClick={() => { setQ(''); setSearching((v) => !v) }}>
           <SearchIcon />
         </button>
-        <button type="button" className="sb-icon-btn" aria-label="Create note" title="Create note" onClick={(e) => onOpen(addNote(subjectId), e.currentTarget)}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M11 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5" /><path d="M17.5 3.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z" />
-          </svg>
-        </button>
+        <span className="new-pick">
+          <button ref={makeBtn} type="button" className={`sb-icon-btn ${making ? 'on' : ''}`} aria-label="Create note" title="Create note" aria-expanded={making} onClick={() => setMaking(!making)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M11 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5" /><path d="M17.5 3.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z" />
+            </svg>
+          </button>
+          {making && (
+            <span className="new-menu" role="menu">
+              <button type="button" role="menuitem" autoFocus onClick={() => { setMaking(false); onOpen(addNote(subjectId), makeBtn.current!) }}>
+                <FileGlyph kind="file" height={18} /><span><b>Board</b>Draw and ask {blobName}</span>
+              </button>
+              <button type="button" role="menuitem" onClick={() => { setMaking(false); onOpen(addPage(subjectId), makeBtn.current!) }}>
+                <PageGlyph height={18} /><span><b>Notes page</b>Type, like a document</span>
+              </button>
+            </span>
+          )}
+        </span>
       </div>
 
       {/* Sources open right under the Sources line and push Learn down. They are only the files Blob reads (PDFs, photos, uploaded text), not the notes and chats you make. */}

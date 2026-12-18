@@ -394,6 +394,24 @@ export async function boardRules(question: string, board: string, s: AppState, s
   return rulesReply(question, { ...s, sources: [...s.sources, { id: 'board', subjectId: subjectId ?? '', title: 'This board', kind: 'text', text: notes, addedAt: 0, chapter }] }, subjectId, earlier, chapter)
 }
 
+/** Blob writes into a notes page. Returns Markdown to add at the end of the page, or null when the AI cannot be reached. */
+export async function askPage(question: string, pageText: string, subjectId?: string, chapter?: string): Promise<string | null> {
+  const system = systemPrompt(getState(), subjectId, chapter, `${question} ${pageText.slice(-600)}`) + `
+You are writing into the student's notes page (a typed document, like Notion), not a chat and not a board.
+What is already on the page:
+"""${pageText.slice(-3000)}"""
+These rules replace the length, LaTeX and citation rules above:
+Reply with Markdown only, ready to paste at the end of the page: no greeting, no "Here are your notes", no code fences.
+Use # and ## headings, - bullets, 1. numbered steps, **bold** for key words. Short lines of under 15 words, one idea per bullet, a concrete example where it helps (ADHD friendly: never a wall of text).
+No LaTeX and no $ signs: write maths as plain text, like x^2, sqrt(x), a/b. No [n] citation numbers. Do not repeat what is already on the page. Under 250 words.`
+  try {
+    const r = await callBrain(system, [{ role: 'user', content: question }])
+    return r.text.trim().replace(/^```(?:markdown|md)?\s*|\s*```$/g, '').trim() || null
+  } catch {
+    return null
+  }
+}
+
 /** A picture, only when the student asks for one, made by the gemini-api CLI on the laptop (never OpenRouter: too costly). Null when pictures are off, failed, or the daily cap is reached. */
 export async function makePicture(prompt: string): Promise<string | null> {
   const r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) }).catch(() => null)
