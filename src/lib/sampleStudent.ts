@@ -20,10 +20,10 @@ const CHAPTER_OF: Record<string, number> = {
 /** The sample student: the four sample subjects with their ready PDF notes, plus pretend study (tests, marks, study time,
  *  shaky ideas, Learn progress) so the widgets and reports show something real-looking. The student's own new subject
  *  is kept when it is not one of the four. */
-export function withSamples(base: AppState, settings: Settings, own?: Subject): AppState {
+export function withSamples(base: AppState, settings: Settings, own?: Subject | Subject[]): AppState {
+  const owns = (Array.isArray(own) ? own : own ? [own] : []).filter((x) => x.name.trim() && !/math|phys|chem|bio/i.test(x.name))
   const now = Date.now()
   const sample = base.subjects
-  const keepOwn = !!own?.name.trim() && !/math|phys|chem|bio/i.test(own.name)
   const sources: Source[] = sample.flatMap((sub) => libraryFor(sub.name).map((n, i) => ({
     id: `lib-${sub.id}-${i}`, subjectId: sub.id, title: n.title, kind: 'pdf' as const, text: n.text, doc: libraryPdf(n), addedAt: now - (10 - i) * DAY,
     chapter: CHAPTERS[n.subject]?.[CHAPTER_OF[n.title] ?? -1],
@@ -50,7 +50,7 @@ export function withSamples(base: AppState, settings: Settings, own?: Subject): 
   return {
     ...base,
     settings: { ...settings, onboarded: false },
-    subjects: [...sample.map((x) => ({ ...x, chapters: CHAPTERS[libraryFor(x.name)[0]?.subject] ?? [], learnReady: true })), ...(keepOwn ? [own!] : [])],
+    subjects: [...sample.map((x) => ({ ...x, chapters: CHAPTERS[libraryFor(x.name)[0]?.subject] ?? [], learnReady: true })), ...owns],
     // tasks keep their chapter only when it is one of the new sample chapters
     tasks: base.tasks.map(({ chapter, chapters, ...t }) => ({ ...t, ...(chapter && Object.values(CHAPTERS).flat().includes(chapter) ? { chapter, chapters } : {}) })),
     sources,
