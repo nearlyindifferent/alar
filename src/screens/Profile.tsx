@@ -1213,8 +1213,10 @@ function MoreOptions() {
         <p>Alar was built by team ARIS for the GlenTech Summit I AI Hackathon. The student in the app is sample data.</p>
         <h3>AI inside Alar</h3>
         <ul>
-          <li>Blob's answers, drawings and plans: DeepSeek V4.1 Flash, with Google Gemma as backup, through OpenRouter. When the AI is offline, Blob uses simple rules that still react to what you type.</li>
-          <li>Hard quizzes for Learn: OpenAI Codex reads each source you add and writes the questions; DeepSeek takes over if Codex is busy.</li>
+          <li>Blob's answers and plans: DeepSeek V4.1 Flash, with Google Gemma as backup, through OpenRouter; free models on NVIDIA (GLM and Qwen) are the last backup. When the AI is offline, Blob uses simple rules that still react to what you type.</li>
+          <li>Drawings on the board and reading your handwriting: Google Gemini 3.5 Flash Lite and Gemini 3.5 Flash. Scanned pages: Baidu Qianfan OCR first.</li>
+          <li>Calls with Blob: Google Gemini 3.1 Flash Live.</li>
+          <li>Hard quizzes for Learn (laptop version): OpenAI Codex reads each source you add and writes the questions; DeepSeek takes over if Codex is busy, and on the website.</li>
           <li>Parent chat: free Google Gemma models through OpenRouter first, DeepSeek only if they are busy.</li>
           <li>Pictures in explanations, only when you ask for one: Google Gemini 3.1 Flash Lite Image through the Gemini API command line.</li>
           <li>Blob's voice: Fish Audio S3 and Kokoro (board), ElevenLabs voice Jessica (game cheers). Listening uses your browser's speech recognition.</li>
