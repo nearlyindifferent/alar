@@ -1196,7 +1196,8 @@ function MoreOptions() {
         </ul>
         <h3>Code, fonts and libraries</h3>
         <ul>
-          <li>Excalidraw (MIT) for the board, with its Excalifont and Xiaolai hand-drawn fonts (SIL Open Font License).</li>
+          <li>Excalidraw (MIT) for the board, with its Nunito, Excalifont and Xiaolai fonts (SIL Open Font License).</li>
+          <li>BlockNote (MPL 2.0) for notes pages.</li>
           <li>React and React DOM (MIT), Vite (MIT), PDF.js (Apache 2.0) to read PDFs, KaTeX (MIT) for maths, math.js (Apache 2.0) to check sums, chrono-node (MIT) to read dates.</li>
           <li>Space Grotesk and Caveat fonts from Google Fonts (SIL Open Font License).</li>
         </ul>
