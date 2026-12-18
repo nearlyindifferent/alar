@@ -1,0 +1,5 @@
+.board-paper-cover {
+  background-color: var(--paper-tone, #fbf9f3);
+  background-image: var(--paper-grain), linear-gradient(to bottom, transparent calc(100% - 1px), var(--paper-rule) calc(100% - 1px));
+  background-size: 180px 180px, 100% var(--paper-gap, 25px);
+}

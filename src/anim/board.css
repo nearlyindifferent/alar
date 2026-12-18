@@ -6,6 +6,13 @@
 }
 .board-ink > div { position: absolute; inset: 0 auto auto 0; transform-origin: 0 0; }
 .board-ink svg { display: block; overflow: visible; position: relative; }
+.board-ink > .board-pen {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  opacity: 0;
+  fill: var(--blob-accent, var(--accent));
+}
 .quiz-lock {
   z-index: 4;
   position: absolute;
@@ -205,8 +212,10 @@ html[data-calm] .draw .scroll-back-to-content { animation: none; }
 /* The cover that hides Blob's finished ink while he writes it: the same page, in scene units (its parent is scaled). */
 .board-paper-cover {
   background-color: var(--paper-tone, #fbf9f3);
-  background-image: var(--paper-grain), linear-gradient(to bottom, transparent calc(100% - 1px), var(--paper-rule) calc(100% - 1px));
-  background-size: 180px 180px, 100% var(--paper-gap, 25px);
+  --rule-start: calc(100% - var(--paper-pixel, 1px));
+  --grain-size: calc(180 * var(--paper-pixel, 1px));
+  background-image: var(--paper-grain), linear-gradient(to bottom, transparent var(--rule-start), var(--paper-rule) var(--rule-start));
+  background-size: var(--grain-size) var(--grain-size), 100% var(--paper-gap, 25px);
 }
 /* Pencil: a light grain eats a little of every stroke, like graphite on paper */
 .draw[data-paper] .excalidraw__canvas.static,

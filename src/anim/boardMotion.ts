@@ -3,6 +3,7 @@ import { exportToSvg, getCommonBounds } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import { centre, play, reduced } from './motion'
+import { still } from './startMotion'
 import { smooth, useMotionFrame } from './Gooey'
 import { writeInk } from './boardPen'
 import { isPaper } from './boardHand'
@@ -78,20 +79,25 @@ export function useBoardMotion() {
     if (!trip || !home.current || !layer.current) return false
     if (still) { finish(); return false }
     const { scrollX, scrollY, zoom } = trip.api.getAppState()
-    const from = centre(home.current.getBoundingClientRect())
     const board = layer.current.getBoundingClientRect()
+    const blob = home.current.firstElementChild as SVGSVGElement
+    const calling = home.current.closest('[data-calling]')
+    const from = centre((calling ? blob : home.current).getBoundingClientRect())
     const p = smooth((performance.now() - trip.start) / 520)
     const edge = (trip.x + scrollX) * zoom.value
     const settle = trip.planAt ? smooth((performance.now() - trip.planAt) / 550) : 0
     const target = jobMargin(edge)
     const dx = board.left + edge + margin.x - from.x + settle * (target.x - margin.x)
     const dy = board.top + (trip.y + scrollY) * zoom.value + margin.y - from.y + settle * (target.y - margin.y)
-    const blob = home.current.firstElementChild as SVGElement
-    blob.style.transform = `translate(${dx * p}px, ${dy * p - 32 * Math.sin(Math.PI * p)}px) scale(${1 + (jobScale - 1) * settle})`
+    const tx = calling ? 0 : dx * p, ty = calling ? 0 : dy * p - 32 * Math.sin(Math.PI * p)
+    const scale = 1 + (jobScale - 1) * settle
+    trip.ink?.paint?.({ x: from.x + tx - board.left, y: from.y + ty - board.top }, scale,
+      edge, (trip.y + scrollY) * zoom.value, zoom.value, board.width)
+    if (!calling) blob.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`
   }, null)
 
   function think(api: ExcalidrawImperativeAPI, x: number, y: number) {
-    if (reduced() || !home.current) return
+    if (still() || !home.current) return
     home.current.firstElementChild?.getAnimations({ subtree: true }).forEach(a => a.cancel())
     flight.current = { api, x, y, start: performance.now() }
     // During calls the stage owns Blob, but the pen still writes line by line.
@@ -100,7 +106,6 @@ export function useBoardMotion() {
 
   function finish(instant = false) {
     const waiting = flight.current?.planAt
-    flight.current?.ink?.stop?.()
     flight.current?.ink?.animations.forEach(a => a.cancel())
     flight.current = null
     const blob = home.current?.firstElementChild as SVGSVGElement | null
@@ -117,7 +122,6 @@ export function useBoardMotion() {
   useLayoutEffect(() => {
     const blob = home.current?.firstElementChild
     return () => {
-      flight.current?.ink?.stop?.()
       flight.current?.ink?.animations.forEach(a => a.cancel())
       flight.current = null
       blob?.getAnimations({ subtree: true }).forEach(a => a.cancel())
@@ -128,7 +132,7 @@ export function useBoardMotion() {
   // copy animates, so neither autosave nor undo can capture a partial sentence.
   async function write(answer: readonly ExcalidrawElement[]) {
     const trip = flight.current
-    if (!trip || reduced()) return finish()
+    if (!trip || still()) return finish()
     if (answer[0].customData?.jobId) trip.planAt = performance.now()
     const events = new AbortController()
     let unsubscribe: (() => void) | undefined
@@ -151,11 +155,12 @@ export function useBoardMotion() {
       // feedback only cover each mark, leaving the student's working visible.
       const page = document.createElement('div')
       page.className = 'board-ink-page'
+      const ruled = isPaper()
       const cover = (x: number, y: number, r: number, b: number) => {
         const paper = document.createElement('div')
         // On the paper board the cover is the same lined page, lined up with the real one, so nothing flashes white
-        if (isPaper()) { paper.className = 'board-paper-cover'; paper.style.backgroundPosition = `0 0, 0 ${padding - y}px` }
-        Object.assign(paper.style, { position: 'absolute', ...(isPaper() ? {} : { background: 'white' }),
+        if (ruled) { paper.className = 'board-paper-cover'; paper.style.backgroundPosition = `0 0, 0 ${padding - y}px` }
+        Object.assign(paper.style, { position: 'absolute', ...(ruled ? {} : { background: 'white' }),
           left: `${x - left}px`, top: `${y - top}px`,
           width: `${r - x + 2 * padding}px`, height: `${b - y + 2 * padding}px` })
         page.append(paper)
@@ -165,6 +170,7 @@ export function useBoardMotion() {
       } else cover(left, top, right, bottom)
       const position = () => {
         const { scrollX, scrollY, zoom } = trip.api.getAppState()
+        if (ruled) page.style.setProperty('--paper-pixel', `${1 / zoom.value}px`)
         page.style.transform = `scale(${zoom.value}) translate(${left - padding + scrollX}px, ${top - padding + scrollY}px)`
       }
       position()
@@ -174,10 +180,17 @@ export function useBoardMotion() {
         elements: answer, files: null, exportPadding: padding, skipInliningFonts: true,
         appState: { exportScale: 1, exportBackground: false },
       })
-      if (!layer.current || reduced() || trip !== flight.current) return
+      if (!layer.current || !home.current || still() || trip !== flight.current) return
       page.append(svg)
-      trip.ink = writeInk(svg)
-      await Promise.allSettled(trip.ink.animations.map(a => a.finished))
+      trip.ink = writeInk(svg, {
+        layer: layer.current, blob: home.current.firstElementChild as SVGSVGElement, paper: ruled,
+        x: trip.x - left + padding, y: trip.y - top + padding, arrival: trip.start + 520 - performance.now(),
+      })
+      if (trip.ink) {
+        wake.current()
+        await Promise.allSettled(trip.ink.animations.map(a => a.finished))
+        if (trip === flight.current && !still()) trip.ink.settle?.()
+      }
     } catch {
       // If SVG export or animation isn't available, show the real canvas immediately.
     } finally {
