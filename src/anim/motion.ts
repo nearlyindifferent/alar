@@ -1,5 +1,5 @@
 
-const ease = 'cubic-bezier(.22,.6,.35,1)'
+export const ease = 'cubic-bezier(.22,.6,.35,1)'
 export const panelDuration = 540
 export const reduced = () => 'calm' in document.documentElement.dataset || matchMedia('(prefers-reduced-motion: reduce)').matches // the Reduce motion option in Profile counts too
 

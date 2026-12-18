@@ -145,19 +145,32 @@ function carryFile(main: Element, from: DOMRect) {
   if (tab) move(tab, rise, 340, 150)
 }
 
-export function openLearn(change: () => void) {
-  const row = document.querySelector('.ws-learn')
-  if (!row || still() || row.classList.contains('on')) return change()
-  const from = row.getBoundingClientRect()
+// Learn occupies the first slot. Slide existing tabs from their painted
+// positions and use the same entrance as a newly opened source.
+export function openLearn(change: () => void, closing = false) {
+  const tabs = document.querySelector<HTMLElement>('.ws-main > .tabs')
+  if (!tabs || still()) return change()
+  tabs.querySelector('.tab-learn[inert]')?.remove()
+  const old = tabs.querySelector<HTMLElement>('.tab-learn')
+  const from = new Map(Array.from(tabs.querySelectorAll<HTMLElement>('[data-board]'), el => [el, el.getBoundingClientRect().left]))
   const main = swap(change)
-  const first = main.querySelector<HTMLElement>('.learn .unit')
-  if (!first) return
-  const to = first.getBoundingClientRect()
-  const start = offset(from, to, first.offsetWidth / to.width)
-  move(first, [
-    { transform: `${start} scale(${from.width / to.width},${from.height / to.height})`, opacity: 0 },
-    { transform: 'none', opacity: 1 },
-  ], 510, 0, glide)
-  Array.from(first.children).forEach(el => move(el, rise, 320, 180))
+  const unit = tabs.offsetWidth / (tabs.getBoundingClientRect().width || 1)
+  for (const [el, left] of from) {
+    el.getAnimations().filter(a => a.id === 'learn-shift').forEach(a => a.cancel())
+    const dx = (left - el.getBoundingClientRect().left) * unit
+    if (dx) move(el, [{ translate: dx + 'px' }, { translate: 'none' }], 310, closing ? 100 : 0).id = 'learn-shift'
+  }
+  const tab = tabs.querySelector('.tab-learn')
+  if (tab && !old) move(tab, rise, 340, 150)
+  const intro = main.querySelector('.learn-start:not([inert])')
+  if (intro) move(intro, rise, 430, 85)
+  if (closing && old) {
+    old.inert = true
+    if (from.size) old.style.position = 'absolute'
+    tabs.prepend(old)
+    const exit = move(old, [{}, rise[0]], 185, 0, 'ease-in', 'forwards')
+    exit.oncancel = exit.onfinish = () => old.remove()
+    const home = main.querySelector('.subject-home:not([inert])')
+    if (home) move(home, rise, 430, 85)
+  }
 }
-

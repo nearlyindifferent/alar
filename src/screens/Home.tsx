@@ -1,3 +1,4 @@
+import { useAskPopup } from '../anim/askPopup'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { MotionPaused } from '../anim/Gooey'
@@ -6,7 +7,7 @@ import { AnimatedLogo } from '../anim/AnimatedLogo'
 import { FileGlyph } from '../anim/FileGlyph'
 import { flushSync } from 'react-dom'
 import { profileBloom, type Bloom } from '../anim/profileBloom'
-import { slidePage, slidePanel } from '../anim/startMotion'
+import { holdPosition, slidePage, slidePanel } from '../anim/startMotion'
 import { changeSubject, fitBoard, openSource, openLearn } from '../anim/workspaceMotion'
 import { tabDrag, menuOrigin, dismissMenu, changeSplit, openMerged } from '../anim/combineMotion'
 import { accent } from '../lib/theme'
@@ -250,7 +251,7 @@ export function Home() {
     const card = document.querySelector<HTMLElement>(`[data-subject="${CSS.escape(sub.id)}"]`)
     changeSubject(card, () => setSubId(null), true)
   }
-  const closeLearn = () => { setLearn(false); setPlaying(null) }
+  const closeLearn = () => openLearn(() => { setLearn(false); setPlaying(null) }, true)
   const closeTab = (id: string) => {
     if (pair?.includes(id)) setPair(null)
     const rest = subTabs.filter((x) => x !== id)
@@ -345,7 +346,7 @@ export function Home() {
         >
           <PanelShowIcon />
         </button>
-        <div className="tabs" role="tablist" aria-label="Open boards" {...tabDrag}
+        <div onPointerDownCapture={holdPosition} className="tabs" role="tablist" aria-label="Open boards" {...tabDrag}
           onDragOver={(e) => { if (e.dataTransfer.types.includes('text/alar-tab')) e.preventDefault() }}
           onDrop={(e) => { const id = e.dataTransfer.getData('text/alar-tab'); if (id) openNote(id) }}>
           {learn && (
@@ -435,6 +436,7 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
   const [note, setNote] = useState('')
   const toggleVoice = () => ((v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } })))(!voice)
   const dict = useDictation(type, setMicError) // the mic: words go in the box; nothing is sent on a pause
+  const plusMenu = useAskPopup<HTMLSpanElement>(picking && !dict.on)
   return (
     <div className="subject-home" ref={home} data-docked={docked || undefined}>
       <div className="subject-brand" aria-hidden><AnimatedLogo size={22} play="still" /><span>alar</span></div>
@@ -450,19 +452,22 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
         if (pitch) { setNote(pitch); setText(''); return }
         onAsk(text.trim()); setText('')
       }}>
-        {dict.on ? <button type="button" className="board-voice dict-cancel" onClick={dict.cancel} aria-label="Cancel" title="Cancel"><svg className="plus-x" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg></button> : <span className="focus-pick plus-pick">
-          <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="More" title="Focus mode and sound">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
+        <span className="focus-pick plus-pick">
+          <button type="button" className={`board-voice ${dict.on ? 'dict-cancel' : picking ? 'on' : ''}`}
+            onClick={dict.on ? dict.cancel : () => setPicking(!picking)} aria-expanded={dict.on ? undefined : picking}
+            aria-label={dict.on ? 'Cancel' : 'More'} title={dict.on ? 'Cancel' : 'Focus mode and sound'}>
+            <svg className={dict.on ? 'plus-x' : undefined} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
           </button>
-          {picking && (
-            <span className="plus-menu" role="menu">
+          {!dict.on && picking && (
+            <span ref={plusMenu} className="plus-menu" role="menu">
               <small>Focus on a new board for</small>
               <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); onAsk(text.trim(), false, m) }}>{m} min</button>)}</span>
               <button type="button" role="menuitem" className="plus-toggle plus-learn" onClick={() => { setPicking(false); openLearnTab() }}>Learn<span>Opens in a new tab</span></button>
               <button type="button" role="menuitemcheckbox" aria-checked={voice} className="plus-toggle" onClick={toggleVoice}>Read answers aloud<span>{voice ? 'On' : 'Off'}</span></button>
             </span>
           )}
-        </span>}
+        </span>
         <span className="ask-seat" aria-hidden />
         <AtMenu text={text} onPick={(i) => { if (i.id === 'learn') { type(''); openLearnTab() } else type(applyAt(text, i.fill)) }} />
         <input autoFocus value={text} onChange={(e) => type(e.target.value)} onBlur={() => { if (!text.trim()) setDocked(false) }}

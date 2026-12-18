@@ -97,7 +97,7 @@ export function enterBoard(change: () => void, focus: boolean, fromNote?: (main:
     const units = form.offsetWidth / to.width
     // Blob flies from the start page up to his seat at the top of the board (he no longer sits in the ask bar).
     const seat = board.querySelector<HTMLElement>('.board-top-blob .board-blob')
-    if (seat) {
+    if (seat && !board.querySelector('.call-stage')) {
       const target = seat.getBoundingClientRect()
       const dx = (centre(origin).x - centre(target).x) * units
       const dy = (centre(origin).y - centre(target).y) * units

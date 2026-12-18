@@ -1,3 +1,4 @@
+import { holdPosition } from '../anim/startMotion'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { tickTask } from '../anim/taskInk'
 import { arrive, rearrange } from './widgetMotion'
@@ -656,7 +657,7 @@ export function Widgets() {
         : 'widgets-grid'
 
   return (
-    <section ref={rowRef} className="widgets" aria-label="Widgets">
+    <section onPointerDownCapture={holdPosition} ref={rowRef} className="widgets" aria-label="Widgets">
       <div className="widgets-bar">
         <h2 className="widgets-heading">At a glance</h2>
         <div className="widgets-picker-wrap" ref={pickerWrapRef}>

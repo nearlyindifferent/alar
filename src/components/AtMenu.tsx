@@ -1,3 +1,6 @@
+import { holdPosition } from '../anim/startMotion'
+import { useAskPopup } from '../anim/askPopup'
+
 /** Typing @ in an ask bar opens a short menu of things Blob can do. Picking one fills the bar (or, for Learn, opens Learn). */
 export const AT_ITEMS = [
   { id: 'learn', label: 'Learn', hint: 'Levels and quizzes from your notes, in a new tab', fill: '' },
@@ -26,13 +29,18 @@ export function applyAt(text: string, fill: string) {
 
 export function AtMenu({ text, onPick }: { text: string; onPick: (item: (typeof AT_ITEMS)[number]) => void }) {
   const items = atMatches(text)
+  const menu = useAskPopup<HTMLSpanElement>(!!items?.length)
   if (!items?.length) return null
   return (
-    <span className="plus-menu at-menu" role="menu" aria-label="Ask Blob to">
-      {items.map((i) => (
-        <button key={i.id} type="button" role="menuitem" className="at-item" onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(i)}>
-          <b>@{i.label}</b><span>{i.hint}</span>
-        </button>
+    <span onPointerDownCapture={holdPosition} ref={menu} className="plus-menu at-menu" role="menu" aria-label="Ask Blob to">
+      {AT_ITEMS.map((i) => (
+        <span className="at-option" key={i.id} inert={!items.includes(i)}>
+          <span>
+            <button type="button" role="menuitem" className="at-item" onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(i)}>
+              <b>@{i.label}</b><span>{i.hint}</span>
+            </button>
+          </span>
+        </span>
       ))}
     </span>
   )

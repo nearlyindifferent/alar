@@ -1,3 +1,5 @@
+import { useCallMotion } from '../anim/callMotion'
+import { useAskPopup } from '../anim/askPopup'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, getCommonBounds, newElementWith } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -272,9 +274,11 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   // Talking to Blob: speak, the words appear in the box, then Blob answers on the board and out loud.
   const [micError, setMicError] = useState('')
   const [calling, setCalling] = useState(!!firstCall) // talking with Blob out loud, on this board
+  const stage = useCallMotion(motion.home, calling, busy || !empty)
   const callingRef = useRef(calling)
   callingRef.current = calling
   const dict = useDictation(setQ, setMicError) // the mic: words go in the box; nothing is sent on a pause
+  const askBack = useAskPopup<HTMLDivElement>(!!clarify && !busy)
 
 
   // Excalidraw registers the font's pieces only when the board mounts, so text measured before that (the note
@@ -370,7 +374,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     return 'Drawing it on the board now; it appears in a few seconds. Talk them through it briefly.'
   }
   const call = useBoardCall(calling, note.subjectId, boardText, drawFromCall, (why) => { setCalling(false); setMicError(why) })
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!calling) return
     document.documentElement.dataset.call = '' // the side panel and tabs fold away; the board and the ask bar stay
     if (firstCall) onFirstAskDone?.()
@@ -465,6 +469,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   // in front of you counts (the timer pauses when you switch tabs), and the minutes go to the focus log.
   const [focus, setFocus] = useState<{ planned: number; studied: number; away: number } | null>(null)
   const [picking, setPicking] = useState(false)
+  const plusMenu = useAskPopup<HTMLSpanElement>(picking && !dict.on)
   const [customising, setCustomising] = useState(false)
   const [ending, setEnding] = useState(false)
   const [focusNote, setFocusNote] = useState('')
@@ -658,8 +663,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       {/* A call: Blob jumps out of his seat at the top and talks with you in the middle of the board. No captions:
           one word says what he is doing. While he draws he steps back up so the board is clear. */}
       {calling && (
-        <div className={`call-stage ${busy || !empty ? 'is-drawing' : ''}`} aria-live="polite">
-          <LiquidBlob mood={call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking'} size={220} expressive />
+        <div ref={stage} className={`call-stage ${busy || !empty ? 'is-drawing' : ''}`} aria-live="polite">
+          <span className="call-seat" aria-hidden />
           <p className="call-status">{call.state === 'connecting' ? `Calling ${blobName}...` : busy ? 'Drawing it on the board' : call.muted ? 'Mic off' : call.state === 'speaking' ? `${blobName} is talking` : 'Listening'}</p>
         </div>
       )}
@@ -687,12 +692,15 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           if (calling) { call.send(q); setQ(''); return } // typed into the call: Blob answers out loud, and draws if it should
           void ask(q)
         }}>
-          {dict.on ? <button type="button" className="board-voice dict-cancel" onClick={dict.cancel} aria-label="Cancel" title="Cancel"><svg className="plus-x" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg></button> : <span className="focus-pick plus-pick">
-            <button type="button" className={`board-voice ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="More" title="Focus mode and sound">
-              {I('M12 5v14M5 12h14')}
+          <span className="focus-pick plus-pick">
+            <button type="button" className={`board-voice ${dict.on ? 'dict-cancel' : picking ? 'on' : ''}`}
+              onClick={dict.on ? dict.cancel : () => setPicking(!picking)} aria-expanded={dict.on ? undefined : picking}
+              aria-label={dict.on ? 'Cancel' : 'More'} title={dict.on ? 'Cancel' : 'Focus mode and sound'}>
+              <svg className={dict.on ? 'plus-x' : undefined} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth={dict.on ? '1.8' : '1.9'} strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
             </button>
-            {picking && (
-              <span className="plus-menu" role="menu">
+            {!dict.on && picking && (
+              <span ref={plusMenu} className="plus-menu" role="menu">
                 {!focus && <>
                   <small>Focus on this board for</small>
                   <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); setFocus({ planned: m, studied: 0, away: 0 }) }}>{m} min</button>)}</span>
@@ -701,7 +709,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
                 <button type="button" role="menuitemcheckbox" aria-checked={voice} className="plus-toggle" onClick={() => setVoice(!voice)}>Read answers aloud<span>{voice ? 'On' : 'Off'}</span></button>
               </span>
             )}
-          </span>}
+          </span>
           <AtMenu text={q} onPick={(i) => { if (i.id === 'learn') { setQ(''); openLearnTab() } else setQ(applyAt(q, i.fill)) }} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : dict.on ? '' : busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
           {dict.on && <><Waveform levels={dict.levels} /><button type="button" className="board-voice dict-stop" onClick={dict.stop} aria-label="Pause listening" title="Pause: fix the words, then tap the mic to go on"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><rect x="6" y="5" width="4" height="14" rx="2" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="2" fill="currentColor" /></svg></button></>}
@@ -726,7 +734,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
               </button>}
         </form>
         {clarify && !busy && (
-          <div className="board-clarify" role="group" aria-label={clarify.question}>
+          <div ref={askBack} className="board-clarify" role="group" aria-label={clarify.question}>
             <p>{clarify.question}</p>
             <div>{clarify.options.map((o) => <button key={o} type="button" onClick={() => { const c = clarify; setClarify(null); void ask(`I meant ${o}. ${c.original}`) }}>{o}</button>)}
               <button type="button" className="board-clarify-other" onClick={() => { setClarify(null); (document.querySelector('.draw .composer input') as HTMLInputElement | null)?.focus() }}>Something else</button></div>

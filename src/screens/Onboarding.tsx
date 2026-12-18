@@ -1,3 +1,4 @@
+import { holdPosition } from '../anim/startMotion'
 import { useCallback, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { FileGlyph } from '../anim/FileGlyph'
@@ -110,10 +111,10 @@ export function Onboarding() {
   }
   // Use sample subjects: Mathematics, Physics, Chemistry and Biology with their ready PDF notes and a few weeks of
   // pretend study (tests, marks, study time, shaky ideas), so every widget and report has something to show.
-  const useSamples = () => {
+  const useSamples = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (busy || filingNow) return
     cue('tap')
-    filing.remember()
+    filing.remember(event.currentTarget)
     setFilingNow(true)
     setState(() => withSamples(sampleState(Date.now()), saved, mine))
     filing.fileInto(['math', 'phy', 'chem', 'bio']) // the same filing animation as a dropped file, then on to the last page
@@ -165,7 +166,7 @@ export function Onboarding() {
           {opening ? <Birth onEnd={arrive} /> :
             <LiquidBlob expressive look={look} mood={busy ? 'thinking' : step === 'name' && name.trim() ? 'happy' : 'idle'} size={320} />}
         </div>
-        <form key={step} className={`onb-form onb-screen-${step}`} inert={opening}
+        <form onPointerDownCapture={holdPosition} key={step} className={`onb-form onb-screen-${step}`} inert={opening}
           onSubmit={e => { e.preventDefault(); next() }}>
           {step === 'hello' && <h1 tabIndex={-1}>Hi. I help you study.</h1>}
 

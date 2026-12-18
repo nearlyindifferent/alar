@@ -599,7 +599,7 @@ button.tab, .tab > button:first-child { font: inherit; border: 0; background: no
 @keyframes ink-in { from { clip-path: inset(0 0 100%); opacity: 0; } to { clip-path: inset(0); opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
   .ws-side { animation: sources-in 720ms cubic-bezier(.22,.6,.35,1) backwards; }
-  .unit:not(:first-child) { animation: unit-in 400ms cubic-bezier(.22,.6,.35,1) backwards; }
+  html:not([data-calm]) .learn:not([inert]) .unit { animation: unit-in 400ms cubic-bezier(.22,.6,.35,1) backwards; }
   .note-board .draw .excalidraw__canvas.static { animation: ink-in 1150ms 360ms cubic-bezier(.25,.45,.45,1) backwards; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -941,24 +941,21 @@ html[data-dark] .subject-card[data-subject], html[data-dark] .subjects-grid .sub
 .subject-plus { font-size: 28px; }
 
 /* Mic on: the + turns into an X (it rotates), the typing line steps aside and the voice line fills the whole bar */
-.plus-x { transform: rotate(45deg); animation: plus-to-x 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-@keyframes plus-to-x { from { transform: rotate(0deg); } }
+.plus-pick > .board-voice svg { transition-property: none; }
+.plus-x { transform: rotate(45deg); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm]) .plus-pick > .board-voice svg { transition: transform 260ms cubic-bezier(.22,.68,.28,1); }
+  html:not([data-calm]) .composer .waveform { animation: voice-in 310ms cubic-bezier(.22,.68,.28,1) backwards; }
+}
+@keyframes voice-in { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
 .composer:has(.waveform) > input { display: none; }
 .composer .waveform { flex: 1; max-width: none; min-width: 0; justify-content: space-between; padding: 0 10px; }
-@media (prefers-reduced-motion: reduce) { .plus-x { animation: none; } }
+html[data-calm] .waveform i { transition: none; }
 
 /* New subject: the name box always shows dark text on white, whatever the card colour */
 .subjects-grid .subject-make input { color: #111; background: #fff; }
 .subjects-grid .subject-make input::placeholder { color: #8a8a86; }
 
-/* The + menu opens with a small rise, like the other menus */
-.plus-menu { transform-origin: bottom left; animation: plus-menu-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.plus-menu > * { animation: plus-item-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.plus-menu > :nth-child(2) { animation-delay: 30ms; } .plus-menu > :nth-child(3) { animation-delay: 60ms; } .plus-menu > :nth-child(n+4) { animation-delay: 90ms; }
-@keyframes plus-menu-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
-@keyframes plus-item-in { from { opacity: 0; transform: translateY(4px); } }
-@media (prefers-reduced-motion: reduce) { .plus-menu, .plus-menu > * { animation: none; } }
-html[data-calm] .plus-menu, html[data-calm] .plus-menu > * { animation: none; }
 /* With 6 cards a row, the new-subject form takes two slots so its 5 x 2 colours fit */
 .subjects-grid .subject-make { grid-column: span 2; }
 .subject-make .subj-colors { grid-template-columns: repeat(5, 28px); justify-content: space-between; max-width: 260px; }
@@ -970,7 +967,20 @@ html[data-calm] .plus-menu, html[data-calm] .plus-menu > * { animation: none; }
 .tab.tab-learn.on button { color: #fff; }
 
 /* @ menu above the ask bar */
-.at-menu { left: 8px; min-width: 300px; gap: 2px; padding: 8px; }
+/* Keep the list above the home character, even while its rows fold. */
+.subject-home .composer:has(.plus-menu) { z-index: 2; }
+.at-menu { left: 8px; min-width: 300px; gap: 0; padding: 8px; }
+.at-option { overflow: clip; transition-property: none; display: grid; grid-template-rows: 1fr; }
+.at-option > span { min-height: 0; }
+.at-option:not([inert]) ~ .at-option:not([inert]) { margin-top: 2px; }
+.at-option[inert] { grid-template-rows: 0fr; opacity: 0; visibility: hidden; contain: inline-size; }
+.at-option .at-item { width: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm]) .at-option {
+    transition: grid-template-rows 245ms, margin-top 245ms, opacity 245ms, visibility 245ms;
+    transition-timing-function: cubic-bezier(.22,.68,.28,1);
+  }
+}
 .at-item { display: grid !important; gap: 1px; text-align: left; border-radius: 12px !important; padding: 8px 12px !important; background: none !important; }
 .at-item:hover, .at-item:focus-visible { background: var(--paper-2) !important; }
 .at-item b { font-size: 14px; color: var(--accent); }
