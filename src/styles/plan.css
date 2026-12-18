@@ -38,6 +38,7 @@
 }
 .ws-plan.is-open { width: 330px; }
 .plan-in {
+  position: relative;
   box-sizing: border-box;
   width: 330px;
   height: 100%;

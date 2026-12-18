@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import { completeRow, fold, still } from '../anim/startMotion'
+import { cue } from '../anim/onboardingSound'
 import { tickTask } from '../anim/taskInk'
 import { TodaySummary } from '../anim/TodaySummary'
 import { ArrowRight, Check, Close } from '../components/icons'
@@ -84,6 +85,27 @@ interface AddSheetDraft {
   titleEdited: boolean
   blob: boolean
   blobEdited: boolean
+}
+
+// A compact copy of the calendar marks for when the grid is folded,
+// behind the sheet, or showing another week. Include month changes.
+function SessionDates({ days, color, saved }: { days: Task[]; color: string; saved: boolean }) {
+  if (!days.length) return null
+  return (
+    <span className="work-session-dates" style={{ color }}>
+      Study
+      {days.map((session, i) => {
+        const date = new Date(session.due)
+        const month = !i || date.getMonth() !== new Date(days[i - 1].due).getMonth()
+        return (
+          <time key={session.due} dateTime={dayKey(session.due)} title={date.toDateString()}>
+            <i className={saved ? 'work-pop' : 'work-ghost'} style={{ animationDelay: i * 55 + 'ms' }} />
+            {month && date.toLocaleDateString(undefined, { month: 'short' }) + ' '}{date.getDate()}
+          </time>
+        )
+      })}
+    </span>
+  )
 }
 
 function DoneButton({
@@ -268,11 +290,19 @@ export function Work({
   const [viewYear, setViewYear] = useState(() => nowDate.getFullYear())
   const [viewMonth, setViewMonth] = useState(() => nowDate.getMonth())
   const [monthDir, setMonthDir] = useState<-1 | 0 | 1>(0)
+  const [weekView, setWeekView] = useState(() => matchMedia('(max-width: 720px)').matches)
 
   // Phone week-strip selected day
   const [mobileDayKey, setMobileDayKey] = useState<string>(todayKey)
 
   const [quickText, setQuickText] = useState('')
+  const [savedId, setSavedId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!savedId) return
+    if (!still()) cue('done')
+    const timer = window.setTimeout(() => setSavedId(null), 2200)
+    return () => clearTimeout(timer)
+  }, [savedId])
 
   // Drag across days to add a multi-day range (single click opens Day Panel)
   const [rangeAnchor, setRangeAnchor] = useState<number | null>(null)
@@ -354,7 +384,8 @@ export function Work({
     [openTodayCount, todayDoneTasks.length, upcoming, nowMs],
   )
 
-  const quickPreview = quickText.trim() ? parseTask(quickText, s) : null
+  const quickPreview = useMemo(() => quickText.trim() ? parseTask(quickText, s) : null, [quickText, s])
+  const saved = savedId ? taskById.get(savedId) : null
 
   // Mobile week strip data
   const mobileDayMs = useMemo(() => dayKeyToMs(mobileDayKey, 0), [mobileDayKey])
@@ -460,10 +491,11 @@ export function Work({
       }
     }
     window.addEventListener('pointerup', finish)
-    window.addEventListener('pointercancel', finish)
+    const cancel = () => { setRangeAnchor(null); setRangeHover(null) }
+    window.addEventListener('pointercancel', cancel)
     return () => {
       window.removeEventListener('pointerup', finish)
-      window.removeEventListener('pointercancel', finish)
+      window.removeEventListener('pointercancel', cancel)
     }
   })
 
@@ -484,13 +516,28 @@ export function Work({
   }
 
   const shiftMobileWeek = (delta: -1 | 1) => {
+    setMonthDir(delta)
     setMobileDayKey(dayKey(addLocalDays(mobileDayMs, delta * 7, 0)))
+  }
+
+  const switchView = (week: boolean) => {
+    if (week === weekView) return
+    if (week) {
+      if (!mobileDayKey.startsWith(monthKey)) setMobileDayKey(todayKey.startsWith(monthKey) ? todayKey : monthKey + '-01')
+    } else {
+      const day = new Date(mobileDayMs)
+      setViewYear(day.getFullYear())
+      setViewMonth(day.getMonth())
+    }
+    setMonthDir(0)
+    setWeekView(week)
+    if (!still()) cue('tap')
   }
 
   const handleToggleDone = (taskId: string, buttonEl: HTMLButtonElement) => {
     const res = toggleTask(taskId)
     if (!res) return
-    if (res.done && res.xpDelta > 0) {
+    if (res.done && res.xpDelta > 0 && !still() && !buttonEl.closest('dialog')) {
       const from = buttonEl.getBoundingClientRect()
       const target = document.getElementById('rail-profile-btn')?.getBoundingClientRect()
       const x = from.left + from.width / 2
@@ -553,6 +600,7 @@ export function Work({
 
     if (draft.editingTaskId) {
       const editId = draft.editingTaskId
+      setSavedId(editId)
       setState((st) => ({
         ...st,
         tasks: updateTaskInList(st.tasks, editId, {
@@ -568,7 +616,7 @@ export function Work({
         }),
       }))
     } else {
-      addCalendarTask({
+      const added = addCalendarTask({
         subjectId: draft.subjectId,
         title: resolvedTitle,
         kind: draft.kind,
@@ -579,25 +627,30 @@ export function Work({
         sourceIds: draft.sourceIds,
         blob: draft.kind === 'study' ? false : draft.blob,
       })
+      if (added) setSavedId(added.id)
     }
 
     setDraft(null)
   }
 
-  const draftBlobPreviewCount = useMemo(() => {
-    if (!draft || !draft.blob || draft.kind === 'study' || !Number.isFinite(dayKeyToMs(draft.startKey, 9))) return 0
-    const fakeTask: Task = {
-      id: 'preview',
-      subjectId: draft.subjectId,
-      title: draft.title || 'Work',
-      kind: draft.kind,
-      due: dayKeyToMs(draft.startKey, 9),
-      done: false,
-      chapters: draft.chapters,
-      blob: true,
-    }
-    return planBlobSessions(fakeTask).length
-  }, [draft])
+  const preview = draft ?? quickPreview
+  const previewColor = accent(subById.get(preview?.subjectId ?? saved?.subjectId ?? '')?.color ?? 'blue')
+  const sessions = useMemo(() => {
+    if (!preview?.subjectId) return []
+    const due = 'startKey' in preview ? dayKeyToMs(preview.startKey, 9) : preview.due
+    const blob = 'blob' in preview ? preview.blob : isAssessmentKind(preview.kind)
+    if (!blob || !Number.isFinite(due)) return []
+    return planBlobSessions({ ...preview, id: 'preview', due, done: false, blob })
+  }, [preview])
+  const draftBlobPreviewCount = sessions.length
+  const ghost = (key: string) => {
+    const i = sessions.findIndex(t => dayKey(t.due) === key)
+    return i < 0 ? null : (
+      <i aria-hidden className="work-ghost" style={{ color: previewColor, animationDelay: i * 55 + 'ms' }} />
+    )
+  }
+  const savedSessions = saved ? s.tasks.filter(t => t.fromTask === saved.id) : []
+  const pop = (t: Task) => t.id === savedId || t.fromTask === savedId ? ' work-pop' : ''
 
   const draftChapters = useMemo(
     () => (draft?.subjectId ? chaptersOf(draft.subjectId, s) : []),
@@ -630,12 +683,16 @@ export function Work({
               className="work-quick"
               onSubmit={(e) => {
                 e.preventDefault()
-                if (quickText.trim() && addTask(quickText)) setQuickText('')
+                const added = quickText.trim() && addTask(quickText)
+                if (added) {
+                  setSavedId(added.id)
+                  setQuickText('')
+                }
               }}
             >
               <input
                 value={quickText}
-                onChange={(e) => setQuickText(e.target.value)}
+                onChange={(e) => { setSavedId(null); setQuickText(e.target.value) }}
                 placeholder="Add work, e.g. Physics worksheet due Friday"
                 aria-label="Add work"
               />
@@ -647,13 +704,23 @@ export function Work({
                 Add
               </button>
             </form>
-            {quickPreview && (
-              <div className="work-quick-preview">
-                <b>{formatReadableTitle(quickPreview.title)}</b>, {subById.get(quickPreview.subjectId)?.name ?? 'no subject'}
-                {quickPreview.chapter && <>, {quickPreview.chapter}</>}, due{' '}
-                {new Date(quickPreview.due).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
-              </div>
-            )}
+            <div className="work-quick-preview" role="status">
+              {quickPreview && !draft ? (
+                <>
+                  <div className="work-quick-line">
+                    <b>{formatReadableTitle(quickPreview.title)}, {subById.get(quickPreview.subjectId)?.name ?? 'no subject'}
+                    {quickPreview.chapter && <>, {quickPreview.chapter}</>}</b>
+                    <span>due {new Date(quickPreview.due).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                  </div>
+                  <SessionDates days={sessions} color={previewColor} saved={false} />
+                </>
+              ) : saved && !draft && (
+                <>
+                  <div className="work-quick-line"><b>Saved {formatReadableTitle(saved.title)}</b></div>
+                  <SessionDates days={savedSessions} color={previewColor} saved />
+                </>
+              )}
+            </div>
           </div>
 
           <button
@@ -802,7 +869,7 @@ export function Work({
                 const metaText = sub?.name ? `${sub.name}, ${item.phrase}` : item.phrase
 
                 return (
-                  <li key={item.task.id}>
+                  <li key={item.task.id} className={pop(item.task)}>
                     <button
                       type="button"
                       className={`work-up-row ${item.urgent ? 'urgent' : ''} ${late ? 'late' : ''}`}
@@ -839,7 +906,7 @@ export function Work({
       {/* Month view (tertiary, folded by default) */}
       <section className={`work-cal-section ${monthOpen ? 'is-open' : ''}`} aria-labelledby={monthSectionTitleId}>
         <div className="work-cal-disclosure">
-          <h2 id={monthSectionTitleId} className="work-cal-section-title">Month view</h2>
+          <h2 id={monthSectionTitleId} className="work-cal-section-title">Calendar</h2>
           <button
             type="button"
             className="work-cal-toggle"
@@ -850,10 +917,16 @@ export function Work({
             <span>{monthOpen ? 'Hide' : 'Show'}</span>
             <ChevronDown rotated={monthOpen} />
           </button>
+          {monthOpen && (
+            <div className="work-views" role="group" aria-label="Calendar view">
+              <button type="button" aria-pressed={weekView} onClick={() => switchView(true)}>Week</button>
+              <button type="button" aria-pressed={!weekView} onClick={() => switchView(false)}>Month</button>
+            </div>
+          )}
         </div>
 
         {(monthOpen || monthClosing) && (
-          <div id={monthBodyId} className="work-cal-body" inert={!monthOpen}>
+          <div id={monthBodyId} className="work-cal-body" data-view={weekView ? 'week' : 'month'} inert={!monthOpen}>
             {/* Desktop calendar toolbar */}
             <div className="work-cal-bar">
               <div className="work-cal-nav">
@@ -903,7 +976,7 @@ export function Work({
                                 key={`${seg.task.id}-${weekKey}`}
                                 type="button"
                                 data-task-id={seg.task.id}
-                                className={`work-span-bar kind-${kind} ${seg.span === 1 ? 'single-col' : ''} ${seg.task.done ? 'done' : ''} ${seg.continuesLeft ? 'cont-left' : ''} ${seg.continuesRight ? 'cont-right' : ''}`}
+                                className={`work-span-bar kind-${kind} ${seg.span === 1 ? 'single-col' : ''} ${seg.task.done ? 'done' : ''} ${seg.continuesLeft ? 'cont-left' : ''} ${seg.continuesRight ? 'cont-right' : ''}${pop(seg.task)}`}
                                 style={{
                                   gridColumn: `${seg.colStart} / span ${seg.span}`,
                                   gridRow: seg.lane + 1,
@@ -968,6 +1041,7 @@ export function Work({
                                 </button>
 
                                 <div className="work-day-right">
+                                  {part.deadlines.length > 0 && <i aria-hidden className={`work-compact-deadline${part.deadlines.some(pop) ? ' work-pop' : ''}`} />}
                                   {part.studySessions.length > 0 && (
                                     <button
                                       type="button"
@@ -979,14 +1053,16 @@ export function Work({
                                       title={`${part.studySessions.length} ${s.settings.blobName} study session${part.studySessions.length === 1 ? '' : 's'}`}
                                       aria-label={`${part.studySessions.length} ${s.settings.blobName} study session${part.studySessions.length === 1 ? '' : 's'}`}
                                     >
-                                      {part.studySessions.slice(0, 3).map((sess) => (
+                                      {part.studySessions.slice(-3).map((sess) => (
                                         <span
                                           key={sess.id}
-                                          className={`work-study-dot ${sess.done ? 'done' : ''}`}
+                                          className={`work-study-dot ${sess.done ? 'done' : ''}${pop(sess)}`}
+                                          style={{ color: accent(subById.get(sess.subjectId)?.color ?? 'blue') }}
                                         />
                                       ))}
                                     </button>
                                   )}
+                                  {ghost(cell.key)}
                                   <button
                                     type="button"
                                     className="work-cell-add"
@@ -1018,7 +1094,7 @@ export function Work({
                                       key={t.id}
                                       type="button"
                                       data-task-id={t.id}
-                                      className={`work-ev kind-${kind} ${t.done ? 'done' : ''}`}
+                                      className={`work-ev kind-${kind} ${t.done ? 'done' : ''}${pop(t)}`}
                                       style={{ ['--pill' as string]: color }}
                                       onClick={(e) => handleEventClick(e, t, cell.key)}
                                       title={`${readableTitle} (${kindLabel(kind, t.customKind)}${sub ? `, ${sub.name}` : ''})`}
@@ -1073,7 +1149,7 @@ export function Work({
                 </div>
               </div>
 
-              <div className="work-week-strip" role="tablist" aria-label="Days of the week">
+              <div key={mobileWeekCells[0].key} className={`work-week-strip ${monthDir === 1 ? 'slide-next' : monthDir === -1 ? 'slide-prev' : ''}`} role="tablist" aria-label="Days of the week">
                 {mobileWeekCells.map((cell, i) => {
                   const part = partitionDayTasks(s.tasks, cell.dayMs)
                   const selected = cell.key === mobileDayKey
@@ -1083,6 +1159,7 @@ export function Work({
                       key={cell.key}
                       type="button"
                       role="tab"
+                      data-week-day={cell.key}
                       aria-selected={selected}
                       className={`work-strip-day ${selected ? 'selected' : ''} ${isToday ? 'is-today' : ''}`}
                       onClick={() => setMobileDayKey(cell.key)}
@@ -1090,8 +1167,11 @@ export function Work({
                       <span className="work-strip-wd">{WEEKDAYS[i]}</span>
                       <strong className="work-strip-num">{cell.dayNumber}</strong>
                       <span className="work-strip-dots" aria-hidden>
-                        {part.deadlines.length > 0 && <i className="dot-deadline" />}
-                        {part.studySessions.length > 0 && <i className="dot-study" />}
+                        {part.deadlines.length > 0 && <i className={`dot-deadline${part.deadlines.some(pop) ? ' work-pop' : ''}`} />}
+                        {part.studySessions.slice(-2).map(sess => (
+                          <i key={sess.id} className={`dot-study${pop(sess)}`} style={{ color: accent(subById.get(sess.subjectId)?.color ?? 'blue') }} />
+                        ))}
+                        {ghost(cell.key)}
                       </span>
                     </button>
                   )
@@ -1104,7 +1184,7 @@ export function Work({
               </div>
 
               {/* Selected Day Agenda */}
-              <div className="work-agenda">
+              <div className="work-agenda" key={mobileDayKey}>
                 <div className="work-agenda-head">
                   <div>
                     <h4>
@@ -1628,7 +1708,7 @@ export function Work({
               {/* 5. Blob revision planner toggle */}
               {draft.kind !== 'study' && (
                 <div className={`work-blob-toggle ${draft.blob ? 'on' : ''}`}>
-                  <div className="work-blob-copy">
+                  <div className="work-blob-copy" role="status">
                     <b>{s.settings.blobName} plans revision</b>
                     <span>
                       {draft.blob
@@ -1637,6 +1717,7 @@ export function Work({
                           : 'No earlier days left to schedule study sessions.'
                         : 'Off. Only adds this item to the calendar.'}
                     </span>
+                    <SessionDates days={sessions} color={previewColor} saved={false} />
                   </div>
                   <button
                     type="button"

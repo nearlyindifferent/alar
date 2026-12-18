@@ -276,12 +276,16 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const [markError, setMarkError] = useState('')
   const [clarify, setClarify] = useState<{ question: string; options: string[]; original: string } | null>(null) // Blob was not sure what it read
   const [jobs, setJobs] = useState<ReturnType<typeof jobButtons>>([])
-  const startJob = useJobMotion(motion.home, jobs, busy)
+  const startJob = useJobMotion(motion.home, motion.layer, jobs, busy)
   // Approve, Not now or Undo on a plan card. Kept out of the board's undo history: the calendar change is real.
   const actJob = (id: string, act: 'approve' | 'decline' | 'undo') => {
     const a = api.current
     const box = a?.getSceneElements().find((e) => e.id === id)
     if (!a || !box?.customData?.jobId) return
+    if (busy && motion.layer.current?.childElementCount) {
+      motion.finish(true)
+      setBusy(false)
+    }
     startJob(id, act)
     const data = actOnJob(box.customData as JobData, act)
     a.updateScene({ elements: a.getSceneElements().map((e) => (e.id === id ? newElementWith(e, { customData: data }) : e)), captureUpdate: CaptureUpdateAction.NEVER })
@@ -708,7 +712,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       ))}
 
       {jobs.map(({ id, data, x, y }) => (
-        <div className="job-actions" key={id} data-job={id} style={{ left: x, top: y }}>
+        <div className="job-actions" key={id} data-job={id} style={{ left: x, top: y, maxWidth: `calc(100% - ${x + 8}px)` }}>
           {data.status === 'waiting' ? <>
             <button type="button" className="job-go" onClick={() => actJob(id, 'approve')}>Approve</button>
             <button type="button" onClick={() => actJob(id, 'decline')}>Not now</button>

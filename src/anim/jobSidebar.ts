@@ -7,9 +7,9 @@ function rows(side: Element | null, selector: string, attr: string) {
   return new Map(Array.from(list ?? [], el => [el.getAttribute(attr)!, { el, rect: el.getBoundingClientRect() }]))
 }
 
-function read(side: Element | null) {
+function read(side: Element | null, plan: Element | null) {
   return {
-    tasks: rows(side, '[data-task]', 'data-task'),
+    tasks: rows(plan, '[data-task]', 'data-task'),
     heads: rows(side, '.src-group:not(.src-group-other)', 'aria-label'),
     notes: rows(side, '[data-source]', 'data-source'),
   }
@@ -18,12 +18,15 @@ function read(side: Element | null) {
 // Measure before the real store change, then compare by id. This includes
 // revision sessions and skips events placed in another subject.
 export function snapshot(board: HTMLElement) {
-  const side = board.closest('.ws')?.querySelector<HTMLElement>('.ws-side:not(.is-closed)') ?? null
-  const before = read(side)
-  const due = () => side?.querySelector<HTMLElement>('.src-due-list, .src-due-empty')
+  const ws = board.closest('.ws')
+  const side = ws?.querySelector<HTMLElement>('.ws-side:not(.is-closed)') ?? null
+  // Coming up (the tasks a calendar job adds) lives in the Plan panel on the right, when it is open.
+  const plan = ws?.querySelector<HTMLElement>('.ws-plan.is-open .plan-in') ?? null
+  const before = read(side, plan)
+  const due = () => plan?.querySelector<HTMLElement>('.plan-due .src-due-list, .plan-due .src-due-empty')
   const height = due()?.offsetHeight
   return (proposal: Proposal, undo: boolean, origin: { x: number; y: number }, step: number, duration: number) => {
-    const after = read(side)
+    const after = read(side, plan)
     const animations: Animation[] = []
     const run = (...args: Parameters<typeof move>) => {
       const a = move(...args)
@@ -32,11 +35,12 @@ export function snapshot(board: HTMLElement) {
     }
     const out = { opacity: 0, transform: 'translateX(24px) scale(.95)' }
     const here = { opacity: 1, transform: 'none' }
-    if (side && undo) {
-      const panel = side.getBoundingClientRect()
-      const scale = side.offsetWidth / panel.width
+    if (undo) {
       let i = 0
-      for (const key of ['tasks', 'heads'] as const) {
+      for (const [box, key] of [[plan, 'tasks'], [side, 'heads']] as const) {
+        if (!box) continue
+        const panel = box.getBoundingClientRect()
+        const scale = box.offsetWidth / panel.width
         for (const [id, { el, rect }] of before[key]) {
           if (after[key].has(id) || rect.top > panel.bottom || rect.bottom < panel.top) continue
           const copy = el.cloneNode(true) as HTMLElement
@@ -44,9 +48,9 @@ export function snapshot(board: HTMLElement) {
           copy.removeAttribute('data-task')
           copy.querySelector('.src-group-body')?.remove()
           Object.assign(copy.style, { position: 'absolute', pointerEvents: 'none', zIndex: 1,
-            top: (rect.top - panel.top) * scale + side.scrollTop + 'px', left: (rect.left - panel.left) * scale + 'px',
-            width: rect.width * scale + 'px', background: 'white' })
-          side.append(copy)
+            top: (rect.top - panel.top) * scale + box.scrollTop + 'px', left: (rect.left - panel.left) * scale + 'px',
+            width: rect.width * scale + 'px', background: 'var(--paper)' })
+          box.append(copy)
           const exit = run(copy, [here, out], 230, Math.min(i++ * 44, 270), 'ease-in', 'both')
           exit.onfinish = exit.oncancel = () => copy.remove()
         }
@@ -61,7 +65,7 @@ export function snapshot(board: HTMLElement) {
         if (block.classList.contains('src-due-empty')) run(block, [{ opacity: 0 }, { opacity: 1 }], 200, 280)
       }
       const added = [...after.tasks].filter(([id]) => !before.tasks.has(id))
-      added.forEach(([, { el }], i) => run(el, [out, here], 320, duration - 820 + i * Math.min(135, 810 / added.length)))
+      added.forEach(([, { el }], i) => run(el, [out, here], 320, (undo ? 160 : duration - 820) + i * Math.min(115, 460 / added.length)))
       for (const [id, { el, rect }] of after.tasks) {
         const old = before.tasks.get(id)
         if (old && old.rect.y !== rect.y) run(el, [{ transform: `translateY(${old.rect.y - rect.y}px)` }, here], 330, undo ? 160 : duration - 900)

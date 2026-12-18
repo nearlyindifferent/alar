@@ -26,12 +26,30 @@
   margin-inline: auto;
 }
 
+/* Use the vacant right slot of the top bar on My work. The floating
+   profile button otherwise intercepts taps on the calendar and agenda. */
+.home-shell:has(.work-page) .corner-blob {
+  top: 4px;
+  bottom: auto;
+  right: clamp(8px, 2vw, 28px);
+  height: 56px;
+  padding: 0;
+  flex-direction: row;
+}
+.home-shell:has(.work-page) .corner-blob-figure { padding: 0; }
+.home-shell:has(.work-page) .corner-blob-figure svg { width: 70px; height: auto; }
+.home-shell:has(.work-page) .corner-blob-tip { right: 100%; }
+@media (max-width: 720px) {
+  .home-shell:has(.work-page) .corner-blob-tip { display: none; }
+  .home-shell:has(.work-page) .corner-blob-figure svg { width: 54px; }
+}
+
 /* ---------- Top Header ---------- */
 
 .work-top {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px 24px;
 }
@@ -127,13 +145,47 @@
 }
 
 .work-quick-preview {
+  height: 52px;
   font-size: 13px;
   color: var(--ink-2);
-  padding: 8px 16px 0;
+  padding: 6px 10px 0;
   line-height: 1.4;
 }
 
+.work-quick-line, .work-session-dates, .work-session-dates time {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 5px;
+}
+
+.work-session-dates {
+  gap: clamp(4px, 1.6vw, 10px);
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 3px;
+  overflow-x: auto;
+  padding-block: 2px;
+}
+
+.work-session-dates time { gap: 3px; color: inherit; }
+.work-session-dates i, .work-ghost {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+  pointer-events: none;
+}
+
+i.work-ghost { background: var(--paper); border: 2px solid currentColor; }
+.work-day-right { position: relative; }
+.work-strip-day.selected .work-ghost { outline: 1px solid var(--paper); }
+
 .work-quick-preview b {
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--work-ink);
   font-weight: 600;
 }
@@ -679,9 +731,22 @@
 .work-cal-disclosure {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
+
+.work-views { display: flex; margin-left: 8px; }
+.work-views button {
+  background: var(--paper);
+  color: var(--ink);
+  padding: 9px 14px;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 0;
+}
+.work-views button[aria-pressed="true"] { color: var(--paper); background: var(--ink); }
+.work-compact-deadline { display: none; }
+[data-view="week"] :is(.work-cal-bar, .work-cal-desktop) { display: none; }
+[data-view="week"] .work-cal-mobile { display: flex; }
 
 .work-cal-section-title {
   margin: 0;
@@ -725,7 +790,6 @@
   gap: 16px;
   margin-top: 16px;
   padding-top: 24px;
-  border-top: 1px solid var(--line);
 }
 
 .work-cal-bar {
@@ -792,7 +856,7 @@
   color: var(--work-blue);
 }
 
-/* Desktop Month Grid (calm, hairline weeks, no heavy cell borders) */
+/* Month grid */
 .work-cal-desktop {
   display: flex;
   flex-direction: column;
@@ -801,7 +865,6 @@
 .work-weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  border-bottom: 1.5px solid var(--work-ink);
   padding-bottom: 8px;
 }
 
@@ -820,11 +883,11 @@
   user-select: none;
 }
 
-.work-weeks.slide-next {
+:is(.work-weeks, .work-week-strip).slide-next {
   animation: work-slide-next 220ms cubic-bezier(0.2, 0.85, 0.25, 1);
 }
 
-.work-weeks.slide-prev {
+:is(.work-weeks, .work-week-strip).slide-prev {
   animation: work-slide-prev 220ms cubic-bezier(0.2, 0.85, 0.25, 1);
 }
 
@@ -840,7 +903,6 @@
 
 .work-week {
   position: relative;
-  border-bottom: 1px solid var(--line);
 }
 
 /* Continuous multi-day spanning bar layer */
@@ -951,7 +1013,7 @@
   position: relative;
   min-height: 118px;
   padding: 10px 9px 10px;
-  border-right: 1px solid rgb(0 0 0 / 0.045);
+  border-radius: 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -959,10 +1021,6 @@
   cursor: pointer;
   min-width: 0;
   transition: background-color 140ms ease, box-shadow 140ms ease;
-}
-
-.work-day:last-child {
-  border-right: 0;
 }
 
 .work-day:hover {
@@ -975,15 +1033,6 @@
 
 .work-day.outside .work-day-num {
   color: #babab5;
-}
-
-.work-day.is-today {
-  background: color-mix(in oklch, var(--accent, #1d3fe0) 5.5%, white);
-  box-shadow: inset 0 3px 0 var(--work-blue);
-}
-
-.work-day.is-today:hover {
-  background: color-mix(in oklch, var(--accent, #1d3fe0) 8%, white);
 }
 
 .work-day.in-range {
@@ -1058,16 +1107,15 @@
 }
 
 .work-study-dot {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: var(--work-blue);
-  opacity: 0.7;
+  background: currentColor;
 }
 
 .work-study-dot.done {
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--work-blue);
+  border: 1.5px solid currentColor;
   opacity: 0.4;
 }
 
@@ -1301,15 +1349,14 @@
 }
 
 .work-strip-dots .dot-study {
-  width: 5px;
-  height: 5px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--work-blue);
-  opacity: 0.7;
+  background: currentColor;
 }
 
 .work-strip-day.is-today:not(.selected) {
-  box-shadow: inset 0 0 0 1.5px var(--work-blue);
+  outline: 1.5px solid var(--work-blue); outline-offset: -1.5px;
 }
 
 .work-strip-day.selected {
@@ -1321,11 +1368,8 @@
   color: rgb(255 255 255 / 0.8);
 }
 
-.work-strip-day.selected .dot-deadline,
-.work-strip-day.selected .dot-study {
-  background: #fff;
-  opacity: 0.9;
-}
+.work-strip-day.selected .dot-deadline { background: var(--paper); }
+.work-strip-day.selected .dot-study { outline: 1px solid var(--paper); }
 
 .work-agenda {
   background: var(--work-stone);
@@ -1426,7 +1470,6 @@
 
 .work-week-others {
   padding-top: 8px;
-  border-top: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1599,7 +1642,6 @@ html[data-calm] .work-page > .xp-fly { clip-path: inset(100%); }
   display: flex;
   flex-direction: column;
   background: var(--paper);
-  box-shadow: -20px 0 60px -24px rgb(0 0 0 / 0.28);
 }
 
 .work-drawer-head {
@@ -1608,7 +1650,6 @@ html[data-calm] .work-page > .xp-fly { clip-path: inset(100%); }
   justify-content: space-between;
   gap: 12px;
   padding: 24px 24px 18px;
-  border-bottom: 1px solid var(--line);
 }
 
 .work-drawer-date {
@@ -1712,7 +1753,7 @@ html[data-calm] .work-page > .xp-fly { clip-path: inset(100%); }
 
 .work-drawer-card.is-focused {
   background: var(--work-cool);
-  box-shadow: inset 0 0 0 1.5px var(--work-blue);
+  outline: 1.5px solid var(--work-blue); outline-offset: -1.5px;
 }
 
 .work-drawer-card.is-done {
@@ -1906,7 +1947,6 @@ html[data-calm] .work-page > .xp-fly { clip-path: inset(100%); }
 
 .work-drawer-foot {
   padding: 16px 24px 22px;
-  border-top: 1px solid var(--line);
 }
 
 /* Compact Add / Edit Sheet */
@@ -1930,7 +1970,6 @@ html[data-calm] .work-page > .xp-fly { clip-path: inset(100%); }
   background: var(--paper);
   border-radius: 26px;
   overflow: hidden;
-  box-shadow: 0 28px 68px -20px rgb(0 0 0 / 0.28);
 }
 
 .work-sheet-head {
@@ -2063,13 +2102,16 @@ html[data-calm] .work-page > .xp-fly { clip-path: inset(100%); }
   gap: 14px;
   padding: 11px 14px;
   border-radius: 14px;
-  background: var(--work-stone);
-  transition: background-color 150ms ease, box-shadow 150ms ease;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+
+  flex: none;
 }
 
+.work-sheet-body .work-blob-toggle { min-height: 108px; }
+
 .work-blob-toggle.on {
-  background: var(--work-cool);
-  box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--accent, #1d3fe0) 40%, transparent);
+  border-color: var(--blob-accent, var(--accent));
 }
 
 .work-blob-copy {
@@ -2085,7 +2127,7 @@ html[data-calm] .work-page > .xp-fly { clip-path: inset(100%); }
   color: var(--work-ink);
 }
 
-.work-blob-copy span {
+.work-blob-copy > span:not(.work-session-dates) {
   font-size: 12.5px;
   color: var(--ink-2);
   line-height: 1.35;
@@ -2097,7 +2139,6 @@ html[data-calm] .work-page > .xp-fly { clip-path: inset(100%); }
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 24px 20px;
-  border-top: 1px solid var(--line);
 }
 
 .work-cancel-btn {
@@ -2136,7 +2177,14 @@ html[data-calm] .work-page > .xp-fly { clip-path: inset(100%); }
 
 /* ---------- Responsive Breakpoints ---------- */
 
+@media (max-width: 1250px) {
+  .work-today-tag { display: none; }
+}
 @media (max-width: 1040px) {
+  .work-study-dots { gap: 2px; padding-inline: 0; }
+  .work-day-top, .work-day-right { gap: 3px; }
+  .work-day { padding-inline: 4px; }
+  .work-cell-add { display: none; }
   .work-lead {
     grid-template-columns: 1fr;
   }
@@ -2247,15 +2295,19 @@ html[data-calm] .work-page > .xp-fly { clip-path: inset(100%); }
     border-radius: 50%;
   }
 
-  /* Hide desktop month grid + desktop toolbar on phone; show Week Strip + Agenda */
-  .work-cal-bar,
-  .work-cal-desktop {
-    display: none;
-  }
-
-  .work-cal-mobile {
-    display: flex;
-  }
+  .work-cal-disclosure { gap: 4px; flex-wrap: wrap; }
+  .work-cal-toggle, .work-views button { font-size: 13px; padding: 8px 10px; }
+  .work-views { margin-left: auto; }
+  .work-cal-nav { width: 100%; gap: 8px; justify-content: space-between; }
+  .work-month-heading { min-width: 0; font-size: 18px; }
+  .work-weekdays div { padding: 0; text-align: center; font-size: 10px; }
+  .work-day { padding: 4px 0; min-height: 58px; }
+  .work-day-top { flex-direction: column; gap: 3px; }
+  .work-day-num { justify-content: center; height: 30px; width: 100%; font-size: 15px; }
+  .work-day-right, .work-study-dots { gap: 2px; padding: 0; }
+  .work-study-dot, .work-compact-deadline { width: 6px; height: 6px; }
+  .work-compact-deadline { display: block; background: var(--ink); border-radius: 50%; }
+  .work-week-spans, .work-span-spacer, .work-day-items { display: none; }
 
   /* Drawer slides up as a bottom sheet on phones */
   .work-dialog-drawer[open] {
@@ -2277,9 +2329,49 @@ html[data-calm] .work-page > .xp-fly { clip-path: inset(100%); }
 
 /* ---------- Reduced Motion ---------- */
 
+/* A single glance when a quiet day opens. No ongoing idle loop. */
+:is(.work-today-empty p, .work-drawer-empty p, .work-empty-note)::before {
+  content: '';
+  display: inline-block;
+  vertical-align: -2px;
+  width: 18px;
+  height: 14px;
+  margin-right: 7px;
+  border-radius: 55% 56% 44% 46%;
+  background: var(--blob-accent, var(--accent)) center / 18px 14px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14'%3E%3Cellipse cx='7' cy='7' rx='1' ry='2' fill='white'/%3E%3Cellipse cx='12' cy='7' rx='1' ry='2' fill='white'/%3E%3C/svg%3E");
+}
+
+@keyframes work-glance {
+  40% { transform: translateY(-3px) rotate(6deg); }
+  70% { transform: translateY(-1px) rotate(-3deg); }
+}
+@keyframes work-arrive {
+  from { opacity: 0; transform: translateY(5px) scale(.94); }
+}
+@keyframes work-dot {
+  from { transform: scale(.12); opacity: 0; }
+  65% { transform: scale(1.3); opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm]) :is(.work-cal-desktop, .work-cal-mobile, .work-views button[aria-pressed="true"]) {
+    animation: work-arrive 310ms cubic-bezier(0.2, 1.15, 0.3, 1) backwards;
+    transform-origin: center top;
+  }
+  html:not([data-calm]) :is(.work-today-empty p, .work-drawer-empty p, .work-empty-note)::before {
+    animation: work-glance 1400ms ease-in-out 180ms;
+  }
+  html:not([data-calm]) :is(.work-pop, .work-quick-line, .work-agenda) {
+    animation: work-arrive 340ms cubic-bezier(0.2, 1.15, 0.3, 1) backwards;
+  }
+  html:not([data-calm]) :is(.work-ghost, i.work-pop, .work-study-dot.work-pop) {
+    animation: work-dot 370ms cubic-bezier(0.2, 1.15, 0.3, 1) backwards;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .work-weeks.slide-next,
-  .work-weeks.slide-prev,
+  :is(.work-weeks, .work-week-strip).slide-next,
+  :is(.work-weeks, .work-week-strip).slide-prev,
   .work-dialog::backdrop,
   .work-dialog-drawer[open],
   .work-dialog-sheet[open] {
