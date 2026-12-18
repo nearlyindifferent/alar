@@ -436,7 +436,7 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
         )}
 
         {!chapterGroups.length && !otherNotes.length && (
-          <div className="sb-empty">{query ? 'Nothing matches.' : 'No notes yet. Ask Blob, or make one with the compose button.'}</div>
+          <div className="sb-empty"><span className="empty-shapes" aria-hidden><i /></span>{query ? 'Nothing matches.' : 'No notes yet. Ask Blob, or make one with the compose button.'}</div>
         )}
 
         {newChapter !== null ? (
