@@ -684,3 +684,6 @@ html[data-dark] .widget-card { border-color: var(--line); }
 .widgets-pick-item .widget-icon, .widgets-pick-item > svg:first-child { color: var(--accent); }
 .widgets-pick-item.is-on { border-color: var(--accent); background: var(--paper); }
 .widgets-pick-state { margin-top: auto; color: var(--accent); }
+.widget-weak-go { display: grid; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.widget-weak-go .widget-weak-note { display: block; }
+.widget-weak-go:hover .widget-row-title { color: var(--blob-accent, var(--accent)); }

@@ -59,6 +59,11 @@ export function tierLabel(tier: CardTier): string {
   }
 }
 
+/** True once the student has done anything the card counts. Until then the card shows dashes, not made-up starting numbers. */
+export const hasPlayed = (s: AppState) =>
+  (s.attempts?.length ?? 0) > 0 || (s.marks?.length ?? 0) > 0 || (s.focusLog?.length ?? 0) > 0 || (s.xp ?? 0) > 0 ||
+  (s.tasks ?? []).some((t) => t.done) || Object.values(s.journeys ?? {}).some((j) => j.xp > 0)
+
 /** Count consecutive active days ending today (or yesterday if nothing logged yet today). */
 export function studyStreak(s: AppState, now = Date.now()): number {
   const activeDays = new Set<string>()

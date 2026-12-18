@@ -7,6 +7,10 @@ import { emphasiseKeywords, LEVEL_COUNT, startsHard, type JourneyLevel } from '.
 import type { UnitStart } from '../lib/types'
 import type { JourneyQuestion } from '../lib/journeyOrder'
 import { say } from '../lib/voice'
+import { move, still } from '../anim/startMotion'
+import { cue } from '../anim/onboardingSound'
+
+const SPRING = 'cubic-bezier(0.2, 1.15, 0.3, 1)' // the bubble spring the board and ask bar use
 
 const familiarity = [
   ['new', 'Brand new to me'], ['some', "I've seen some of it"],
@@ -32,6 +36,24 @@ export function GettingStarted({ subject, unit, topics, onClose, onStart }: Intr
   const selected = step ? goal : known
   const choose = step ? setGoal : setKnown
   const options = step ? purposes : familiarity
+  // Each question slides in from the side it comes from (forward from the right, Back from the left), its answers one by one
+  const root = useRef<HTMLDivElement>(null)
+  const way = useRef(1)
+  useLayoutEffect(() => {
+    const el = root.current
+    if (!el || still()) return
+    const first = !el.dataset.shown
+    el.dataset.shown = '1'
+    if (first) el.querySelectorAll(':scope > .lesson-overview > *').forEach((p, i) => move(p, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 460, i * 60, SPRING))
+    el.querySelectorAll(':scope > .lesson-setup > :is(.note-sub, h2, .lesson-choice, small)').forEach((p, i) =>
+      move(p, [{ opacity: 0, transform: `translateX(${36 * way.current}px)` }, { opacity: 1, transform: 'none' }], 440, (first ? 160 : 0) + i * 48, SPRING))
+  }, [step])
+  const pick = (i: number, button?: HTMLElement) => {
+    cue('pick')
+    choose(i)
+    if (button && !still()) move(button, [{ transform: 'scale(0.96)' }, { transform: 'scale(1.025)' }, { transform: 'none' }], 340, 0, SPRING)
+  }
+  const goTo = (n: number) => { way.current = n > step ? 1 : -1; cue(n > step ? 'tap' : 'back'); setStep(n) }
 
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
@@ -39,7 +61,7 @@ export function GettingStarted({ subject, unit, topics, onClose, onStart }: Intr
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable], [role="dialog"]')) return
       if (/^[1-4]$/.test(e.key)) {
         e.preventDefault()
-        choose(Number(e.key) - 1)
+        pick(Number(e.key) - 1, document.querySelectorAll<HTMLElement>('.lesson-choice')[Number(e.key) - 1])
       }
     }
     window.addEventListener('keydown', shortcut)
@@ -47,7 +69,7 @@ export function GettingStarted({ subject, unit, topics, onClose, onStart }: Intr
   }, [choose])
 
   return (
-    <div className="journey-intro">
+    <div className="journey-intro" ref={root}>
       <button className="quiz-x" onClick={onClose}>Back to {subject}</button>
       <div className="lesson-overview">
         <LiquidBlob mood="happy" size={154} />
@@ -60,17 +82,17 @@ export function GettingStarted({ subject, unit, topics, onClose, onStart }: Intr
         <h2 id="lesson-ask" aria-live="polite">{step ? "What's it for?" : 'How familiar are you with this?'}</h2>
         {options.map(([value, text], i) => (
           <button key={value} className="lesson-choice" aria-pressed={selected === i}
-            aria-keyshortcuts={String(i + 1)} onClick={() => choose(i)}>
+            aria-keyshortcuts={String(i + 1)} onClick={(e) => pick(i, e.currentTarget)}>
             <span>{i + 1}</span>{text}
             {selected === i && <Check size={19} />}
           </button>
         ))}
         <div className="lesson-tools">
-          {step === 1 && <button className="lesson-action" onClick={() => setStep(0)}>Back</button>}
+          {step === 1 && <button className="lesson-action" onClick={() => goTo(0)}>Back</button>}
           <button className="lesson-primary" disabled={selected === undefined} onClick={() => {
             if (known === undefined) return
-            if (!step) setStep(1)
-            else if (goal !== undefined) onStart({ familiarity: familiarity[known][0], purpose: purposes[goal][0] })
+            if (!step) goTo(1)
+            else if (goal !== undefined) { cue('done'); onStart({ familiarity: familiarity[known][0], purpose: purposes[goal][0] }) }
           }}>
             {step ? 'Start warm-up' : 'Next'} <ArrowRight />
           </button>

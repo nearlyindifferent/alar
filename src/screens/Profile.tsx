@@ -13,7 +13,7 @@ import {
   subscribeParentLink,
   unlinkParent,
 } from '../lib/parentLink'
-import { cardTier, overallFromRating, profileStats, tierLabel, tierRank, type CardTier } from '../lib/profile'
+import { cardTier, hasPlayed, overallFromRating, profileStats, tierLabel, tierRank, type CardTier } from '../lib/profile'
 import { getState, setState, useAlar } from '../lib/store'
 import { accent } from '../lib/theme'
 import type { CardStyle, Subject } from '../lib/types'
@@ -805,6 +805,7 @@ export function Profile() {
   const tier = cardTier(overall)
   const isSpecial = tier === 'special'
   const stats = profileStats(s)
+  const fresh = !hasPlayed(s) // nothing done yet: dashes, not a fake 50
   const { cardRef, particleRefs, haloRefs, onPointerMove, onPointerLeave } = useSpecialStage(isSpecial, tierUpSeq)
   const face = useCardFace(s.settings.card ?? 'tier', cardRef)
 
@@ -857,7 +858,7 @@ export function Profile() {
             )}
             <div className="player-card-stage">
               <CardPattern face={face} />
-              <Overall key={overall} value={overall} />
+              {fresh ? <strong className="player-card-ovr" aria-hidden>–</strong> : <Overall key={overall} value={overall} />}
               <div className="player-card-tier">
                 <div key={`crest-${tier}-${tierUpSeq}`} className="player-card-crest">
                   <svg viewBox="0 0 100 62" fill="currentColor" aria-hidden>
@@ -876,7 +877,7 @@ export function Profile() {
             <ul className="player-card-stats" aria-label="Player stats">
               {stats.map(st => (
                 <li key={st.code} title={st.detail}>
-                  <b>{st.value}</b>
+                  <b>{fresh ? '–' : st.value}</b>
                   <span>{st.code}</span>
                 </li>
               ))}
@@ -888,9 +889,9 @@ export function Profile() {
           <span className="label">Profile</span>
           <NameEdit name={studentName} />
           <p className="profile-sub">
-            Studying with <b>{blobName}</b>. Play Learn levels to raise your overall rating.
+            Studying with <b>{blobName}</b>. {fresh ? 'Play your first Learn level to start your rating.' : 'Play Learn levels to raise your overall rating.'}
           </p>
-          <NextTier tier={tier} overall={overall} />
+          {!fresh && <NextTier tier={tier} overall={overall} />}
           <CardPicker value={s.settings.card ?? 'tier'} />
           <button className="cap blue profile-customise-btn" onClick={() => setCustom(true)}>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>

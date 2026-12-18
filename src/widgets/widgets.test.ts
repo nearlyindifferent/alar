@@ -90,8 +90,8 @@ describe('widgets logic', () => {
     }
     const items = weakSpotItems(state)
     expect(items).toEqual([
-      { id: 'u-math-Multiplying indices', title: 'Multiplying indices', note: 'adds powers instead of multiplying', subjectName: 'Mathematics' },
-      { id: 'q-phy-Forces', title: 'Forces', note: 'Scored 40% on last quiz', subjectName: 'Physics' },
+      { id: 'u-math-Multiplying indices', title: 'Multiplying indices', note: 'adds powers instead of multiplying', subjectName: 'Mathematics', subjectId: 'math' },
+      { id: 'q-phy-Forces', title: 'Forces', note: 'Scored 40% on last quiz', subjectName: 'Physics', subjectId: 'phy' },
     ])
   })
 

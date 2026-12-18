@@ -24,7 +24,7 @@ function load(): AppState {
           focusLog: Array.isArray(s.focusLog) ? s.focusLog : [],
           archive: Array.isArray(s.archive) ? s.archive.filter((a) => a.archivedAt > cutoff) : [],
           understanding: Array.isArray(s.understanding) ? s.understanding : [],
-          widgets: Array.isArray(s.widgets) ? s.widgets.filter((w): w is string => typeof w === 'string') : ['upcoming', 'week'],
+          widgets: Array.isArray(s.widgets) ? s.widgets.filter((w): w is string => typeof w === 'string') : ['upcoming'],
           journeys: s.journeys && typeof s.journeys === 'object' ? s.journeys : {},
           xp: typeof s.xp === 'number' && Number.isFinite(s.xp) ? s.xp : 0,
           rating: typeof s.rating === 'number' && Number.isFinite(s.rating) ? s.rating : 800,

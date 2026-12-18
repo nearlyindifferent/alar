@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import { Check } from '../components/icons'
 import { checkOrder, shuffledOrder } from '../lib/journeyOrder'
+import { cue } from '../anim/onboardingSound'
 
 type Drag = { pointer: number; start: number; from: number; to: number; dy: number }
 
@@ -18,6 +19,7 @@ export function OrderSteps({ steps, checked, onCheck }: {
     const next = order.slice()
     const [item] = next.splice(from, 1)
     next.splice(to, 0, item)
+    cue('pick') // a soft click each time a step lands in a new place
     setOrder(next)
     select(null)
     rows.current[to]?.focus({ preventScroll: true })

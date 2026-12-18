@@ -17,6 +17,7 @@ import { dragKey } from '../lib/nav'
 import { accent, THEMES } from '../lib/theme'
 import type { ChapterLook, Task, ThemeName } from '../lib/types'
 import { ChapterMark, CHAPTER_SYMBOLS } from '../components/icons'
+import { openLearnTab } from '../components/AtMenu'
 import '../styles/sources.css'
 
 export function dueIn(due: number) {
@@ -234,9 +235,13 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
   const numberOf = (c: string) => Number(c.match(/^chapter\s+(\d+)/i)?.[1] ?? chapters.indexOf(c) + 1)
   const otherLocked = openGroupKey === OTHER_CHAPTER_KEY
   const otherFolded = !query && folded.has(OTHER_CHAPTER_KEY)
-  const tasks = s.tasks
+  const all = s.tasks
     .filter((t) => t.subjectId === subjectId)
     .sort((a, b) => Number(a.done) - Number(b.done) || a.due - b.due)
+  // Blob's study sessions show one at a time (the next one), not the same line five times
+  const nextSession = all.find((t) => t.fromTask && !t.done)
+  const tasks = all.filter((t) => !t.fromTask || t === nextSession)
+  const laterSessions = all.filter((t) => t.fromTask && !t.done).length - (nextSession ? 1 : 0)
 
   return (
     <nav onPointerDownCapture={holdPosition} className={`ws-side ${panelOpen ? '' : 'is-closed'}`} style={{ ['--subj' as string]: accent(sub.color) } as React.CSSProperties} aria-label={`${sub.name} sources`} inert={!panelOpen}>
@@ -464,10 +469,12 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
                       <span className={`src-due-kind tone-${kind.tone}`}>{kind.label}</span>
                       <span className={`subj-due src-due-when ${late ? 'late' : isToday ? 'is-today' : ''}`}>{when}</span>
                     </span>
+                    {kind.tone === 'study' && !t.done && <button type="button" className="src-due-start" onClick={openLearnTab}>Start in Learn</button>}
                   </span>
                 </label>
               )
             })}
+            {laterSessions > 0 && <span className="src-due-more">{laterSessions} more study session{laterSessions === 1 ? '' : 's'} planned in My work</span>}
           </div>
         ) : (
           <div className="src-due-empty">Nothing due yet.</div>
@@ -517,7 +524,9 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
   return (
     <div onPointerDownCapture={holdPosition} className="learn" style={{ ['--unit' as string]: 'var(--accent)' } as React.CSSProperties}>
       {orderedUnits.map(({ chapter: c, unitNumber, urgentTest }, i) => {
-        const done = getJourney(s, subjectId, c).levels.filter((l) => l.done).length
+        const unit = getJourney(s, subjectId, c)
+        const done = unit.levels.filter((l) => l.done).length
+        const started = done > 0 || unit.xp > 0 || !!unit.start // a unit you have begun says Continue, even before a level is finished
         return (
           <button
             key={c ?? '_'}
@@ -531,7 +540,7 @@ export function Learn({ subjectId, onPlay }: { subjectId: string; onPlay: (chapt
             <span className="unit-dots" aria-label={`${done} of ${LEVEL_COUNT} levels done`}>
               {Array.from({ length: LEVEL_COUNT }, (_, k) => <i key={k} className={k < done ? 'on' : ''} />)}
             </span>
-            <span className="unit-go">{done === 0 ? 'Start' : done >= LEVEL_COUNT ? 'Play again' : 'Continue'}</span>
+            <span className="unit-go">{!started ? 'Start' : done >= LEVEL_COUNT ? 'Play again' : 'Continue'}</span>
           </button>
         )
       })}

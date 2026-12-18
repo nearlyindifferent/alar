@@ -22,7 +22,7 @@ import './widgets.css'
 
 export type WidgetId = 'upcoming' | 'week' | 'study' | 'weak' | 'marks'
 
-export const DEFAULT_WIDGETS: WidgetId[] = ['upcoming', 'week']
+export const DEFAULT_WIDGETS: WidgetId[] = ['upcoming'] // one calm card to start; the rest are one tap away in Add widget
 
 export interface WidgetMeta {
   id: WidgetId
@@ -119,6 +119,7 @@ export interface WeakSpotItem {
   title: string
   note: string
   subjectName: string
+  subjectId: string
 }
 
 const normConcept = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -145,6 +146,7 @@ export function weakSpotItems(
       title: u.concept,
       note: u.note || 'Marked shaky by Blob',
       subjectName: subjectNames.get(u.subjectId) ?? '',
+      subjectId: u.subjectId,
     })
   }
 
@@ -162,6 +164,7 @@ export function weakSpotItems(
         title: w.topic,
         note: `Scored ${Math.round(w.pct * 100)}% on last quiz`,
         subjectName: subjectNames.get(w.subjectId) ?? '',
+        subjectId: w.subjectId,
       })
     }
   }
@@ -394,11 +397,15 @@ function WeakBody({ state }: { state: AppState }) {
     <ul className="widget-list widget-topics">
       {items.map((item) => (
         <li key={item.id} className="widget-weak-row">
-          <div className="widget-weak-top">
-            <span className="widget-row-title">{item.title}</span>
-            {item.subjectName && <span className="widget-meta">{item.subjectName}</span>}
-          </div>
-          <p className="widget-weak-note">{item.note}</p>
+          {/* a weak spot is one tap from practising it: Learn opens in that subject */}
+          <button type="button" className="widget-weak-go" onClick={() => window.dispatchEvent(new CustomEvent('alar:learn', { detail: { subjectId: item.subjectId } }))}
+            title={`Practise ${item.title} in Learn`}>
+            <span className="widget-weak-top">
+              <span className="widget-row-title">{item.title}</span>
+              {item.subjectName && <span className="widget-meta">{item.subjectName}</span>}
+            </span>
+            <span className="widget-weak-note">{item.note}</span>
+          </button>
         </li>
       ))}
     </ul>

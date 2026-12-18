@@ -1009,13 +1009,12 @@ html[data-calm] .waveform i { transition: none; }
 svg[aria-label^="Blob, "] { --accent: var(--blob-accent, #1737e0); }
 
 /* Jump back in (My subjects) and Learn {subject} (subject start page): the way into Learn, in Blob's colour */
-.jump-back { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 10px 16px 10px 18px; border: 1.5px solid var(--blob-accent, var(--accent)); border-radius: 999px; background: var(--paper); color: var(--blob-accent, var(--accent)); font: inherit; font-size: 15px; cursor: pointer; margin: 0 0 18px; transition: transform 320ms cubic-bezier(0.2, 1.15, 0.3, 1); }
+.jump-back { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 10px 16px 10px 18px; border: 0; border-radius: 999px; background: var(--blob-accent, var(--accent)); color: #fff; font: inherit; font-size: 15px; cursor: pointer; margin: 0 0 18px; transition: transform 320ms cubic-bezier(0.2, 1.15, 0.3, 1); }
 .jump-back b { font-weight: 600; white-space: nowrap; }
-.jump-back span { color: var(--ink); opacity: .7; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.jump-back span { color: #fff; opacity: .85; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .jump-back:hover { transform: translateY(-1px); }
 .jump-back:active { transform: scale(0.97); }
 .jump-back:focus-visible { outline: 2px solid var(--blob-accent, var(--accent)); outline-offset: 3px; }
-.subject-home .start-learn { margin: 14px auto 0; }
 
 .tabs .tab-new { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 12px; background: none; color: var(--ink-2); cursor: pointer; transition: background-color 200ms, color 200ms; }
 .tabs .tab-new:hover { color: var(--ink); }
@@ -1027,3 +1026,4 @@ html[data-dark] .tabs .tab-new.on { background: var(--paper-2); }
 .note-head input.note-title:focus { box-shadow: inset 0 0 0 1.5px var(--blob-accent, var(--accent)); }
 .note-head input.note-title::placeholder { color: var(--ink-2); }
 .ws-main .subject-home .subject-brand { display: none; } /* the tab row (Learn, boards, +) sits there now */
+.note-head .note-ask { margin: 0 0 0 auto; flex: none; padding: 8px 16px; font-size: 14px; }

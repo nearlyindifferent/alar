@@ -174,6 +174,7 @@ export function Onboarding() {
       style={{ '--accent': accent(theme), '--blob-accent': accent(theme) } as React.CSSProperties}>
       <Masthead />
       <SoundSwitch />
+      {opening && <p className="onb-skip" aria-hidden>Tap to skip</p>}
       {step !== 'hello' && step !== 'ready' &&
         <button type="button" className="onb-back" aria-label="Back" disabled={busy || filingNow}
           onClick={() => { cue('back'); go(step === 'paste' ? 'notes' : steps[current - 1], -1) }}><Arrow /></button>}
@@ -184,7 +185,10 @@ export function Onboarding() {
         </div>
         <form onPointerDownCapture={holdPosition} key={step} className={`onb-form onb-screen-${step}`} inert={opening}
           onSubmit={e => { e.preventDefault(); next() }}>
-          {step === 'hello' && <h1 tabIndex={-1}>Hi. I help you study.</h1>}
+          {step === 'hello' && <>
+            <h1 tabIndex={-1}>Hi. I help you study.</h1>
+            <p className="onb-tag">Give me your notes. I turn them into lessons, quizzes and drawings.</p>
+          </>}
 
           {step === 'you' && <>
             <h1 tabIndex={-1}>First, what is your name?</h1>
@@ -254,9 +258,10 @@ export function Onboarding() {
               <span><b>TXT / MD</b>typed notes</span>
               <button type="button" disabled={disabled} onClick={() => { cue('tap'); go('paste') }}><b>Paste</b>copy from anywhere</button>
             </div>
+            <button type="button" disabled={disabled} className="onb-go onb-sample" onClick={useSamples}>Try with sample subjects<Arrow /></button>
+            <p className="onb-fine">Adds Maths, Physics, Chemistry and Biology notes to try. Your own subjects stay.</p>
             <div className="onb-links">
-              <button type="button" disabled={disabled} className="onb-link" onClick={skip}>Skip for now</button>
-              <button type="button" disabled={disabled} className="onb-link" onClick={useSamples}>Use sample subjects</button>
+              <button type="button" disabled={disabled} className="onb-link" onClick={skip}>Skip, I will add notes later</button>
             </div>
           </>}
 
@@ -267,11 +272,7 @@ export function Onboarding() {
 
           {step === 'ready' && <>
             <h1 tabIndex={-1}>{blobName} is ready.</h1>
-            <ul className="onb-how">
-              <li><b>My subjects</b> holds your notes. Open a subject to study it.</li>
-              <li><b>My work</b> keeps homework and tests in one list, and I plan what to do first.</li>
-              <li>Inside a subject, <b>ask</b> me anything, or play the <b>Learn</b> levels.</li>
-            </ul>
+            <p className="onb-tag">Open a subject, then ask me anything or tap Learn.</p>
           </>}
 
           {step !== 'notes' && <button className="onb-go" disabled={disabled}>

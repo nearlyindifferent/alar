@@ -382,10 +382,10 @@ html[data-contrast] .corner-blob-badge {
     padding: 6px 6px 4px;
   }
 
-  .corner-blob-figure { padding-top: 32px; }
+  .corner-blob-figure { padding-top: 24px; }
 
   .corner-blob-figure svg {
-    width: 130px;
+    width: 96px; /* smaller on phones so he does not sit on Add widget or the cards */
     height: auto;
   }
 

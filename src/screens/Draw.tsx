@@ -251,6 +251,13 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   }
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
+  // A long answer takes 10 to 25 seconds: say what Blob is doing, so the wait never looks stuck
+  const [waited, setWaited] = useState(0)
+  useEffect(() => {
+    if (!busy) return setWaited(0)
+    const id = window.setInterval(() => setWaited((w) => w + 1), 1000)
+    return () => clearInterval(id)
+  }, [busy])
   const running = useRef(false)
   const [picked, setPicked] = useState(0)
   // Read aloud is settings.voice, the same switch as Voice in Customise Blob.
@@ -701,7 +708,11 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
               aria-label={label} title={label}>{icon}</button>
           ))}
         </div>
-        <button className="toolbox-btn" onClick={() => setTools(!tools)} /* closing the toolbox keeps the tool you picked */ aria-label={tools ? 'Close tools' : 'Draw and write'} aria-expanded={tools} title={tools ? 'Close tools' : 'Draw and write'}>
+        <button className="toolbox-btn" onClick={() => {
+          // opening Draw and write starts with the pen (testers found the text tool picked and did not know which was the pen); closing keeps the tool you picked
+          if (!tools && (tool === 'selection' || tool === 'text')) { api.current?.setActiveTool({ type: 'freedraw' }); setTool('freedraw') }
+          setTools(!tools)
+        }} aria-label={tools ? 'Close tools' : 'Draw and write'} aria-expanded={tools} title={tools ? 'Close tools' : 'Draw and write'}>
           {tools ? I('M6 6l12 12M18 6L6 18') : I('M11 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5M17.5 3.5l3 3L12 15H9v-3z')}
         </button>
       </div>
@@ -783,7 +794,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           </span>
           <AtMenu text={q} onPick={(i) => { if (i.id === 'learn') { setQ(''); openLearnTab() } else { setAtItem(i); setQ(applyAt(q, '')) } }} />
           {atItem && <AtToken item={atItem} onRemove={() => setAtItem(null)} />}
-          <input value={q} onKeyDown={(e) => { if (e.key === 'Backspace' && !q && atItem) setAtItem(null) }} onChange={(e) => setQ(e.target.value)} placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : dict.on ? '' : busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
+          <input value={q} onKeyDown={(e) => { if (e.key === 'Backspace' && !q && atItem) setAtItem(null) }} onChange={(e) => setQ(e.target.value)} placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : dict.on ? '' : busy ? `${blobName} is ${waited < 3 ? 'reading your question' : waited < 8 ? 'looking through your notes' : waited < 14 ? 'working it out' : waited < 20 ? 'drawing it for you' : 'nearly done'}...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
           {dict.on && <><Waveform levels={dict.levels} /><button type="button" className="board-voice dict-stop" onClick={dict.stop} aria-label="Pause listening" title="Pause: fix the words, then tap the mic to go on"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><rect x="6" y="5" width="4" height="14" rx="2" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="2" fill="currentColor" /></svg></button></>}
           {canListen && !calling && !dict.on && (
             <button type="button" className="board-voice board-mic" onClick={() => { setMicError(''); dict.start(q) }} disabled={busy} aria-label={`Talk to ${blobName}`} title={`Talk to ${blobName}`}>
@@ -807,8 +818,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         </form>
         {clarify && !busy && (
           <div ref={askBack} className="board-clarify" role="group" aria-label={clarify.question}>
-            <p>{clarify.question}</p>
-            <div>{clarify.options.map((o) => <button key={o} type="button" onClick={() => { const c = clarify; setClarify(null); void ask(`I meant ${o}. ${c.original}`) }}>{o}</button>)}
+            <p>{plainMaths(clarify.question)}</p>
+            <div>{clarify.options.map((o) => <button key={o} type="button" onClick={() => { const c = clarify; setClarify(null); void ask(`I meant ${o}. ${c.original}`) }}>{plainMaths(o)}</button>)}
               <button type="button" className="board-clarify-other" onClick={() => { setClarify(null); (document.querySelector('.draw .composer input') as HTMLInputElement | null)?.focus() }}>Something else</button></div>
           </div>
         )}

@@ -58,6 +58,6 @@ export function withSamples(base: AppState, settings: Settings, own?: Subject | 
     focusLog,
     marks,
     xp: 640,
-    widgets: ['upcoming', 'week', 'study', 'marks', 'weak'],
+    widgets: ['upcoming'], // start calm: one card, the others are in Add widget
   }
 }

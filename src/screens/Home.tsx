@@ -23,7 +23,7 @@ import { canListen } from '../lib/voice'
 import { useDictation, Waveform } from '../components/Dictation'
 import { makeQuiz } from '../lib/blob'
 import { Rich } from '../components/Rich'
-import { ArrowUp, Close } from '../components/icons'
+import { ArrowUp } from '../components/icons'
 import { BlobSettings } from './BlobSettings'
 import { openedFrom } from '../anim/blobMotion'
 import { AtMenu, AtToken, applyAt, atPrompt, openLearnTab, useCloseOnOutside, type AtItem } from '../components/AtMenu'
@@ -33,7 +33,7 @@ import { Journey } from './Journey'
 import { Work } from './Work'
 import { Profile } from './Profile'
 import { Parent } from './Parent'
-import { cardTier, overallFromRating } from '../lib/profile'
+import { cardTier, hasPlayed, overallFromRating } from '../lib/profile'
 import '../styles/game.css'
 import '../styles/shell.css'
 
@@ -66,11 +66,15 @@ export function Home() {
   const [page, setPage] = useState<'subjects' | 'work' | 'profile'>('subjects')
   const [lastMainPage, setLastMainPage] = useState<'subjects' | 'work'>('subjects')
   const [profileClosing, setProfileClosing] = useState(false)
-  const [tips, setTips] = useState(() => !localStorage.getItem('alar.tips.seen'))
   const [learn, setLearn] = useState(false) // false: Blob waits in the middle; true: the Learn path
   // Learn opens as its own tab when a board or the start page asks for it (+ menu or @Learn)
+  const learnIn = useRef<(id: string) => void>(() => {})
   useEffect(() => {
-    const start = () => openLearn(() => { setOpen(null); setPair(null); setPlaying(null); setLearn(true) })
+    const start = (e: Event) => {
+      const id = (e as CustomEvent<{ subjectId?: string }>).detail?.subjectId
+      if (id) return learnIn.current(id) // from My subjects (a weak spot): open that subject straight into Learn
+      openLearn(() => { setOpen(null); setPair(null); setPlaying(null); setLearn(true) })
+    }
     window.addEventListener('alar:learn', start)
     return () => window.removeEventListener('alar:learn', start)
   }, [])
@@ -147,6 +151,7 @@ export function Home() {
     const openSide = innerWidth > 700
     setSubId(id); setTabs([]); setOpen(null); setLearn(true); setPlaying(chapter ? { chapter } : null); setSide(openSide); setSideMounted(openSide)
   })
+  learnIn.current = (id) => enterLearn(id)
   // A voice call folds the panel away, but its Show panel button stays so the student can still go back.
   useEffect(() => {
     const mo = new MutationObserver(() => { if ('call' in document.documentElement.dataset) setSide(false) })
@@ -206,14 +211,6 @@ export function Home() {
 
       <div className="home-stage">
         <div className="home-stage-base" inert={page === 'profile'}>
-          {tips && lastMainPage === 'subjects' && (
-            <ol className="tips" aria-label="How Alar works">
-              <li><b>1</b><span>Make a subject and add your notes to it.</span></li>
-              <li><b>2</b><span>Put homework and tests in <em>My work</em>. {s.settings.blobName} plans what to do first.</span></li>
-              <li><b>3</b><span>Open a subject to ask {s.settings.blobName} on a board, or play the <em>Learn</em> levels.</span></li>
-              <button type="button" className="bp-x" onClick={() => { localStorage.setItem('alar.tips.seen', '1'); setTips(false) }} aria-label="Hide tips"><Close /></button>
-            </ol>
-          )}
           {lastMainPage === 'work' ? (
             <Work onOpenSubject={(id) => enter(id, null)} onStartLearn={(id, chapter) => enterLearn(id, chapter)} />
           ) : (
@@ -243,7 +240,7 @@ export function Home() {
         <span className="corner-blob-figure">
           <MotionPaused value={!!sub}><LiquidBlob mood="idle" size={222} compact expressive /></MotionPaused>
         </span>
-        <em className={`corner-blob-badge tier-${tier}`} aria-hidden="true">{overall}</em>
+        {hasPlayed(s) && <em className={`corner-blob-badge tier-${tier}`} aria-hidden="true">{overall}</em>}
       </button>
     </div>
   )
@@ -305,8 +302,9 @@ export function Home() {
         <div className="note-head">
           <span className="note-sub" style={{ color: accent(sub.color) }}>{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</span>
           <h1 className="note-title">{n.title}</h1>
+          <button type="button" className="jump-back note-ask" onClick={() => askRef.current?.(`Explain the key ideas in my notes "${n.title}" simply, step by step.`)}><b>Ask {s.settings.blobName} about this</b></button>
         </div>
-        <iframe className="note-doc" src={n.doc + '#view=FitH'} title={n.title} />
+        <iframe className="note-doc" src={n.doc + '#toolbar=0&view=FitH'} title={n.title} />
       </div>
     ) : n.kind === 'text' ? (
       <div className="note-board" key={n.id} ref={main ? fitBoard : undefined}>

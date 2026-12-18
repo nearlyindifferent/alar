@@ -173,7 +173,7 @@ export function Birth({ onEnd }: { onEnd: (skipped: boolean) => void }) {
   }, [onEnd])
 
   useMotionFrame((dt, calm) => {
-    const t = time.current += dt
+    const t = time.current += dt * 1.35 // a touch quicker: testers read the slow logo swell as a stuck page
     if (calm || t >= 5.41) {
       onEnd(calm)
       return false
