@@ -463,7 +463,6 @@ button.tab, .tab > button:first-child { font: inherit; border: 0; background: no
 .journey-exit { margin-bottom: 0; flex: none; }
 .journey-bar { flex: 1; height: 8px; border-radius: 999px; background: var(--paper-2); border: 1px solid var(--line); overflow: hidden; }
 .journey-bar-fill { display: block; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; background: var(--accent); transform-origin: left; transition: transform 780ms cubic-bezier(.22,.6,.35,1); }
-.journey-shine { display: block; width: 12%; height: 100%; background: #fff; opacity: 0; }
 .journey-hearts { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .journey-heart { transition: color 0.2s, opacity 0.2s; }
 .journey-heart.on { color: var(--danger); }

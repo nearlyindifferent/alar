@@ -11,7 +11,7 @@
 .journey .learn-stage .journey-opt.right {
   background: var(--accent);
   border-color: var(--accent);
-  color: white;
+  color: var(--paper);
 }
 .journey .learn-book, .journey .learn-book path[stroke] { stroke: var(--ink); }
 .journey .learn-book path[fill]:not([fill="none"]) { fill: var(--paper); }
@@ -19,8 +19,81 @@
 .journey .journey-node.done .journey-node-btn { border-color: var(--accent); }
 .journey .learn-reaction :is(g, path[fill]) { fill: var(--accent); }
 .journey .journey-heart.on, .journey .journey-delta.up { color: var(--accent); }
-.journey .journey-hud { min-height: 28px; }
-.journey .journey-bar { background: var(--paper); height: 10px; }
+.journey .journey-hud {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--paper);
+  min-height: 44px;
+}
+.journey .journey-exit { color: var(--accent); min-height: 44px; }
+.journey .journey-exit svg { transform: rotate(180deg); width: 24px; }
+.journey .lesson-safe { margin-left: auto; }
+.journey .journey-bar {
+  height: 16px;
+  padding: 2px;
+  border: 2px solid var(--accent);
+  background: var(--paper);
+}
+.journey .journey-bar-fill { transition: none; }
+.journey .journey-heart.lost { opacity: 1; color: var(--accent); }
+.journey .journey-gain { color: var(--paper); border: 2px solid var(--paper); }
+.journey .journey-xp { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.journey .learn-stage {
+  --accent: var(--blob-accent);
+  --ink: var(--accent);
+  --ink-2: var(--accent);
+  --ink-3: var(--accent);
+  --line: var(--accent);
+  --paper-2: var(--paper);
+  --accent-strong: var(--accent);
+  --danger: var(--accent);
+  color: var(--accent);
+}
+.lesson-deck { min-width: 0; position: relative; overflow: clip; overflow-clip-margin: 8px; }
+.lesson-leaving { position: absolute; inset: 0 0 auto; pointer-events: none; }
+.order-prompt { font-size: 17px; font-weight: 600; }
+.order-hint { margin: -10px 0 0; font-size: 14px; line-height: 1.4; }
+.order-list { width: 100%; display: grid; gap: 9px; padding: 0; margin: 0; list-style: none; position: relative; }
+.order-step {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  text-align: left;
+  color: var(--accent);
+  border-radius: 16px;
+}
+.order-step:enabled { cursor: grab; user-select: none; touch-action: none; }
+.order-step:enabled:active { cursor: grabbing; }
+.order-step:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.order-face {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 10px 15px;
+  border: 1px solid var(--accent);
+  border-radius: inherit;
+  background: var(--paper);
+  line-height: 1.35;
+}
+.order-face b {
+  display: grid;
+  place-items: center;
+  height: 26px;
+  border: 1px solid;
+  border-radius: 50%;
+  font-size: 14px;
+}
+.order-step:is([aria-pressed=true], [data-right]) .order-face,
+.order-step:enabled:active .order-face { background: var(--accent); color: var(--paper); }
+.order-step:enabled:active .order-face { position: relative; z-index: 1; }
+.order-step[data-target] .order-face { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.order-check { justify-self: end; }
 .journey .lesson-safe { font-size: 14px; color: var(--ink-2); }
 .journey .learn-stage .journey-card { align-content: start; gap: 20px; padding: 30px; }
 .journey .learn-stage .journey-counters { font-size: 14px; }
@@ -110,7 +183,7 @@
   place-items: center;
   flex: none;
 }
-.lesson-choice[aria-pressed="true"] span { background: white; color: var(--accent); }
+.lesson-choice[aria-pressed="true"] span { background: var(--paper); color: var(--accent); }
 .lesson-choice svg { margin-left: auto; }
 .lesson-choice:hover, .lesson-action:hover { border-color: var(--accent); }
 .lesson-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; width: 100%; }
@@ -142,6 +215,9 @@
 .lesson-chips .journey-opt { border-radius: 99px; padding: 10px 17px; max-width: 100%; font-weight: 550; }
 
 @media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm]) .journey[data-view="play"] .journey-bar-fill {
+    transition: width 410ms cubic-bezier(.22,.6,.35,1) 350ms;
+  }
   html:not([data-calm]) .lesson-slot > span:not(:empty) { animation: lesson-drop .22s ease-out; }
 }
 @keyframes lesson-drop { from { transform: translateY(-.55em); opacity: 0; } }
@@ -157,6 +233,11 @@
   .lesson-choice { font-size: 16px; padding: 10px 14px; border-radius: 17px; }
 }
 @container lesson (width < 480px) {
+  .journey .journey-hud { gap: 9px; font-size: 14px; }
+  .journey .journey-hearts { gap: 1px; }
+  .order-face { font-size: 15px; padding: 8px 10px; min-height: 48px; gap: 9px; }
+  .order-prompt { font-size: 16px; }
+  .order-hint { margin-top: -6px; }
   .journey .learn-stage .journey-card { padding: 18px 15px; gap: 14px; }
   .journey .learn-stage .journey-counters { font-size: 12px; }
   .journey .journey-reading-body { font-size: 15px; gap: 9px; }

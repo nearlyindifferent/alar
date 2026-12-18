@@ -1,9 +1,10 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { ArrowRight, Check } from '../components/icons'
 import { Rich } from '../components/Rich'
 import { emphasiseKeywords, LEVEL_COUNT, startsHard, type JourneyLevel } from '../lib/journey'
-import type { QuizQuestion, UnitStart } from '../lib/types'
+import type { UnitStart } from '../lib/types'
+import type { JourneyQuestion } from '../lib/journeyOrder'
 import { say } from '../lib/voice'
 
 const familiarity = [
@@ -152,22 +153,21 @@ export function BlankSentence({ parts, word, correct, subjectId }: {
   )
 }
 
-export function AnswerFeedback({ question, picked, status, advance }: {
-  question: QuizQuestion; picked: number; status: string; advance: () => void
+export function AnswerFeedback({ question, correct, expired, status, advance }: {
+  question: JourneyQuestion; correct: boolean; expired: boolean; status: string; advance: () => void
 }) {
-  const right = question.options[question.answer]
-  const correct = picked === question.answer
+  const right = 'steps' in question ? question.why : question.options[question.answer]
   const bar = useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     bar.current?.scrollIntoView({ block: 'nearest' })
   }, [])
   return (
     <div className="journey-feedback" ref={bar} role="status">
       <div className="journey-feedback-head">
         <b>{correct ? 'Nicely done!' : 'Not this one'}</b>
-        <span>{picked === -1 && "Time's up · "}{status}</span>
+        <span>{expired && "Time's up · "}{status}</span>
       </div>
-      {!correct && <>
+      {!correct && !('steps' in question) && <>
         <div>The answer: <b><Rich inline text={right} subjectId={question.subjectId} /></b></div>
         <div className="quiz-why"><Rich text={question.why.replace(/\s*\n\s*/g, ' ')} subjectId={question.subjectId} /></div>
       </>}

@@ -145,6 +145,7 @@ test('buildJourneyLevels falls back to clozeQuiz when a subject has no existing 
   for (const level of levels) {
     for (const question of level.questions) {
       expect(level.reading).toContain(question.why)
+      if ('steps' in question) continue
       const highlighted = emphasiseKeywords(question.why, level.questions)
       expect(highlighted.toLowerCase()).toContain('**' + question.options[question.answer] + '**')
     }
