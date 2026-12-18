@@ -41,7 +41,8 @@ describe('3D requests', () => {
     'What does the solar system look like in 3d?', 'three dimensional methane'])('recognises %s', q => {
     expect(wants3d(q)).toBe(true)
   })
-  it.each(['draw a cell', 'H2O', 'quiz me on methane', '3days', 'does the Earth spin around its axis?'])('leaves %s alone', q => {
+  it.each(['draw a cell', 'H2O', 'quiz me on methane', '3days', 'does the Earth spin around its axis?',
+    'rotate the triangle 90 degrees clockwise', 'a ball rolls down an inclined plane', 'draw a ray diagram for a plane mirror', 'surface area of a cube'])('leaves %s alone', q => {
     expect(wants3d(q)).toBe(false)
     expect(offline3d(q)).toBeUndefined()
   })

@@ -23,7 +23,7 @@ export type Model3d = {
 }
 
 export function wants3d(question: string) {
-  return /\b(3[ -]?d|three[ -]dimension(?:al|s)|holograms?|holographic|rotate|rotatable|paraboloids?|saddles?|helix|planes?|surfaces?(?!\s+(?:area|tension|temperature)))\b|\b(?:plot|graph|draw)\s+z\s*=/i.test(question)
+  return /\b(3[ -]?d|three[ -]dimension(?:al|s)|holograms?|holographic|rotat\w*\s+(?:a|an|the)\s+(?:cube|cuboid|cylinder|cone|sphere|pyramid|prism|model|molecule)|paraboloids?|saddles?|helix|(?<!inclined\s)planes?(?!\s+mirrors?)|surfaces?(?!\s+(?:area|tension|temperature)))\b|\b(?:plot|graph|draw)\s+z\s*=/i.test(question)
 }
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
