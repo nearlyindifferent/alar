@@ -203,3 +203,4 @@ html[data-dark] .plan-scrim { background: rgb(0 0 0 / 0.58); }
 }
 /* Only the next step keeps room for its button; others show theirs over the row end on hover */
 .plan-step:not(.is-next) .plan-go { position: absolute; right: 32px; }
+.plan-meta { font-size: 12px; color: var(--ink-2); }

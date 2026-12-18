@@ -9,6 +9,8 @@ import { addTask, toggleTask } from '../lib/actions'
 import { normalizeTaskKind } from '../lib/calendar'
 import { addStep, removeStep, stepAction, toggleStep } from '../lib/plan'
 import { dueLabel, isOverdue } from '../lib/planner'
+import { getJourney, LEVEL_COUNT } from '../lib/journey'
+import { chaptersOf } from '../lib/subjects'
 import { useAlar } from '../lib/store'
 import type { PlanStep, Task } from '../lib/types'
 import '../styles/plan.css'
@@ -67,6 +69,10 @@ export function PlanPanel({ subjectId, open, onClose, onAsk, onLearn }: {
   const total = plan?.steps.length ?? 0
   const done = plan?.steps.filter((x) => x.done).length ?? 0
   const next = plan?.steps.find((x) => !x.done)
+  // Status for a Learn step: how many levels are done across the subject's units
+  const units = chaptersOf(subjectId, s)
+  const levelsDone = (units.length ? units : [undefined]).reduce((n, c) => n + getJourney(s, subjectId, c).levels.filter((l) => l.done).length, 0)
+  const levelsAll = Math.max(1, units.length) * LEVEL_COUNT
   const go = (st: PlanStep) => {
     const a = stepAction(st)
     if (!a) return
@@ -110,7 +116,7 @@ export function PlanPanel({ subjectId, open, onClose, onAsk, onLearn }: {
                           if (!st.done) nod()
                           tickTask(e.currentTarget, () => toggleStep(sub.id, st.id))
                         }} />
-                        <span className="src-due-body"><span className="src-due-title"><span className="task-ink">{st.title}</span></span></span>
+                        <span className="src-due-body"><span className="src-due-title"><span className="task-ink">{st.title}</span></span>{st.kind === 'levels' && sub.learnReady && <small className="plan-meta">{levelsDone} of {levelsAll} levels done</small>}</span>
                       </label>
                       {a && <button type="button" className="plan-go" onClick={() => go(st)}>{a.label}</button>}
                       <button type="button" className="plan-x" onClick={() => removeStep(sub.id, st.id)} aria-label={`Remove ${st.title}`} title="Remove">
