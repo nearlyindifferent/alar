@@ -314,6 +314,12 @@ export function Home() {
           <span className="note-sub" style={{ color: accent(sub.color) }}>{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</span>
           <input className="note-title" value={n.title} onChange={(e) => updateNote(n.id, { title: e.target.value, autoTitle: undefined })} aria-label="Board title" />
           {n.original && <button type="button" className="note-original" onClick={() => void openFile(n.id)}>View original</button>}
+          <div className="note-view" role="group" aria-label="Note view">
+            {(['board', 'notes'] as const).map(view => (
+              <button key={view} type="button" aria-pressed={(n.view ?? 'board') === view}
+                onClick={() => updateNote(n.id, { view })}>{view === 'board' ? 'Board' : 'Notes'}</button>
+            ))}
+          </div>
         </div>
         <Suspense fallback={<div className="draw" />}>
           <Draw note={n} subjectName={sub.name} {...(main && firstAsk?.id === n.id ? { firstAsk: firstAsk.q || undefined, firstSpoken: firstAsk.spoken, firstFocus: firstAsk.focus, firstCall: firstAsk.call, onFirstAskDone: () => setFirstAsk(null) } : {})} />
