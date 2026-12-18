@@ -441,3 +441,12 @@ html[data-calm] .corner-blob:active {
 
 /* The Profile / Back label sits beside Blob, not floating high above him (the space above is kept for hats) */
 .corner-blob-tip { bottom: auto; top: 50%; left: auto; right: calc(100% - 6px); translate: 0 -50%; }
+
+/* Phones: the tab row uses the full width (nothing sits at its right end here), so the Learn tab is not scrolled half out of view. */
+@media (max-width: 700px) {
+  .ws .tabs { right: 12px; }
+}
+/* Touch screens have no hover, so the Profile / Back label always shows: give it the page colour so it reads over content. */
+@media (hover: none) {
+  .corner-blob-tip { background: var(--paper); border-radius: 999px; padding: 3px 10px; opacity: 1; }
+}
