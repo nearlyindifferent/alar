@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cleanDrawing, drawingSkeleton, INKS, svgDrawing } from './sketch'
+import { cleanDrawing, drawingSkeleton, INKS, svgDrawing, TINTS } from './sketch'
 
 test('a messy drawing reply is cleaned, never trusted', () => {
   const d = cleanDrawing({ parts: [
@@ -25,7 +25,7 @@ test('a drawing becomes board elements in the right place and size', () => {
   expect(circle).toMatchObject({ type: 'ellipse', x: 90, y: 100, width: 40, height: 40, strokeColor: '#e03131' })
 })
 
-test('fill is kept only on closed shapes and becomes hachure fill in the part ink', () => {
+test('fill is kept only on closed shapes and becomes a flat pale fill of the part ink', () => {
   const d = cleanDrawing({ parts: [
     { kind: 'circle', x: 50, y: 50, r: 15, color: 'orange', fill: true },
     { kind: 'rect', x: 10, y: 10, w: 20, h: 20, fill: true },
@@ -47,10 +47,10 @@ test('fill is kept only on closed shapes and becomes hachure fill in the part in
   expect('fill' in d.parts[7]).toBe(false)
 
   const sk = drawingSkeleton(d, 0, 0, 100)
-  expect(sk[0]).toMatchObject({ type: 'ellipse', strokeColor: INKS.orange, backgroundColor: INKS.orange, fillStyle: 'hachure' })
-  expect(sk[1]).toMatchObject({ type: 'rectangle', strokeColor: INKS.blue, backgroundColor: INKS.blue, fillStyle: 'hachure' })
-  expect(sk[2]).toMatchObject({ type: 'line', strokeColor: INKS.green, backgroundColor: INKS.green, fillStyle: 'hachure' })
-  expect(sk[3]).toMatchObject({ type: 'line', strokeColor: INKS.purple, backgroundColor: INKS.purple, fillStyle: 'hachure', roundness: { type: 2 } })
+  expect(sk[0]).toMatchObject({ type: 'ellipse', strokeColor: INKS.orange, backgroundColor: TINTS.orange, fillStyle: 'solid' })
+  expect(sk[1]).toMatchObject({ type: 'rectangle', strokeColor: INKS.blue, backgroundColor: TINTS.blue, fillStyle: 'solid' })
+  expect(sk[2]).toMatchObject({ type: 'line', strokeColor: INKS.green, backgroundColor: TINTS.green, fillStyle: 'solid' })
+  expect(sk[3]).toMatchObject({ type: 'line', strokeColor: INKS.purple, backgroundColor: TINTS.purple, fillStyle: 'solid', roundness: { type: 2 } })
   expect(sk[4].fillStyle).toBeUndefined()
   expect(sk[5].fillStyle).toBeUndefined()
   expect(sk[6].fillStyle).toBeUndefined()
@@ -181,8 +181,8 @@ test('svgDrawing turns ink-filled closed shapes into filled parts while keeping 
     expect('fill' in d.parts[5]).toBe(false)
 
     const sk = drawingSkeleton(d, 0, 0, 100)
-    expect(sk[0]).toMatchObject({ type: 'line', strokeColor: INKS.green, backgroundColor: INKS.green, fillStyle: 'hachure' })
-    expect(sk[1]).toMatchObject({ type: 'line', strokeColor: INKS.red, backgroundColor: INKS.red, fillStyle: 'hachure' })
+    expect(sk[0]).toMatchObject({ type: 'line', strokeColor: INKS.green, backgroundColor: TINTS.green, fillStyle: 'solid' })
+    expect(sk[1]).toMatchObject({ type: 'line', strokeColor: INKS.red, backgroundColor: TINTS.red, fillStyle: 'solid' })
     expect(sk[2].fillStyle).toBeUndefined()
     expect(sk[5]).toMatchObject({ type: 'text', text: 'Leaf', strokeColor: INKS.black })
   } finally {

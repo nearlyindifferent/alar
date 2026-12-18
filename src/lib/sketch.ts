@@ -15,6 +15,9 @@ export interface StepScene { caption: string; parts: SketchPart[] }
 export interface Drawing { parts: SketchPart[]; steps?: StepScene[] }
 
 export const INKS: Record<string, string> = { blue: '#1d3fe0', black: '#1e1e1e', red: '#e03131', green: '#2f9e44', orange: '#f08c00', purple: '#7048e8' }
+// Filled shapes get a flat pale wash of their ink (Excalidraw's own light shades), so outlines and labels stay readable
+// and a shape inside another one still shows. Hachure lines were unreadable on cells and other nested pictures.
+export const TINTS: Record<string, string> = { blue: '#a5d8ff', black: '#dee2e6', red: '#ffc9c9', green: '#b2f2bb', orange: '#ffd8a8', purple: '#d0bfff' }
 const INK_HEX: Record<string, string> = Object.fromEntries(Object.entries(INKS).map(([k, v]) => [v.toLowerCase(), k]))
 const MAX_PARTS = 50
 const MAX_POINTS = 60
@@ -94,13 +97,13 @@ function partsSkeleton(parts: SketchPart[], x: number, y: number, size: number):
   const s = size / 100
   const X = (v: number) => x + v * s, Y = (v: number) => y + v * s
   const ink = (c?: string) => INKS[c ?? 'blue']
-  const base = (c?: string, fill?: boolean) => ({
+  const base = (c?: string, fill?: boolean, dot?: boolean) => ({
     strokeColor: ink(c), strokeWidth: 2, roughness: 1,
-    ...(fill ? { backgroundColor: ink(c), fillStyle: 'hachure' } : {}),
+    ...(fill ? { backgroundColor: dot ? ink(c) : TINTS[c ?? 'blue'], fillStyle: 'solid' } : {}),
   })
   return parts.map((p) => {
     if (p.kind === 'text') { const t = plainMaths(p.text).replace(/\(\s*,\s*\)/g, "(?, ?)") /* never an empty point label */; return { type: 'text', x: X(p.x) - (p.anchor ? t.length * (p.anchor === 'end' ? 8.6 : 4.3) : 0), y: Y(p.y) - 10, text: t, fontSize: 16, strokeColor: ink(p.color) } }
-    if (p.kind === 'circle') { const ry = p.ry ?? p.r; return { type: 'ellipse', x: X(p.x - p.r), y: Y(p.y - ry), width: 2 * p.r * s, height: 2 * ry * s, ...base(p.color, p.fill) } }
+    if (p.kind === 'circle') { const ry = p.ry ?? p.r; return { type: 'ellipse', x: X(p.x - p.r), y: Y(p.y - ry), width: 2 * p.r * s, height: 2 * ry * s, ...base(p.color, p.fill, p.r <= 2.5) } }
     if (p.kind === 'rect') return { type: 'rectangle', x: X(p.x), y: Y(p.y), width: p.w * s, height: p.h * s, ...base(p.color, p.fill) }
     const closed = p.kind !== 'arrow' && p.closed === true
     const pts = closed && !samePt(p.points[0], p.points[p.points.length - 1]) ? [...p.points, p.points[0]] : p.points

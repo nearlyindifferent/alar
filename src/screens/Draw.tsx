@@ -8,6 +8,7 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import '@excalidraw/excalidraw/index.css'
 import { LiquidBlob } from '../anim/LiquidBlob'
+import { MotionPaused } from '../anim/Gooey'
 import { FlashCards } from '../anim/FlashCards'
 import { useBoardMotion } from '../anim/boardMotion'
 import { useJobMotion } from '../anim/jobMotion'
@@ -147,6 +148,8 @@ export function answerElements(text: string, diagram: Diagram | undefined, x: nu
   return fit(convertToExcalidrawElements(sk as never))
 }
 
+// Only send the student's drawing when the question is about it (or they selected something), so a stray scribble never gets read out.
+const ABOUT_MINE = /\b(this|that|these|those|it|my|mine|here|above|below|check|mark|solve|wrote|written|drew|drawn|drawing|working|answer|read|correct|right|wrong|mistake)\b/i
 /** Elements as a PNG data URL, so Blob can read drawings and handwriting. Undefined when there is nothing but text. */
 async function pngOf(elements: readonly El[], crop?: ReturnType<typeof currentQuiz>): Promise<string | undefined> {
   if (!crop && !elements.some((e) => e.type !== 'text')) return undefined // text alone is already sent as text
@@ -192,6 +195,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const asked = useRef(false)
   const [tools, setTools] = useState(false)
   const [tool, setTool] = useState('selection')
+  const [stroking, setStroking] = useState(false) // Blob holds still while the pen is down, so every frame goes to the stroke
   // While drawing, the ask bar folds into a small pill with just the mic and the call button. Tapping the pill opens it.
   const [barOpen, setBarOpen] = useState(false)
   useEffect(() => { setBarOpen(false) }, [tool])
@@ -360,7 +364,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       const plan = proposal && typeof proposal !== 'string' ? proposal : null
       const reply = proposal
         ? { text: plan ? 'Here is my plan. Approve it on the board if it looks right.' : proposal as string, brain: 'openrouter' as const }
-        : await askBoard(question.trim(), board, note.subjectId, note.chapter, await pngOf(sel.length ? sel : all.some((e) => !e.locked) ? all.filter((e) => !e.locked) : all), !!note.autoTitle)
+        : await askBoard(question.trim(), board, note.subjectId, note.chapter, sel.length || ABOUT_MINE.test(question) ? await pngOf(sel.length ? sel : all.some((e) => !e.locked) ? all.filter((e) => !e.locked) : all) : undefined, !!note.autoTitle)
       if (reply.ask) setClarify({ ...reply.ask, original: question.trim() })
       if (note.autoTitle && (reply.title || plan)) nameBoard(motion.home.current, note.id, () =>
         updateNote(note.id, { title: reply.title ?? (plan?.what === 'calendar' ? 'Calendar plan' : 'Sorting my notes'), autoTitle: undefined }))
@@ -560,12 +564,17 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
 
   const seat = (
     <button type="button" className="board-top-blob" onClick={(e) => { openedFrom(e.currentTarget.querySelector('svg')); setCustomising(true) }} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
-      <span className="board-blob" ref={motion.home}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={54} compact expressive longQuestion={q.length >= 72} /></span>
+      <span className="board-blob" ref={motion.home}><MotionPaused value={stroking && !busy && !calling}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={54} compact expressive longQuestion={q.length >= 72} /></MotionPaused></span>
       <span className="board-top-name">{blobName}</span>
     </button>
   )
   return (
     <div className="draw" onPointerDownCapture={event => {
+      if (event.target instanceof HTMLCanvasElement && event.button === 0) {
+        setStroking(true)
+        const done = () => { setStroking(false); removeEventListener('pointerup', done); removeEventListener('pointercancel', done) }
+        addEventListener('pointerup', done); addEventListener('pointercancel', done)
+      }
       // Native locks protect objects from editing. Also keep fresh strokes
       // off locked prompts without covering the drawing surface with a panel.
       const a = api.current
