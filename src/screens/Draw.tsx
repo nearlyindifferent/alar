@@ -3,7 +3,7 @@ import { move, still } from '../anim/startMotion'
 import { useAskPopup } from '../anim/askPopup'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, getCommonBounds, newElementWith } from '@excalidraw/excalidraw'
+import { CaptureUpdateAction, Excalidraw, exportToBlob, getCommonBounds, newElementWith } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import '@excalidraw/excalidraw/index.css'
@@ -13,7 +13,8 @@ import { FlashCards } from '../anim/FlashCards'
 import { useBoardMotion } from '../anim/boardMotion'
 import { useJobMotion } from '../anim/jobMotion'
 import { nameBoard } from '../anim/nameBoard'
-import { BLOB_INK, fit, handFont, plainMaths, YOU_INK } from '../anim/boardHand'
+import { BLOB_INK, boardLook, fit, handFont, plainMaths, YOU_INK } from '../anim/boardHand'
+import { convertToExcalidrawElements } from '../anim/boardConvert'
 import { currentQuiz, markElements, markingRequest, quizButtons, quizElements, quizzesOn, readMarks } from '../anim/boardQuiz'
 import '../anim/board.css'
 import { askBoard, makePicture, type Card, type Diagram } from '../lib/blob'
@@ -186,7 +187,7 @@ type Props = { note: Source; subjectName: string; firstAsk?: string; firstSpoken
 export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFocus, firstCall, onFirstAskDone }: Props) {
   const blobName = useAlar((s) => s.settings.blobName)
   // Wait for the hand font before the first scene is measured, or the first lines are cut off.
-  const [initial] = useState(() => handFont(note.scene ?? plainMaths(note.text)).then(() => ({ elements: fit((note.scene ? JSON.parse(note.scene) : seed(note.text)) as ReturnType<typeof seed>), appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true,
+  const [initial] = useState(() => handFont(note.scene ?? plainMaths(note.text)).then(() => ({ elements: fit((note.scene ? JSON.parse(note.scene) : seed(note.text)) as ReturnType<typeof seed>), appState: { viewBackgroundColor: '#ffffff', currentItemFontFamily: boardLook().family as never, currentItemRoughness: boardLook().roughness as never }, scrollToContent: true,
     files: Object.fromEntries(Object.entries(note.files ?? {}).map(([id, dataURL]) => [id, { id, dataURL, mimeType: 'image/jpeg', created: 0 }])) as never })))
   const last = useRef(note.scene ?? '')
   const timer = useRef(0)

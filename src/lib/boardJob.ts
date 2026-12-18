@@ -1,6 +1,7 @@
 // Blob's plan as a card on the board, like an agent asking permission in a chat. The card is pinned (locked) and
 // keeps the whole plan in its data, so Approve, Not now and Undo work after a reload too.
-import { convertToExcalidrawElements, getCommonBounds } from '@excalidraw/excalidraw'
+import { getCommonBounds } from '@excalidraw/excalidraw'
+import { convertToExcalidrawElements } from '../anim/boardConvert'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { AppState } from '@excalidraw/excalidraw/types'
 import { BLOB_INK, fit, plainMaths, YOU_INK } from '../anim/boardHand'

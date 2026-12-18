@@ -1,3 +1,15 @@
+import { getState } from '../lib/store'
+
+// How the board writes: the font (modern by default, handwriting only if chosen) and how hand-drawn the lines look.
+// Profile, Settings, Board writing; or ask Blob ("use clean lines", "handwriting font").
+export const BOARD_FONTS = { modern: 6, plain: 9, hand: 5 } as const // Excalidraw's Nunito, Liberation Sans, Excalifont
+export const BOARD_LINES = { pencil: 1, mix: 0.4, clean: 0 } as const
+const FAMILY_CSS: Record<number, string> = { 1: 'Virgil', 2: 'Helvetica', 3: 'Cascadia', 5: 'Excalifont, Xiaolai', 6: 'Nunito', 7: 'Lilita One', 8: 'Comic Shanns', 9: 'Liberation Sans' }
+export function boardLook() {
+  const s = getState().settings
+  return { family: BOARD_FONTS[s.boardFont ?? 'modern'], roughness: BOARD_LINES[s.boardLines ?? 'mix'] }
+}
+
 // Maths as real maths, not code: x^2 -> x², x^(n+1) -> xⁿ⁺¹, sqrt(x) -> √(x), 3/4 -> ³⁄₄, LaTeX removed.
 // The hand font lacks some of these signs; the canvas draws them in a fallback font and fit() measures that.
 const SUP: Record<string, string> = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '+': '⁺', '-': '⁻', '−': '⁻', '=': '⁼', '(': '⁽', ')': '⁾', n: 'ⁿ', i: 'ⁱ', x: 'ˣ', y: 'ʸ', m: 'ᵐ', a: 'ᵃ', b: 'ᵇ', c: 'ᶜ', k: 'ᵏ', t: 'ᵗ' }
@@ -21,25 +33,25 @@ export const plainMaths = (t: string) => t
 /** Excalidraw measures text with Excalifont only, but draws missing glyphs (×, ±, …) in a fallback font, so long
  * lines got cut off. Re-measure each text block the way the canvas will draw it, and never let it be narrower. */
 let ctx: CanvasRenderingContext2D | null = null
-export function fit<T extends { type: string; text?: string; width: number; fontSize?: number }>(els: readonly T[]): T[] {
+export function fit<T extends { type: string; text?: string; width: number; fontSize?: number; fontFamily?: number }>(els: readonly T[]): T[] {
   return els.map((e) => {
     if (e.type !== 'text' || !e.text) return e
-    const w = Math.max(...e.text.split('\n').map(l => handWidth(l, e.fontSize ?? 20)))
+    const w = Math.max(...e.text.split('\n').map(l => handWidth(l, e.fontSize ?? 20, e.fontFamily)))
     return w > e.width ? { ...e, width: Math.ceil(w) + 4 } : e
   })
 }
 
 /** The hand-drawn font (Excalifont) is loaded on demand; wait for it before measuring text. */
 // The font comes in pieces by character range; passing the text loads every piece it needs (^, ², ×), not just a-z.
-export const handFont = (text = 'a') => Promise.all([16, 20].map((px) => document.fonts.load(`${px}px Excalifont, Xiaolai`, text))).catch(() => undefined)
+export const handFont = (text = 'a') => Promise.all([16, 20].flatMap((px) => [`${px}px Excalifont, Xiaolai`, `${px}px ${FAMILY_CSS[boardLook().family]}`].map((f) => document.fonts.load(f, text)))).catch(() => undefined)
 
 export const BLOB_INK = '#1d3fe0'
 export const YOU_INK = '#6b6b6b'
 
-export function handWidth(text: string, px: number) {
+export function handWidth(text: string, px: number, family: number = boardLook().family) {
   ctx ??= document.createElement('canvas').getContext('2d')
   if (!ctx) return text.length * px
-  ctx.font = `${px}px Excalifont, Xiaolai, sans-serif`
+  ctx.font = `${px}px ${FAMILY_CSS[family] ?? 'Excalifont, Xiaolai'}, sans-serif`
   return ctx.measureText(text).width
 }
 

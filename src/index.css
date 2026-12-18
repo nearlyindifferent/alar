@@ -1029,3 +1029,11 @@ html[data-dark] .tabs .tab-new.on { background: var(--paper-2); }
 .note-head input.note-title::placeholder { color: var(--ink-2); }
 .ws-main .subject-home .subject-brand { display: none; } /* the tab row (Learn, boards, +) sits there now */
 .note-head .note-ask { margin: 0 0 0 auto; flex: none; padding: 8px 16px; font-size: 14px; }
+
+/* Profile, Settings: Board writing. Rounded choices, the picked one filled in the accent. */
+.board-writing { display: grid; gap: 8px; margin-top: 10px; padding: 16px 18px; border-radius: 18px; background: var(--paper-2); }
+.board-writing > small { color: var(--ink-2); font-size: 13px; margin-top: -4px; }
+.board-writing-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.board-writing-row > span { width: 48px; font-size: 14px; color: var(--ink-2); }
+.board-writing-row button { border: 1.5px solid var(--line); border-radius: 999px; padding: 7px 14px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; font-weight: 550; cursor: pointer; }
+.board-writing-row button[aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: #fff; }

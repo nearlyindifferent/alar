@@ -1,4 +1,5 @@
-import { convertToExcalidrawElements, getCommonBounds } from '@excalidraw/excalidraw'
+import { getCommonBounds } from '@excalidraw/excalidraw'
+import { convertToExcalidrawElements } from './boardConvert'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { AppState } from '@excalidraw/excalidraw/types'
 import type { CardQuestion } from '../lib/blob'

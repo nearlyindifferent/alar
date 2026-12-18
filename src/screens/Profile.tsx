@@ -1120,6 +1120,31 @@ function ParentSection() {
   )
 }
 
+/** How Blob writes on boards: the font and how hand-drawn the lines are. New writing uses it; old boards keep theirs. */
+const BOARD_CHOICES = [
+  ['boardFont', 'Font', [['modern', 'Modern'], ['plain', 'Plain'], ['hand', 'Handwriting']]],
+  ['boardLines', 'Lines', [['mix', 'Mix'], ['clean', 'Clean'], ['pencil', 'Pencil']]],
+] as const
+function BoardWriting() {
+  const font = useAlar((s) => s.settings.boardFont ?? 'modern')
+  const lines = useAlar((s) => s.settings.boardLines ?? 'mix')
+  const now = { boardFont: font, boardLines: lines } as Record<string, string>
+  return (
+    <div className="board-writing">
+      <b>Board writing</b><small>How {getState().settings.blobName || 'Blob'} writes on your boards. New writing only.</small>
+      {BOARD_CHOICES.map(([key, label, options]) => (
+        <div key={key} className="board-writing-row" role="group" aria-label={label}>
+          <span>{label}</span>
+          {options.map(([value, name]) => (
+            <button key={value} type="button" aria-pressed={now[key] === value}
+              onClick={() => setState((s) => ({ ...s, settings: { ...s.settings, [key]: value } }))}>{name}</button>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 const SETTING_ICONS: Record<string, string> = {
   dark: 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z',
   large: 'M4 19l5-14 5 14M6 14h6M15 19l3-8 3 8M16 16.5h4',
@@ -1156,6 +1181,7 @@ function MoreOptions() {
           </button>
         ))}
       </div>
+      <BoardWriting />
       <details className="credits">
         <summary>Credits and how we used AI</summary>
         <p>Alar was built by team ARIS for the GlenTech Summit I AI Hackathon. The student in the app is sample data.</p>

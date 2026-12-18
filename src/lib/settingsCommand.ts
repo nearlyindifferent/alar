@@ -69,6 +69,17 @@ export function settingsCommand(raw: string): SettingsReply | null {
       return { say: { concise: 'Done: short and direct answers from now on.', socratic: 'Done: hints first, the full answer when you ask.', friendly: 'Done: warm answers with encouragement.', critique: 'Done: I will check your work and point out mistakes.' }[style] }
     }
   }
+  // How the board writes
+  if (/\b(font|writing|handwriting|lines?|strokes?|drawings?|board)\b/.test(t)) {
+    const font = /\bhandwrit\w*|hand[- ]drawn font|messy font\b/.test(t) ? 'hand' : /\b(plain|simple|normal) (font|writing)\b/.test(t) ? 'plain' : /\b(modern|clean|neat) (font|writing)\b/.test(t) ? 'modern' : null
+    if (font && /^(use|switch|change|make|go|give|can you|could you|i want|set)\b/.test(t)) {
+      set({ boardFont: font }); return { say: `Done: I will write in the ${font === 'hand' ? 'handwriting' : font} font from now on.` }
+    }
+    const lines = /\b(pencil|sketchy|hand[- ]drawn|rough)\b/.test(t) ? 'pencil' : /\b(clean|straight|neat|tidy|professional)\b/.test(t) ? 'clean' : /\b(mix|mixed|bit of both)\b/.test(t) ? 'mix' : null
+    if (lines && /\b(lines?|strokes?|drawings?|diagrams?)\b/.test(t) && /^(use|switch|change|make|go|give|draw|can you|could you|i want|set)\b/.test(t)) {
+      set({ boardLines: lines }); return { say: `Done: ${lines === 'mix' ? 'lightly hand-drawn' : lines} lines from now on.` }
+    }
+  }
   // A new name
   const rename = t.match(/^(?:call yourself|your name is|rename (?:you|yourself|blob) to|change your name to|i will call you)\s+([a-z][a-z' -]{0,18})$/)
   if (rename) {

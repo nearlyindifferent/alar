@@ -32,3 +32,11 @@ test('real questions are left for Blob', () => {
     'draw a red blood cell', 'how do I make the graph steeper?', 'summarise chapter 2'])
     expect(settingsCommand(q), q).toBeNull()
 })
+
+test('board font and lines', () => {
+  settingsCommand('use the handwriting font'); expect(settings().boardFont).toBe('hand')
+  settingsCommand('switch to a modern font'); expect(settings().boardFont).toBe('modern')
+  settingsCommand('use clean lines'); expect(settings().boardLines).toBe('clean')
+  settingsCommand('draw with pencil lines'); expect(settings().boardLines).toBe('pencil')
+  expect(settingsCommand('draw a clean diagram of the heart')).toBeNull()
+})
