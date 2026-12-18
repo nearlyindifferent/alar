@@ -4,7 +4,7 @@ import { move, still } from './startMotion'
 
 // The seat stays put for the board pen. Fly its live character, including its
 // gaze and outfit, to the space reserved by the stage's full-size viewBox.
-export function useCallMotion(home: RefObject<HTMLSpanElement | null>, calling: boolean, drawing: boolean) {
+export function useCallMotion(home: RefObject<HTMLSpanElement | null>, calling: boolean, drawing: boolean, low = false) {
   const stage = useRef<HTMLDivElement>(null)
   const away = useRef(false)
   useLayoutEffect(() => {
@@ -80,6 +80,6 @@ export function useCallMotion(home: RefObject<HTMLSpanElement | null>, calling: 
     })
     observer.observe(board)
     return () => observer.disconnect()
-  }, [calling, drawing, home])
+  }, [calling, drawing, low, home])
   return stage
 }

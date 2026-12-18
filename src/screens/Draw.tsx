@@ -297,7 +297,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   // Talking to Blob: speak, the words appear in the box, then Blob answers on the board and out loud.
   const [micError, setMicError] = useState('')
   const [calling, setCalling] = useState(!!firstCall) // talking with Blob out loud, on this board
-  const stage = useCallMotion(motion.home, calling, busy || !empty)
+  const stage = useCallMotion(motion.home, calling, busy, !empty)
   const callingRef = useRef(calling)
   callingRef.current = calling
   const dict = useDictation(setQ, setMicError) // the mic: words go in the box; nothing is sent on a pause
@@ -562,9 +562,15 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const left = focus ? Math.max(0, Math.ceil(focus.planned * 60 - focus.studied)) : 0
   const showStart = empty && !busy && !focus && !arriving
 
+  const callStage = (
+    <div ref={stage} className={empty ? 'call-stage' : 'call-stage is-low'} aria-live="polite">
+      <span className="call-seat" aria-hidden />
+      <p className="call-status">{call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? 'Mic off' : call.state === 'speaking' ? `${blobName} is talking` : 'Listening'}</p>
+    </div>
+  )
   const seat = (
-    <button type="button" className="board-top-blob" onClick={(e) => { openedFrom(e.currentTarget.querySelector('svg')); setCustomising(true) }} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
-      <span className="board-blob" ref={motion.home}><MotionPaused value={stroking && !busy && !calling}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={54} compact expressive longQuestion={q.length >= 72} /></MotionPaused></span>
+    <button type="button" className="board-top-blob" disabled={calling} data-calling={calling || undefined} onClick={(e) => { if (calling) return; openedFrom(e.currentTarget.querySelector('svg')); setCustomising(true) }} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
+      <span className="board-blob" ref={motion.home}><MotionPaused value={stroking && !busy && !calling}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={81} compact expressive longQuestion={q.length >= 72} /></MotionPaused></span>
       <span className="board-top-name">{blobName}</span>
     </button>
   )
@@ -728,16 +734,12 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         </div>
       )}
       {focusNote && <div className="focus-note" role="status">{focusNote}</div>}
-      {/* A call: Blob jumps out of his seat at the top and talks with you in the middle of the board. No captions:
-          one word says what he is doing. While he draws he steps back up so the board is clear. */}
-      {calling && empty && !busy && (
-        <div ref={stage} className="call-stage" aria-live="polite">
-          <span className="call-seat" aria-hidden />
-          <p className="call-status">{call.state === 'connecting' ? `Calling ${blobName}...` : busy ? 'Drawing it on the board' : call.muted ? 'Mic off' : call.state === 'speaking' ? `${blobName} is talking` : 'Listening'}</p>
-        </div>
-      )}
+      {/* A call: Blob jumps out of his seat and talks with you in the middle of an empty board, or just above the ask
+          bar when there is writing. No captions: one line says what he is doing. While he draws he goes back to his seat. */}
+      {calling && !busy && empty && callStage}
 
       <div className={`board-ask ${showStart ? 'is-empty' : ''}`}>
+        {calling && !busy && !empty && callStage}
         {showStart && !calling && (
           <div className="board-start">
             <h2>What are we working on?</h2>

@@ -170,3 +170,13 @@ html[data-calm] .call-stage { animation: none; transition: none; }
 .draw .scroll-back-to-content:hover { background: var(--blob-accent, var(--accent)); }
 @keyframes board-back-in { from { opacity: 0; translate: 0 -8px; scale: 0.92; } }
 html[data-calm] .draw .scroll-back-to-content { animation: none; }
+
+/* A call on a board with writing: Blob sits small just above the ask bar, his status beside him, so the work stays clear */
+.call-stage.is-low { top: auto; bottom: calc(100% + 8px); flex-direction: row; gap: 0; }
+.call-stage.is-low .call-status { margin-left: -24px; }
+/* During a call the seat is empty: no name left behind and nothing to click */
+.board-top-blob[data-calling] { cursor: default; }
+.board-top-blob[data-calling] .board-top-name { visibility: hidden; }
+.call-stage.is-low .call-seat { width: 140px; }
+/* Phones keep the seat at its old size so the title has room */
+@media (max-width: 700px) { .note-head .board-blob > svg { width: 54px; height: auto; } }
