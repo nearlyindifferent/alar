@@ -154,7 +154,8 @@ html[data-calm] .call-stage { animation: none; transition: none; }
   flex: none;
   padding: 3px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 9%, var(--paper));
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--accent); /* page colour and the accent only */
 }
 .note-view button {
   border: 0;
@@ -170,7 +171,7 @@ html[data-calm] .call-stage { animation: none; transition: none; }
 .note-view button[aria-pressed=true] { background: var(--accent); color: white; }
 .note-board .draw.notes {
   --gutter: max(0px, (100% - 760px) / 2);
-  background: color-mix(in srgb, var(--accent) 4%, var(--paper));
+  background: var(--paper);
 }
 .notes .excalidraw { clip-path: inset(0 var(--gutter)); }
 .notes .zoom-actions, .notes .scroll-back-to-content { display: none !important; }
