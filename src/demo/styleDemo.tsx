@@ -33,29 +33,29 @@ const CELL = `<svg viewBox="0 0 100 100"><g fill="none" stroke-width="0.6" font-
 <line x1="77" y1="54" x2="64" y2="54" stroke="#1e1e1e"/><text x="78" y="55" stroke="none" fill="#1e1e1e">Vacuole</text>
 </g></svg>`
 
+// The two board styles in Profile, Settings, Board style (see BOARD_STYLES in anim/boardHand.ts).
 const STYLES = [
-  { key: 'pencil', title: 'A. Pencil lines, modern font', note: 'Hand-drawn lines like now, with a clean modern font.', rough: 1 },
-  { key: 'clean', title: 'B. Clean', note: 'Even, straight lines and the modern font, like a textbook.', rough: 0 },
-  { key: 'mix', title: 'C. Mix', note: 'Lightly hand-drawn lines and the modern font.', rough: 0.4 },
+  { key: 'clean', title: 'Clean', note: 'Neat lines and a modern font, like a textbook. The default.', rough: 0, family: NUNITO },
+  { key: 'sketch', title: 'Sketch', note: 'Hand-drawn lines and handwriting, like a whiteboard.', rough: 1, family: 5 },
 ]
 
 // Text is measured when it is made; measure again with the loaded font so no line is cut off.
 let pen: CanvasRenderingContext2D | null = null
-const widthOf = (text: string, px: number) => {
+const widthOf = (text: string, px: number, family: number) => {
   pen ??= document.createElement('canvas').getContext('2d')
   if (!pen) return 0
-  pen.font = `${px}px Nunito`
+  pen.font = `${px}px ${family === NUNITO ? 'Nunito' : 'Excalifont'}`
   return Math.max(...text.split('\n').map((l) => pen!.measureText(l).width))
 }
 
-function answer(rough: number) {
+function answer(rough: number, family: number) {
   const d = svgDrawing(CELL)
-  const pic = d ? drawingSkeleton(d, -10, 150, 400).map((e) => (e.type === 'text' ? { ...e, fontFamily: NUNITO } : { ...e, roughness: rough })) : []
+  const pic = d ? drawingSkeleton(d, -10, 150, 400).map((e) => (e.type === 'text' ? { ...e, fontFamily: family } : { ...e, roughness: rough })) : []
   return convertToExcalidrawElements(([
-    { type: 'text', x: 0, y: 0, text: QUESTION, fontSize: 16, strokeColor: YOU_INK, fontFamily: NUNITO },
-    { type: 'text', x: 0, y: 40, text: ANSWER, fontSize: 20, strokeColor: BLOB_INK, fontFamily: NUNITO },
+    { type: 'text', x: 0, y: 0, text: QUESTION, fontSize: 16, strokeColor: YOU_INK, fontFamily: family },
+    { type: 'text', x: 0, y: 40, text: ANSWER, fontSize: 20, strokeColor: BLOB_INK, fontFamily: family },
     ...pic,
-  ] as { type: string; text?: string; fontSize?: number; [k: string]: unknown }[]).map((e) => (e.type === 'text' && e.text ? { ...e, width: Math.ceil(widthOf(e.text, e.fontSize ?? 20)) + 6 } : e)) as never)
+  ] as { type: string; text?: string; fontSize?: number; [k: string]: unknown }[]).map((e) => (e.type === 'text' && e.text ? { ...e, width: Math.ceil(widthOf(e.text, e.fontSize ?? 20, family) * (family === NUNITO ? 1 : 1.12)) + 6 } : e)) as never)
 }
 
 function Panel({ style, run }: { style: (typeof STYLES)[number]; run: number }) {
@@ -68,10 +68,10 @@ function Panel({ style, run }: { style: (typeof STYLES)[number]; run: number }) 
     if (!ready || !a) return
     let gone = false
     void (async () => {
-      await document.fonts.load(`20px Nunito`, ANSWER + QUESTION).catch(() => undefined)
+      await Promise.all(['Nunito', 'Excalifont'].map((f) => document.fonts.load(`20px ${f}`, ANSWER + QUESTION))).catch(() => undefined)
       if (gone) return
       motion.finish(true)
-      const els = answer(style.rough)
+      const els = answer(style.rough, style.family)
       const [you, ...rest] = els
       a.updateScene({ elements: [you] })
       a.scrollToContent(els, { fitToViewport: true, viewportZoomFactor: 0.86 })
@@ -109,7 +109,7 @@ function Demo() {
       <div className="demo-top">
         <div>
           <h1>Board styles</h1>
-          <p>The same answer from Blob in three styles, written with the real board animation. No AI: a ready-made answer.</p>
+          <p>The same answer from Blob in both board styles, written with the real board animation. No AI: a ready-made answer.</p>
         </div>
         <button type="button" className="jump-back" onClick={() => setRun((r) => r + 1)}><b>Play again</b></button>
       </div>

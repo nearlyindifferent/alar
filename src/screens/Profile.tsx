@@ -1120,27 +1120,23 @@ function ParentSection() {
   )
 }
 
-/** How Blob writes on boards: the font and how hand-drawn the lines are. New writing uses it; old boards keep theirs. */
-const BOARD_CHOICES = [
-  ['boardFont', 'Font', [['modern', 'Modern'], ['plain', 'Plain'], ['hand', 'Handwriting']]],
-  ['boardLines', 'Lines', [['mix', 'Mix'], ['clean', 'Clean'], ['pencil', 'Pencil']]],
+/** Board style: how Blob writes on boards. New writing uses it; old boards keep theirs. */
+const BOARD_STYLE_CHOICES = [
+  ['clean', 'Clean', 'Neat lines and a modern font, like a textbook.'],
+  ['sketch', 'Sketch', 'Hand-drawn lines and handwriting, like a whiteboard.'],
 ] as const
 function BoardWriting() {
-  const font = useAlar((s) => s.settings.boardFont ?? 'modern')
-  const lines = useAlar((s) => s.settings.boardLines ?? 'mix')
-  const now = { boardFont: font, boardLines: lines } as Record<string, string>
+  const style = useAlar((s) => s.settings.boardStyle ?? 'clean')
+  const name = useAlar((s) => s.settings.blobName) || 'Blob'
   return (
-    <div className="board-writing">
-      <b>Board writing</b><small>How {getState().settings.blobName || 'Blob'} writes on your boards. New writing only.</small>
-      {BOARD_CHOICES.map(([key, label, options]) => (
-        <div key={key} className="board-writing-row" role="group" aria-label={label}>
-          <span>{label}</span>
-          {options.map(([value, name]) => (
-            <button key={value} type="button" aria-pressed={now[key] === value}
-              onClick={() => setState((s) => ({ ...s, settings: { ...s.settings, [key]: value } }))}>{name}</button>
-          ))}
-        </div>
-      ))}
+    <div className="board-writing" role="group" aria-labelledby="board-style-h">
+      <b id="board-style-h">Board style</b><small>How {name} writes and draws on your boards. Old boards keep their look.</small>
+      <div className="board-writing-row">
+        {BOARD_STYLE_CHOICES.map(([value, title, note]) => (
+          <button key={value} type="button" className={`board-style-${value}`} aria-pressed={style === value}
+            onClick={() => setState((s) => ({ ...s, settings: { ...s.settings, boardStyle: value } }))}><b>{title}</b><small>{note}</small></button>
+        ))}
+      </div>
     </div>
   )
 }

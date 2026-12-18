@@ -33,10 +33,10 @@ test('real questions are left for Blob', () => {
     expect(settingsCommand(q), q).toBeNull()
 })
 
-test('board font and lines', () => {
-  settingsCommand('use the handwriting font'); expect(settings().boardFont).toBe('hand')
-  settingsCommand('switch to a modern font'); expect(settings().boardFont).toBe('modern')
-  settingsCommand('use clean lines'); expect(settings().boardLines).toBe('clean')
-  settingsCommand('draw with pencil lines'); expect(settings().boardLines).toBe('pencil')
+test('board style: clean or sketch', () => {
+  settingsCommand('use the sketch style'); expect(settings().boardStyle).toBe('sketch')
+  settingsCommand('switch to a clean board'); expect(settings().boardStyle).toBe('clean')
+  settingsCommand('use handwriting'); expect(settings().boardStyle).toBe('sketch')
+  settingsCommand('use clean lines'); expect(settings().boardStyle).toBe('clean')
   expect(settingsCommand('draw a clean diagram of the heart')).toBeNull()
 })

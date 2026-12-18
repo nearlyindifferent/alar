@@ -1,13 +1,12 @@
 import { getState } from '../lib/store'
 
-// How the board writes: the font (modern by default, handwriting only if chosen) and how hand-drawn the lines look.
-// Profile, Settings, Board writing; or ask Blob ("use clean lines", "handwriting font").
-export const BOARD_FONTS = { modern: 6, plain: 9, hand: 5 } as const // Excalidraw's Nunito, Liberation Sans, Excalifont
-export const BOARD_LINES = { pencil: 1, mix: 0.4, clean: 0 } as const
+// How the board writes: Clean (default) or Sketch. Profile, Settings, Board style; or ask Blob ("use the sketch style").
+// Clean: neat lines and a modern font (Nunito). Sketch: the original hand-drawn lines and handwriting (Excalifont).
+export const BOARD_STYLES = { clean: { family: 6, roughness: 0 }, sketch: { family: 5, roughness: 1 } } as const
 const FAMILY_CSS: Record<number, string> = { 1: 'Virgil', 2: 'Helvetica', 3: 'Cascadia', 5: 'Excalifont, Xiaolai', 6: 'Nunito', 7: 'Lilita One', 8: 'Comic Shanns', 9: 'Liberation Sans' }
 export function boardLook() {
   const s = getState().settings
-  return { family: BOARD_FONTS[s.boardFont ?? 'modern'], roughness: BOARD_LINES[s.boardLines ?? 'mix'] }
+  return BOARD_STYLES[s.boardStyle ?? 'clean'] ?? BOARD_STYLES.clean
 }
 
 // Maths as real maths, not code: x^2 -> x², x^(n+1) -> xⁿ⁺¹, sqrt(x) -> √(x), 3/4 -> ³⁄₄, LaTeX removed.
