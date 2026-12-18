@@ -44,9 +44,10 @@ function Line({ text, subjectId }: { text: string; subjectId?: string }) {
 }
 
 /** Answers with 2+ maths lines are "written out" on lined paper, line by line, in handwriting. */
-export function Rich({ text, subjectId }: { text: string; subjectId?: string }) {
+export function Rich({ text, subjectId, inline }: { text: string; subjectId?: string; inline?: boolean }) {
   const [, loaded] = useState(!!katex)
   useEffect(() => { if (!katex) void katexReady.then(() => loaded(true)) }, [])
+  if (inline) return <Line text={text} subjectId={subjectId} />
   const lines = text.split('\n')
   const mathy = lines.filter((l) => /\$[^$]+\$/.test(l)).length >= 2
   if (mathy)

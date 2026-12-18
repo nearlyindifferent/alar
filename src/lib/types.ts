@@ -128,7 +128,14 @@ export interface Understanding {
   due: number // when Blob should check it again
 }
 
+export interface UnitStart {
+  familiarity: 'new' | 'some' | 'well' | 'teach'
+  purpose: 'exam' | 'homework' | 'learning' | 'other'
+  warmUpScore?: number
+}
+
 export interface ChapterJourney {
+  start?: UnitStart
   subjectId: string
   chapter?: string // undefined means "All notes"
   unlocked: number // 1..5

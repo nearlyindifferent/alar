@@ -17,7 +17,7 @@ const fetchVoice = (text: string, kind: 'board' | 'game') => {
  * (kind 'game'), or the browser's own voice when those are off or down.
  * onLine gets the sentence being spoken, for captions. Returns a stop function. */
 let speaking: (() => void) | null = null // one voice at a time: a new answer stops the last one
-export function say(text: string, onLine: (line: string) => void, onEnd: () => void, kind: 'board' | 'game' = 'board'): () => void {
+export function say(text: string, onLine: (line: string) => void, onEnd: () => void, kind: 'board' | 'game' | 'local' = 'board'): () => void {
   speaking?.()
   const lines = text.split(/(?<=[.!?])\s+/).filter(Boolean)
   let stopped = false
@@ -41,6 +41,10 @@ export function say(text: string, onLine: (line: string) => void, onEnd: () => v
     stop = () => { stopped = true; speechSynthesis.cancel() }
   }
 
+  if (kind === 'local') {
+    browser()
+    return () => stop()
+  }
   fetchVoice(text, kind)
     .then(async (b) => {
       if (stopped) return

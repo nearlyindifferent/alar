@@ -71,7 +71,9 @@ function answerMotion(root: Element, animate: Animate, combo: number) {
   const option = root.querySelector('.journey-opt.right')!
   pop(animate, option, 1.024)
   burst(animate, option, 100, true)
-  animate(option.querySelector('.journey-gain')!, [
+  const gain = option.querySelector('.journey-gain')
+  if (!gain) return // No XP or combo in the warm-up.
+  animate(gain, [
     { transform: 'translate(50%, 0) scale(.8)', opacity: 0 },
     { transform: 'translate(50%, -22px)', opacity: 1, offset: .34 },
     { transform: 'translate(50%, -42px)', opacity: 1, offset: .73 },
@@ -196,7 +198,7 @@ export function useJourneyMotion({ view, picked, combo, unlocked, result }: Mome
   const screen = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const root = screen.current!
-    if (view === 'play' && picked !== null) return
+    if ((view === 'play' || view === 'warm-up') && picked !== null) return
     root.scrollTop = 0
     if (view === 'path' && unlocked) {
       const node = root.querySelector('.journey-node.current')
@@ -217,7 +219,7 @@ export function useJourneyMotion({ view, picked, combo, unlocked, result }: Mome
       return motion
     }
     let stopCount: (() => void) | undefined
-    if (view === 'play' && picked !== null) answerMotion(root, animate, combo)
+    if ((view === 'play' || view === 'warm-up') && picked !== null && picked >= 0) answerMotion(root, animate, combo)
     if (view === 'path' && unlocked) unlock(root, animate)
     if ((view === 'level-done' || view === 'destination') && result?.passed) {
       awardStars(root, animate)
