@@ -111,7 +111,7 @@
 .board-top-blob:hover { transform: translateY(-2px); }
 .board-top-blob .board-blob { pointer-events: none; }
 .board-top-name { font-size: 13px; font-weight: 600; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; }
-html[data-call] .board-top-blob { display: none; } /* during a call Blob is the big one */
+html[data-call] .board-top-blob { visibility: hidden; } /* during a call Blob is the big one; his seat keeps its place for flights */
 
 /* Blob is not sure what it read: a question card with tap-to-answer readings, just above the ask bar */
 .board-clarify { position: absolute; left: 50%; bottom: calc(100% + 14px); translate: -50% 0; width: min(560px, calc(100% - 24px)); padding: 14px 16px; border-radius: 20px; background: var(--paper); border: 1px solid var(--line); z-index: 8; animation: plus-menu-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -120,3 +120,13 @@ html[data-call] .board-top-blob { display: none; } /* during a call Blob is the 
 .board-clarify button { border: 1.5px solid var(--accent); border-radius: 999px; padding: 8px 14px; background: var(--paper); color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .board-clarify button:hover { background: var(--accent); color: #fff; }
 .board-clarify .board-clarify-other { border-color: var(--line); color: var(--ink-2); }
+
+/* Call stage: Blob pops out of his seat at the top and settles big in the middle; while drawing he steps back up small */
+.call-stage { position: absolute; left: 50%; top: 22%; translate: -50% 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; transform-origin: top center; animation: call-pop 520ms cubic-bezier(0.2, 1.2, 0.3, 1) both; transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1), top 420ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.call-stage.is-drawing { top: 12px; transform: scale(0.36); }
+.call-status { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.call-stage.is-drawing .call-status { opacity: 0; }
+@keyframes call-pop { from { top: 12px; transform: scale(0.3); opacity: 0.4; } }
+@media (max-width: 700px) { .call-stage { top: 16%; } .call-stage svg { width: 160px; height: auto; } }
+@media (prefers-reduced-motion: reduce) { .call-stage { animation: none; transition: none; } }
+html[data-calm] .call-stage { animation: none; transition: none; }

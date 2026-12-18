@@ -93,23 +93,21 @@ export function enterBoard(change: () => void, focus: boolean, fromNote?: (main:
     delete board.dataset.waiting
     if (still()) return home.remove()
     const to = form.getBoundingClientRect()
-    const seat = form.querySelector('.board-blob')!
-    const target = centre(seat.getBoundingClientRect())
     const ratio = source.width / to.width
-    const start = centre(source), end = centre(to)
-    const dx = (centre(origin).x - start.x) / ratio - (target.x - end.x)
-    const dy = centre(origin).y - start.y - (target.y - end.y)
     const units = form.offsetWidth / to.width
-    const zoom = origin.width / 160 / (44 / 138) * units
-    // Keep the board pen free to move its own SVG when the answer starts.
-    const arc = Array.from({ length: 13 }, (_, i) => {
-      const t = i / 12
-      const x = dx * units * (1 - t) ** 3
-      const y = dy * units * (1 - t * t)
-      const size = zoom + (1 - zoom) * t
-      return { transform: `translate(${x}px,${y}px) scale(${size / (ratio + (1 - ratio) * t)},${size})` }
-    })
-    move(seat, arc, 430, 0, glide)
+    // Blob flies from the start page up to his seat at the top of the board (he no longer sits in the ask bar).
+    const seat = board.querySelector<HTMLElement>('.board-top-blob .board-blob')
+    if (seat) {
+      const target = seat.getBoundingClientRect()
+      const dx = (centre(origin).x - centre(target).x) * units
+      const dy = (centre(origin).y - centre(target).y) * units
+      const zoom = origin.width / Math.max(1, target.width)
+      const arc = Array.from({ length: 13 }, (_, i) => {
+        const t = i / 12
+        return { transform: `translate(${dx * (1 - t) ** 3}px,${dy * (1 - t * t)}px) scale(${zoom + (1 - zoom) * t})` }
+      })
+      move(seat, arc, 520, 0, glide)
+    }
     move(form, [
       { transform: `${offset(source, to, units)} scaleX(${ratio})` },
       { transform: 'none' },

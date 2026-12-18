@@ -655,9 +655,17 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         </div>
       )}
       {focusNote && <div className="focus-note" role="status">{focusNote}</div>}
+      {/* A call: Blob jumps out of his seat at the top and talks with you in the middle of the board. No captions:
+          one word says what he is doing. While he draws he steps back up so the board is clear. */}
+      {calling && (
+        <div className={`call-stage ${busy || !empty ? 'is-drawing' : ''}`} aria-live="polite">
+          <LiquidBlob mood={call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking'} size={220} expressive />
+          <p className="call-status">{call.state === 'connecting' ? `Calling ${blobName}...` : busy ? 'Drawing it on the board' : call.muted ? 'Mic off' : call.state === 'speaking' ? `${blobName} is talking` : 'Listening'}</p>
+        </div>
+      )}
 
       <div className={`board-ask ${showStart ? 'is-empty' : ''}`}>
-        {showStart && (
+        {showStart && !calling && (
           <div className="board-start">
             <h2>What are we working on?</h2>
             <p>Ask {blobName}, or click anywhere on the board to write.</p>
@@ -669,12 +677,6 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
               ? <span className="board-hint">Asking about the {picked} thing{picked === 1 ? '' : 's'} you selected</span>
               : ['Explain this board', 'Quiz me on this', 'Check my working'].map((c) => <button key={c} className="chip" onClick={() => void ask(c)}>{c}</button>)}
             {locks.length > 0 && <button className="chip" onClick={() => void markQuiz()}>Mark my quiz</button>}
-          </div>
-        )}
-        {calling && (
-          <div className="call-lines" aria-live="polite">
-            {call.lines.length ? call.lines.slice(-2).map((l, i) => <p key={i} className={l.who}>{l.text}</p>)
-              : <p className="blob">{call.state === 'connecting' ? `Calling ${blobName}...` : `Say hi to ${blobName}. Ask for a diagram, a mind map or cards and it goes on the board.`}</p>}
           </div>
         )}
         <form className="composer" onSubmit={(e) => {
