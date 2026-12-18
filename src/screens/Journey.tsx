@@ -506,7 +506,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
               <span className="journey-xp">{shownEarnedXp} / {limit} XP</span>
               {lastXp > 0 && <span className="journey-gain" aria-hidden>+{lastXp} XP</span>}
             </>}
-            {warming ? <span className="lesson-safe">No hearts at risk</span> : (
+            {warming ? <span className="lesson-safe">Practice round, no hearts lost</span> : (
               <div className="journey-hearts" aria-label={`${hearts} of ${STARTING_HEARTS} hearts left`}>
                 {Array.from({ length: STARTING_HEARTS }, (_, i) => (
                   <span key={i} className="journey-heart-slot">
