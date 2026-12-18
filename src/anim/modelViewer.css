@@ -14,6 +14,7 @@
   -webkit-user-select: none;
 }
 .model-panel[open] { display: flex; flex-direction: column; }
+.model-panel, .model-panel * { transition-property: none; }
 .model-panel::backdrop { background: rgb(255 255 255 / .76); }
 html[data-dark] .model-panel::backdrop { background: rgb(0 0 0 / .72); }
 .model-panel header, .model-panel footer {
@@ -99,8 +100,24 @@ html[data-calm] .model-ring { display: none; }
   border-radius: 99px;
 }
 .draw .board-chips .model-chip { backdrop-filter: none; background: var(--paper); color: var(--ink); }
+.model-label.plot-letter, .model-label.plot-tick {
+  padding: 0 3px;
+  border: 0;
+  border-radius: 5px;
+  line-height: 19px;
+  font-size: 17px;
+  font-weight: 600;
+  font-style: italic;
+}
+.model-label.plot-tick {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  font-style: normal;
+  color: var(--ink);
+}
 html[data-calm] .model-spin { display: none; }
-@media (prefers-reduced-motion: reduce) { .model-spin { display: none; } }
+@media (prefers-reduced-motion: reduce) { .model-panel .model-spin { display: none; } }
 @media (pointer: coarse), (max-width: 500px) {
   .model-zoom { display: none; }
   .model-panel footer > span::after { content: ' · Pinch to zoom'; }
