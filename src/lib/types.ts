@@ -95,6 +95,7 @@ export type CardStyle = 'tier' | 'ink' | 'biology' | 'chemistry' | 'physics'
 
 export interface Settings {
   studentName: string
+  nextExam?: 'week' | 'fortnight' | 'month' | 'unsure' // from onboarding: when their next exam is, so Blob can plan study sessions
   level?: string // what they study for, from onboarding: 'Grade 6 to 8', 'O Level / IGCSE' or 'A Level'
   blobName: string
   theme: ThemeName

@@ -74,6 +74,13 @@ export function Home() {
     window.addEventListener('alar:learn', start)
     return () => window.removeEventListener('alar:learn', start)
   }, [])
+  // Learn's 'Explain on a board' and 'Ask Blob' open a new board in this subject where Blob explains
+  const askRef = useRef<((q: string) => void) | null>(null)
+  useEffect(() => {
+    const go = (e: Event) => { const q = (e as CustomEvent<{ q?: string }>).detail?.q; if (q) askRef.current?.(q) }
+    window.addEventListener('alar:ask', go)
+    return () => window.removeEventListener('alar:ask', go)
+  }, [])
   const [firstAsk, setFirstAsk] = useState<{ id: string; q: string; spoken?: boolean; focus?: number; call?: boolean } | null>(null) // started on the start page before its board existed
   const [parentView, setParentView] = useState(() => location.hash === '#parent')
   const shellRef = useRef<HTMLDivElement>(null)
@@ -267,6 +274,7 @@ export function Home() {
     setFirstAsk({ id, q, spoken, focus, call })
     openNote(id)
   }, !!focus)
+  askRef.current = (q: string) => { setPlaying(null); newBoard(q) }
 
   // A file dropped anywhere in the subject (or picked) becomes a source straight away and is read in the background,
   // page by page, so the student keeps working. Blob can already use the pages read so far. Scans and photos go to Blob's

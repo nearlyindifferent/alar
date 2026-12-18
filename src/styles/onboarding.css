@@ -287,3 +287,5 @@ html[data-calm] .onb, html[data-calm] .onb-back { animation: onb-fade 155ms back
 }
 @keyframes level-pick { from { scale: .95; } to { scale: 1; } }
 .onb-levels { margin-bottom: 18px; }
+.onb-exams { max-width: 460px; margin-inline: auto; }
+.onb-exams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 420px; }

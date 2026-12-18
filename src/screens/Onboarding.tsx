@@ -9,7 +9,8 @@ import { cue } from '../anim/onboardingSound'
 import { reduced } from '../anim/motion'
 import { BlobOptions, BlobPalette, type Tab } from './BlobSettings'
 import { DEFAULT_LOOK } from '../lib/blobLook'
-import { setState, uid, useAlar } from '../lib/store'
+import { getState, setState, uid, useAlar } from '../lib/store'
+import { planBlobSessions } from '../lib/calendar'
 import { emptyState, sampleState } from '../lib/sample'
 import { readFile } from '../lib/readFile'
 import { keepFile } from '../lib/files'
@@ -21,8 +22,10 @@ import type { Subject, ThemeName } from '../lib/types'
 import '../styles/onboarding.css'
 
 const SUBJECTS = sampleState(0).subjects
-const steps = ['hello', 'you', 'name', 'look', 'subject', 'notes', 'ready'] as const
+const steps = ['hello', 'you', 'exam', 'name', 'look', 'subject', 'notes', 'ready'] as const
 const LEVELS = ['Grade 6 to 8', 'O Level / IGCSE', 'A Level'] as const
+const EXAMS = [['week', 'This week'], ['fortnight', 'In 1 to 2 weeks'], ['month', 'This month'], ['unsure', 'Not sure yet']] as const
+const EXAM_DAYS = { week: 5, fortnight: 12, month: 26 } as const
 type Step = typeof steps[number] | 'paste'
 
 function Arrow() {
@@ -76,6 +79,7 @@ export function Onboarding() {
   const settings = useAlar(s => s.settings)
   const [student, setStudent] = useState(settings.studentName === 'Sample Student' ? '' : settings.studentName)
   const [level, setLevel] = useState(settings.level ?? 'O Level / IGCSE')
+  const [exam, setExam] = useState<NonNullable<typeof settings.nextExam>>(settings.nextExam ?? 'unsure')
   const [name, setName] = useState(settings.blobName)
   const [theme, setTheme] = useState(settings.theme)
   const [look, setLook] = useState(() => ({ ...DEFAULT_LOOK, ...settings.look }))
@@ -89,7 +93,7 @@ export function Onboarding() {
   const [subColor, setSubColor] = useState<ThemeName>('blue')
   const blobName = name.trim() || 'Blob'
   const mine: Subject = { id: 'first', name: subName.trim() || 'My subject', color: subColor, mode: 'notes', chapters: [] }
-  const saved = { ...settings, blobName, theme, look, studentName: student.trim() || settings.studentName, level }
+  const saved = { ...settings, blobName, theme, look, studentName: student.trim() || settings.studentName, level, nextExam: exam }
   const go = (next: Step, direction = 1) => {
     if (!root.current) return
     changeScene(root.current, () => {
@@ -140,6 +144,13 @@ export function Onboarding() {
     if (disabled || opening || step === 'notes') return
     cue(step === 'ready' ? 'done' : 'tap')
     if (step === 'ready') {
+      const s0 = getState()
+      const first = s0.subjects[0]
+      if (exam !== 'unsure' && first && !s0.tasks.some((t) => t.kind === 'exam' && !t.done)) {
+        const due = new Date(); due.setDate(due.getDate() + EXAM_DAYS[exam]); due.setHours(9, 0, 0, 0)
+        const t = { id: uid(), subjectId: first.id, title: first.name + ' exam', kind: 'exam' as const, due: due.getTime(), done: false, blob: true }
+        setState((s) => ({ ...s, tasks: [...s.tasks, t, ...planBlobSessions(t)] }))
+      }
       handOver(root.current!, () => setState(s => ({ ...s, settings: { ...s.settings, onboarded: true } })))
     } else if (step === 'paste') {
       filing.remember()
@@ -177,6 +188,14 @@ export function Onboarding() {
             <p className="onb-ask">What are you studying for?</p>
             <div className="onb-levels" role="radiogroup" aria-label="Your level">
               {LEVELS.map(l => <button key={l} type="button" role="radio" aria-checked={level === l} className={level === l ? 'on' : ''} onClick={() => { cue('pick'); setLevel(l) }}>{l}</button>)}
+            </div>
+          </>}
+
+          {step === 'exam' && <>
+            <h1 tabIndex={-1}>When is your next exam?</h1>
+            <p className="onb-ask">I will plan short study sessions before it.</p>
+            <div className="onb-levels onb-exams" role="radiogroup" aria-label="Next exam">
+              {EXAMS.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={exam === id} className={exam === id ? 'on' : ''} onClick={() => { cue('pick'); setExam(id) }}>{label}</button>)}
             </div>
           </>}
 
