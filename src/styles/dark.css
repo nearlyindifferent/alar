@@ -1674,3 +1674,20 @@ html[data-dark][data-contrast] .more-toggle {
 html[data-dark] .board-ink-page { filter: invert(93%) hue-rotate(180deg); }
 /* Pen swatches show the colour the ink really renders on the dark board. */
 html[data-dark] .ink-dot { filter: invert(93%) hue-rotate(180deg); }
+
+/* ---------- Learn ---------- */
+/* Learn wears Blob's colour on lines and fills. On the dark page its words go back to the page's own light ink,
+   because Blob's colour on near-black cannot be read, and words on a filled shape are white. */
+html[data-dark] .journey .learn-stage {
+  --ink: #f2f2f2;
+  --ink-2: #9e9e9e;
+  --ink-3: #858585;
+  color: var(--ink);
+}
+html[data-dark] .journey .journey-exit { color: #9e9e9e; }
+html[data-dark] .journey :is(.learn-bubble, .lesson-choice[aria-pressed="true"], .lesson-primary),
+html[data-dark] .order-step:enabled:active .order-face,
+html[data-dark] .journey .journey-gain { color: #fff; }
+html[data-dark] .journey .journey-gain { border-color: #fff; }
+html[data-dark] .journey .lesson-choice[aria-pressed="true"] span { background: #fff; color: var(--accent); }
+html[data-dark] .journey .learn-stage .note-sub { color: #9e9e9e; filter: none; }
