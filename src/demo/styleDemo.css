@@ -1,0 +1,16 @@
+html, body, #root { height: auto; min-height: 100%; }
+.demo { max-width: 1500px; margin: 0 auto; padding: 28px 32px 40px; }
+.demo-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
+.demo-top h1 { margin: 0 0 6px; font-size: 30px; font-weight: 600; letter-spacing: -0.02em; }
+.demo-top p { margin: 0; color: var(--ink-2); font-size: 15px; }
+.demo-top .jump-back { flex: none; }
+.demo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.demo-col > header { display: flex; align-items: center; gap: 12px; min-height: 70px; margin-bottom: 10px; }
+.demo-col h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.demo-col p { margin: 2px 0 0; font-size: 13.5px; color: var(--ink-2); }
+.demo-col .draw.demo-board { height: 640px; margin: 0; border-radius: 22px; }
+.demo-board .layer-ui__wrapper__footer-left { display: none !important; }
+@media (max-width: 1000px) { .demo-grid { grid-template-columns: 1fr; } .demo-top { flex-direction: column; align-items: flex-start; } }
+.demo-col > header { position: relative; z-index: 10; } /* Blob flies over the board while he writes */
+.demo-board .layer-ui__wrapper__footer, .demo-board .layer-ui__wrapper__footer-center { display: none !important; }
+.demo-board .App-bottom-bar { display: none !important; }

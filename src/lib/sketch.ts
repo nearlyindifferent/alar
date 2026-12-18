@@ -264,7 +264,7 @@ export function svgDrawing(source: string): Drawing | undefined {
       if (el.localName === 'line') {
         const l = el as SVGLineElement
         runs = [[at(l.x1.baseVal.value, l.y1.baseVal.value), at(l.x2.baseVal.value, l.y2.baseVal.value)]]
-      } else if (el.localName === 'rect') {
+      } else if (el.localName === 'rect' && !(((el as SVGRectElement).rx?.baseVal.value ?? 0) > 0)) { // a rounded rect walks its outline below
         const r = el as SVGRectElement
         const { x, y, width: w, height: h } = { x: r.x.baseVal.value, y: r.y.baseVal.value, width: r.width.baseVal.value, height: r.height.baseVal.value }
         runs = [[at(x, y), at(x + w, y), at(x + w, y + h), at(x, y + h), at(x, y)]]
