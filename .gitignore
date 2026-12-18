@@ -29,3 +29,6 @@ server/data/
 
 .vercel
 .env*
+
+# agent worktrees
+.claude/worktrees/
