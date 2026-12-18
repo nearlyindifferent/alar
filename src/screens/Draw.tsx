@@ -24,6 +24,7 @@ import { ArrowUp } from '../components/icons'
 import { useBoardCall } from '../components/BoardCall'
 import { pitchCommand } from '../lib/live'
 import { BlobSettings } from './BlobSettings'
+import { AtMenu, applyAt, openLearnTab } from '../components/AtMenu'
 import type { Source } from '../lib/types'
 
 type El = { id: string; type: string; text?: string; x: number; y: number; width: number; height: number; isDeleted?: boolean }
@@ -693,10 +694,12 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
                   <small>Focus on this board for</small>
                   <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); setFocus({ planned: m, studied: 0, away: 0 }) }}>{m} min</button>)}</span>
                 </>}
+                <button type="button" role="menuitem" className="plus-toggle plus-learn" onClick={() => { setPicking(false); openLearnTab() }}>Learn<span>Opens in a new tab</span></button>
                 <button type="button" role="menuitemcheckbox" aria-checked={voice} className="plus-toggle" onClick={() => setVoice(!voice)}>Read answers aloud<span>{voice ? 'On' : 'Off'}</span></button>
               </span>
             )}
           </span>}
+          <AtMenu text={q} onPick={(i) => { if (i.id === 'learn') { setQ(''); openLearnTab() } else setQ(applyAt(q, i.fill)) }} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={calling ? (call.state === 'connecting' ? `Calling ${blobName}...` : call.muted ? `Mic off. Type to ${blobName}` : `Talk, or type to ${blobName}`) : dict.on ? '' : busy ? `${blobName} is writing...` : `Ask ${blobName} about ${picked ? 'what you selected' : `this ${subjectName} board`}`} aria-label={`Ask ${blobName}`} disabled={busy && !calling} />
           {dict.on && <><Waveform levels={dict.levels} /><button type="button" className="board-voice dict-stop" onClick={dict.stop} aria-label="Pause listening" title="Pause: fix the words, then tap the mic to go on"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><rect x="6" y="5" width="4" height="14" rx="2" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="2" fill="currentColor" /></svg></button></>}
           {canListen && !calling && !dict.on && (

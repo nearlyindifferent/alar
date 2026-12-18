@@ -963,3 +963,16 @@ html[data-calm] .plus-menu, html[data-calm] .plus-menu > * { animation: none; }
 .subjects-grid .subject-make { grid-column: span 2; }
 .subject-make .subj-colors { grid-template-columns: repeat(5, 28px); justify-content: space-between; max-width: 260px; }
 @media (max-width: 700px) { .subjects-grid .subject-make { grid-column: auto; } }
+
+/* Learn tab: the subject's colour, only there once Learn is opened */
+.tab.tab-learn button:first-child { display: inline-flex; align-items: center; gap: 6px; color: var(--subj); font-weight: 600; }
+.tab.tab-learn.on { background: var(--subj); }
+.tab.tab-learn.on button { color: #fff; }
+
+/* @ menu above the ask bar */
+.at-menu { left: 8px; min-width: 300px; gap: 2px; padding: 8px; }
+.at-item { display: grid !important; gap: 1px; text-align: left; border-radius: 12px !important; padding: 8px 12px !important; background: none !important; }
+.at-item:hover, .at-item:focus-visible { background: var(--paper-2) !important; }
+.at-item b { font-size: 14px; color: var(--accent); }
+.at-item span { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+.plus-learn { color: var(--accent) !important; }

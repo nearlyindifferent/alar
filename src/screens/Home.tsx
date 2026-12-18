@@ -24,6 +24,7 @@ import { makeQuiz } from '../lib/blob'
 import { Rich } from '../components/Rich'
 import { ArrowUp, Close } from '../components/icons'
 import { BlobSettings } from './BlobSettings'
+import { AtMenu, applyAt, openLearnTab } from '../components/AtMenu'
 import { Learn, Sources } from './SubjectPage'
 import { Subjects } from './Subjects'
 import { Journey } from './Journey'
@@ -65,6 +66,12 @@ export function Home() {
   const [profileClosing, setProfileClosing] = useState(false)
   const [tips, setTips] = useState(() => !localStorage.getItem('alar.tips.seen'))
   const [learn, setLearn] = useState(false) // false: Blob waits in the middle; true: the Learn path
+  // Learn opens as its own tab when a board or the start page asks for it (+ menu or @Learn)
+  useEffect(() => {
+    const start = () => openLearn(() => { setOpen(null); setPair(null); setPlaying(null); setLearn(true) })
+    window.addEventListener('alar:learn', start)
+    return () => window.removeEventListener('alar:learn', start)
+  }, [])
   const [firstAsk, setFirstAsk] = useState<{ id: string; q: string; spoken?: boolean; focus?: number; call?: boolean } | null>(null) // started on the start page before its board existed
   const [parentView, setParentView] = useState(() => location.hash === '#parent')
   const shellRef = useRef<HTMLDivElement>(null)
@@ -243,6 +250,7 @@ export function Home() {
     const card = document.querySelector<HTMLElement>(`[data-subject="${CSS.escape(sub.id)}"]`)
     changeSubject(card, () => setSubId(null), true)
   }
+  const closeLearn = () => { setLearn(false); setPlaying(null) }
   const closeTab = (id: string) => {
     if (pair?.includes(id)) setPair(null)
     const rest = subTabs.filter((x) => x !== id)
@@ -340,6 +348,12 @@ export function Home() {
         <div className="tabs" role="tablist" aria-label="Open boards" {...tabDrag}
           onDragOver={(e) => { if (e.dataTransfer.types.includes('text/alar-tab')) e.preventDefault() }}
           onDrop={(e) => { const id = e.dataTransfer.getData('text/alar-tab'); if (id) openNote(id) }}>
+          {learn && (
+            <div role="tab" aria-selected={!open} className={`tab tab-learn ${!open ? 'on' : ''}`} style={{ ['--subj' as string]: accent(sub.color) } as React.CSSProperties}>
+              <button onClick={() => { setOpen(null); setPair(null) }}><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" /></svg>Learn</button>
+              <button className="tab-x" onClick={closeLearn} aria-label="Close Learn">×</button>
+            </div>
+          )}
           {subTabs.map((id) => {
             const n = s.sources.find((x) => x.id === id)!
             return (
@@ -413,7 +427,7 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
   const home = useDock(docked)
   const type = (value: string) => {
     setText(value)
-    if (value.trim()) setDocked(true)
+    // Blob stays above the question now (as on boards); he no longer slides into the bar while you type
   }
   const voice = useAlar((s) => s.settings.voice) // the same switch as the board and Customise Blob
   const [micError, setMicError] = useState('')
@@ -444,11 +458,13 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
             <span className="plus-menu" role="menu">
               <small>Focus on a new board for</small>
               <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); onAsk(text.trim(), false, m) }}>{m} min</button>)}</span>
+              <button type="button" role="menuitem" className="plus-toggle plus-learn" onClick={() => { setPicking(false); openLearnTab() }}>Learn<span>Opens in a new tab</span></button>
               <button type="button" role="menuitemcheckbox" aria-checked={voice} className="plus-toggle" onClick={toggleVoice}>Read answers aloud<span>{voice ? 'On' : 'Off'}</span></button>
             </span>
           )}
         </span>}
         <span className="ask-seat" aria-hidden />
+        <AtMenu text={text} onPick={(i) => { if (i.id === 'learn') { type(''); openLearnTab() } else type(applyAt(text, i.fill)) }} />
         <input autoFocus value={text} onChange={(e) => type(e.target.value)} onBlur={() => { if (!text.trim()) setDocked(false) }}
           placeholder={dict.on ? '' : `Ask ${blobName} about ${name}`} aria-label={`Ask ${blobName}`} />
         {dict.on && <><Waveform levels={dict.levels} /><button type="button" className="board-voice dict-stop" onClick={dict.stop} aria-label="Pause listening" title="Pause: fix the words, then tap the mic to go on"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><rect x="6" y="5" width="4" height="14" rx="2" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="2" fill="currentColor" /></svg></button></>}

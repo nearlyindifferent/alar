@@ -1,0 +1,42 @@
+/** Typing @ in an ask bar opens a short menu of things Blob can do. Picking one fills the bar (or, for Learn, opens Learn). */
+export const AT_ITEMS = [
+  { id: 'learn', label: 'Learn', hint: 'Levels and quizzes from your notes, in a new tab', fill: '' },
+  { id: 'quiz', label: 'Quiz', hint: 'Questions on this, marked by Blob', fill: 'Quiz me on ' },
+  { id: 'flashcards', label: 'Flashcards', hint: 'Cards to flip and learn', fill: 'Make flashcards on ' },
+  { id: 'diagram', label: 'Diagram', hint: 'A drawing that shows how it works', fill: 'Draw a diagram of ' },
+  { id: 'mindmap', label: 'Mind map', hint: 'The big idea and its branches', fill: 'Make a mind map of ' },
+  { id: 'check', label: 'Check my working', hint: 'Blob reads your writing and checks it', fill: 'Check my working' },
+  { id: 'explain', label: 'Explain', hint: 'Step by step, in simple words', fill: 'Explain ' },
+] as const
+
+const AT = /(^|\s)@(\w*)$/
+
+/** The items matching what follows the last @, or null when the bar is not asking for the menu. */
+export function atMatches(text: string) {
+  const m = text.match(AT)
+  if (!m) return null
+  const q = m[2].toLowerCase()
+  return AT_ITEMS.filter((i) => i.label.toLowerCase().replace(/\s/g, '').startsWith(q))
+}
+
+/** Replace the "@word" at the end of the text with the item's opening words. */
+export function applyAt(text: string, fill: string) {
+  return text.replace(AT, (_, space: string) => space + fill)
+}
+
+export function AtMenu({ text, onPick }: { text: string; onPick: (item: (typeof AT_ITEMS)[number]) => void }) {
+  const items = atMatches(text)
+  if (!items?.length) return null
+  return (
+    <span className="plus-menu at-menu" role="menu" aria-label="Ask Blob to">
+      {items.map((i) => (
+        <button key={i.id} type="button" role="menuitem" className="at-item" onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(i)}>
+          <b>@{i.label}</b><span>{i.hint}</span>
+        </button>
+      ))}
+    </span>
+  )
+}
+
+/** Learn opens in the subject's workspace as its own tab; boards and the start page ask for it with this event. */
+export const openLearnTab = () => window.dispatchEvent(new CustomEvent('alar:learn'))

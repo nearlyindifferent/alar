@@ -150,7 +150,7 @@ type SourcesProps = {
 }
 
 /** The left panel inside a subject: back to My subjects, the Learn path, the sources (notes and files), and what is due. */
-export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile, onLearn, onOpen, onBack, onHide, onDeleted }: SourcesProps) {
+export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, onBack, onHide, onDeleted }: SourcesProps) {
   const s = useAlar((x) => x)
   const sub = s.subjects.find((x) => x.id === subjectId)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -292,13 +292,6 @@ export function Sources({ subjectId, open, learning, panelOpen = true, onAddFile
         </div>
       )}
 
-      <button type="button" className={`ws-learn ${learning ? 'on' : ''}`} onClick={onLearn}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" /></svg>
-        <span className="grow"><b>Learn</b><small>Levels and quizzes from your notes</small></span>
-        <svg className="ws-learn-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M9 18l6-6-6-6" />
-        </svg>
-      </button>
 
       <input
         ref={fileRef}
