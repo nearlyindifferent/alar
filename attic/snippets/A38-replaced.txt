@@ -1,0 +1,6 @@
+src/lib/blob.ts
+export interface BoardReply { title?: string; text: string; ask?: BoardAsk; diagram?: Diagram; drawing?: Drawing; picture?: string; card?: Card; brain: 'openrouter' | 'codex' | 'rules' }
+    const r = await callBrain(system, [{ role: 'user', content: question }], true, false, image, false, false, false, draw)
+src/screens/Draw.tsx
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+        {!busy && !arriving && !study && (sent || (!empty && (picked > 0 || locks.length > 0))) && (

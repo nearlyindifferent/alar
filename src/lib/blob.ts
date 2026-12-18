@@ -4,6 +4,7 @@ import { grade, predict } from './actions'
 import { normalizeTaskKind, parentWeekSummary, upcomingDeadlines } from './calendar'
 import type { AppState, QuizQuestion } from './types'
 import { cleanDrawing, svgDrawing, type Drawing } from './sketch'
+import { cleanModel3d, offline3d, wants3d, type Model3d } from './model3d'
 import { cleanGraph, graphDrawing } from './graph'
 import { cleanUpdates, learn, learnerSummary } from './understanding'
 
@@ -247,7 +248,7 @@ export interface Diagram { nodes: { id: string; label: string }[]; edges: { from
 export type CardQuestion = { q: string; options?: string[]; answer?: number; why: string }
 export type Card = { kind: 'quiz'; questions: CardQuestion[] } | { kind: 'flashcards'; cards: { front: string; back: string }[] }
 export interface BoardAsk { question: string; options: string[] }
-export interface BoardReply { title?: string; text: string; ask?: BoardAsk; diagram?: Diagram; drawing?: Drawing; picture?: string; card?: Card; brain: 'openrouter' | 'codex' | 'rules' }
+export interface BoardReply { title?: string; text: string; ask?: BoardAsk; diagram?: Diagram; drawing?: Drawing; picture?: string; card?: Card; model3d?: Model3d; brain: 'openrouter' | 'codex' | 'rules' }
 
 /** The same question with its options in a random order (AI models tend to put the right answer first). */
 const shuffled = (x: CardQuestion): CardQuestion => {
@@ -299,6 +300,7 @@ export function cleanDiagram(d: unknown): Diagram | undefined {
 export async function askBoard(question: string, board: string, subjectId?: string, chapter?: string, image?: string, nameIt = false): Promise<BoardReply> {
   const s = getState()
   // The question plus the end of the board, so "explain more" still finds the part of the notes being talked about.
+  const modelRequested = wants3d(question)
   const known = learnerSummary(s, subjectId)
   const system = systemPrompt(s, subjectId, chapter, `${question} ${board.slice(-600)}`) + `
 You are answering on the student's freeform board (like a whiteboard), not in a chat window.
@@ -312,6 +314,7 @@ Adapt to it: start from what they already know, and if a shaky idea matters for 
 Reply with ONLY a JSON object: {"text": string, "diagram": null or {"nodes": [{"id": string, "label": string}], "edges": [{"from": string, "to": string, "label": string}]}, "drawing": null or {"parts": [...]} or {"steps": [{"caption": string, "parts": [...]}]}, "graph": null or {"functions": [string], "x": [number, number]}, "svg": null or string, "picture": null or string, "card": null or a card, "ask": null or {"question": string, "options": [string]}, "learner": []${nameIt ? ', "title": string' : ''}}.${nameIt ? '\ntitle: a 2 to 5 word name for this board\'s topic, like a notebook page heading (e.g. "Quadratic equations", "Rules of indices"). No question mark.' : ''}
 ask: ONLY when you cannot read a symbol in the student's own writing or drawing. Never use it for a quiz, check or practice question: put those in text, or in a quiz card.
 learner: what THIS exchange showed about their understanding, from real evidence only (their question, their writing or drawing, their answers, their marks): 0 to 3 of {"concept": a short name for the idea (reuse a name from the list above when it is the same idea), "state": "solid" or "shaky", "note": what they showed in under 15 words, e.g. "adds the indices instead of multiplying"}. A plain question ("what is osmosis?") shows nothing yet: give []. Never guess.
+${modelRequested ? `Also include "model3d": {"title":"short name","parts":[{"shape":"sphere","at":[0,0,0],"size":[1],"rotate":[0,0,0],"color":"blue","label":"short or empty"}],"links":[{"from":[0,0,0],"to":[2,0,0],"color":"grey","radius":0.14}]}. Build the requested object accurately in -10..10 xyz, y up, rotations in degrees, up to 80 parts. Sizes: sphere [radius], box [width,height,depth], cylinder/cone/capsule [radius,height], torus [ring radius,tube radius]. Use blue, black, red, green, orange, purple, grey, white or yellow. Give the usual text answer and leave other visuals and card null.` : ''}
 card: the app has ready-made cards; you only write their content. When the student asks to be quizzed or tested ("quiz me", "test me", "give me questions"), give {"kind": "quiz", "questions": [...]} on what they are studying, O Level / IGCSE style. Follow what they ask for: how many questions (default 4, at most 10), how hard, which topic, multiple choice or written. Multiple choice: {"q": string, "options": [4 short strings], "answer": index 0 to 3, "why": one sentence}, one clearly correct option and three believable wrong ones (common mistakes). Written (best for maths and calculations that need working): {"q": string, "why": the worked answer in a few short steps}, with no options. When they ask for flashcards, give {"kind": "flashcards", "cards": [{"front": a term or question, "back": a short answer}]} with 6 to 10 cards. With a card, text is one short line introducing it and diagram, drawing, svg and picture are null. Otherwise card is null.
 text: under 90 words, plain words, no markdown, no LaTeX (write x^2, sqrt(x), a/b). Write for a student who finds long text hard to follow (ADHD friendly): one idea per line, a line break between ideas, short sentences of under 15 words, the key word first, everyday words before any technical term (and explain the term once in brackets), and a concrete example. Never a wall of text. No [n] citation numbers on the board: say "your notes say" instead. Do not talk about sources being empty or missing; just teach.
 diagram: you are a visual tutor: when you explain or teach anything (not a greeting or a one-word fact), always show it. Teach an idea with a PICTURE STORY, not a concept map: use "drawing" with "steps" and a concrete everyday thing the student can see (a truck driving 3 km east for a vector, a pizza for fractions, a ball rolling for speed, a ladder against a wall for Pythagoras). Each scene shows one step with real shapes and arrows, and its caption is one short plain sentence that says what changed ("The truck drives 3 km east", "The arrow's length is the size"). Boxes and arrows ("diagram") are ONLY for a real sequence or cycle the student must follow (the steps of a method, a life cycle, a process in order): at most 5 nodes, every node a short plain phrase a 12 year old understands, and every edge label a full plain phrase ("then", "gives you", "so"), never abstract links like "written as", "compared by" or "flipped by". Never draw a map of definitions: if boxes would need such links, use a picture story instead. Use null only for a single fact, a yes/no, a greeting or one short sum. Even when you teach with a guiding question instead of the full answer, still show the picture: it is the hint. The text then explains the picture in words; do not repeat every label.
@@ -328,7 +331,7 @@ picture: a generated illustration, which is costly. Leave it null unless the stu
     // Drawing requests go to the drawing model (Gemini when its key is set); everything else to the normal chain.
     // Anything visual goes to the drawing model (Gemini): it places parts and labels far better than a text model.
     const draw = /\b(draw|sketch|illustrat|diagram|label|structure of|parts of|show me|picture of|what does .* look like|how does .* look)/i.test(question)
-    const r = await callBrain(system, [{ role: 'user', content: question }], true, false, image, false, false, false, draw)
+    const r = await callBrain(system, [{ role: 'user', content: question }], true, false, image, false, false, false, draw || modelRequested)
     try {
       const j = (aiJson(r.text) ?? {}) as Record<string, unknown>
       learn(subjectId, chapter, cleanUpdates(j.learner))
@@ -337,11 +340,13 @@ picture: a generated illustration, which is costly. Leave it null unless the stu
         const graph = cleanGraph(j.graph)
         const drawing = (graph ? graphDrawing(graph) : undefined) ?? (typeof j.svg === 'string' ? svgDrawing(j.svg) : undefined) ?? cleanDrawing(j.drawing) ?? (Array.isArray(j.steps) ? cleanDrawing({ steps: j.steps }) : undefined)
         const picture = typeof j.picture === 'string' && j.picture.trim() ? j.picture.trim().slice(0, 300) : undefined
+        const model3d = modelRequested ? cleanModel3d(j.model3d) : undefined
         const card = cleanCard(j.card)
         const a = j.ask as { question?: unknown; options?: unknown } | null | undefined
         const ask = a && typeof a.question === 'string' && Array.isArray(a.options) && a.options.length >= 2
           ? { question: a.question.slice(0, 160), options: a.options.filter((o): o is string => typeof o === 'string' && !!o.trim()).slice(0, 4).map((o) => o.slice(0, 60)) } : undefined
         if (ask && ask.options.length >= 2) return { ...title, text: j.text, ask, brain: r.brain }
+        if (model3d) return { ...title, text: j.text, model3d, brain: r.brain }
         if (card) return { ...title, text: j.text, card: card.kind === 'quiz' ? { kind: 'quiz', questions: card.questions.map(shuffled) } : card, brain: r.brain }
         return { ...title, text: j.text, ...(drawing ? { drawing } : { diagram: cleanDiagram(j.diagram) }), ...(picture ? { picture } : {}), brain: r.brain }
       }
@@ -352,6 +357,8 @@ picture: a generated illustration, which is costly. Leave it null unless the stu
     }
     return { text: r.text, brain: r.brain }
   } catch {
+    const demo = offline3d(question)
+    if (demo) return { ...demo, brain: 'rules' }
     // Offline: "quiz me" still gets a real quiz card, made from the sentences on the board and in the notes.
     if (/quiz me|test me/i.test(question)) {
       const notes = [board, ...s.sources.filter((x) => !subjectId || x.subjectId === subjectId).map((x) => x.text)].join('\n')

@@ -3,7 +3,7 @@ import { FocusTimer } from '../components/FocusTimer'
 import { useCallMotion } from '../anim/callMotion'
 import { move, still } from '../anim/startMotion'
 import { useAskPopup } from '../anim/askPopup'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CaptureUpdateAction, Excalidraw, exportToBlob, getCommonBounds, newElementWith } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -39,6 +39,9 @@ import { BlobSettings } from './BlobSettings'
 import { openedFrom } from '../anim/blobMotion'
 import { AtMenu, AtToken, applyAt, atPrompt, openLearnTab, useCloseOnOutside, type AtItem } from '../components/AtMenu'
 import type { Source } from '../lib/types'
+import type { Model3d } from '../lib/model3d'
+
+const ModelViewer = lazy(() => import('../anim/ModelViewer'))
 
 type El = { id: string; type: string; text?: string; x: number; y: number; width: number; height: number; isDeleted?: boolean }
 
@@ -271,6 +274,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   }, [paper])
   const setVoice = (v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } }))
   const [offline, setOffline] = useState(false)
+  const [model, setModel] = useState<Model3d>()
+  const [showModel, setShowModel] = useState(false)
   const [study, setStudy] = useState<Extract<Card, { kind: 'flashcards' }> | null>(null)
   const [locks, setLocks] = useState<ReturnType<typeof quizButtons>>([])
   const [markError, setMarkError] = useState('')
@@ -405,6 +410,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       if (reply.picture) void paint(a, reply.picture, ans) // reserves its space now, so the next answer goes around it
       await motion.write(ans)
       if (reply.card?.kind === 'flashcards') setStudy(reply.card)
+      if (reply.model3d) { setModel(reply.model3d); setShowModel(true) }
     } finally {
       motion.finish()
       running.current = false
@@ -809,12 +815,13 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
             <p>Ask {blobName}, or click anywhere on the board to write.</p>
           </div>
         )}
-        {!busy && !arriving && !study && (sent || (!empty && (picked > 0 || locks.length > 0))) && (
+        {!busy && !arriving && !study && !showModel && (model || sent || (!empty && (picked > 0 || locks.length > 0))) && (
           <div className="board-chips">
             {sent ? <span key={sent} className="board-hint" role="status">{sent}</span>
               : picked > 0
               ? <><span className="board-hint">Asking about the {picked} thing{picked === 1 ? '' : 's'} you selected</span><button type="button" className="chip" onClick={() => void sendToNotes()}>Send to notes</button></>
               : null}
+            {model && <button className="chip model-chip" onClick={() => setShowModel(true)}>Open 3D model</button>}
             {locks.length > 0 && <button className="chip" onClick={() => void markQuiz()}>Mark my quiz</button>}
           </div>
         )}
@@ -894,6 +901,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         )}
         <div className="warn" role="status">{markError || <>{micError && <b className="mic-error">{micError} </b>}AI can make mistakes. Check important answers.{offline && ' Last answer: offline mode.'}</>}</div>
       </div>
+      {showModel && model && <Suspense fallback={null}><ModelViewer model={model} home={motion.home} onClose={() => setShowModel(false)} /></Suspense>}
       {study && (
         <FlashCards cards={study.cards} home={motion.home} onClose={() => setStudy(null)} />
       )}
