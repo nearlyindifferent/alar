@@ -1,0 +1,702 @@
+diff --git a/src/anim/journeyMotion.ts b/src/anim/journeyMotion.ts
+index 82207a6..2c31c7c 100644
+--- a/src/anim/journeyMotion.ts
++++ b/src/anim/journeyMotion.ts
+@@ -71,7 +71,9 @@ function answerMotion(root: Element, animate: Animate, combo: number) {
+   const option = root.querySelector('.journey-opt.right')!
+   pop(animate, option, 1.024)
+   burst(animate, option, 100, true)
+-  animate(option.querySelector('.journey-gain')!, [
++  const gain = option.querySelector('.journey-gain')
++  if (!gain) return // No XP or combo in the warm-up.
++  animate(gain, [
+     { transform: 'translate(50%, 0) scale(.8)', opacity: 0 },
+     { transform: 'translate(50%, -22px)', opacity: 1, offset: .34 },
+     { transform: 'translate(50%, -42px)', opacity: 1, offset: .73 },
+@@ -196,7 +198,7 @@ export function useJourneyMotion({ view, picked, combo, unlocked, result }: Mome
+   const screen = useRef<HTMLDivElement>(null)
+   useLayoutEffect(() => {
+     const root = screen.current!
+-    if (view === 'play' && picked !== null) return
++    if ((view === 'play' || view === 'warm-up') && picked !== null) return
+     root.scrollTop = 0
+     if (view === 'path' && unlocked) {
+       const node = root.querySelector('.journey-node.current')
+@@ -217,7 +219,7 @@ export function useJourneyMotion({ view, picked, combo, unlocked, result }: Mome
+       return motion
+     }
+     let stopCount: (() => void) | undefined
+-    if (view === 'play' && picked !== null) answerMotion(root, animate, combo)
++    if ((view === 'play' || view === 'warm-up') && picked !== null && picked >= 0) answerMotion(root, animate, combo)
+     if (view === 'path' && unlocked) unlock(root, animate)
+     if ((view === 'level-done' || view === 'destination') && result?.passed) {
+       awardStars(root, animate)
+diff --git a/src/anim/learn.css b/src/anim/learn.css
+index 6ae8acb..f1a342c 100644
+--- a/src/anim/learn.css
++++ b/src/anim/learn.css
+@@ -1,5 +1,5 @@
+ /* Measure the play area, since the sources panel can be open or closed. */
+-.journey:is([data-view="read"], [data-view="play"]) {
++.journey:is([data-view="start"], [data-view="warm-up"], [data-view="read"], [data-view="play"]) {
+   padding-inline: max(24px, calc(50% - 510px));
+   padding-bottom: 48px;
+   container: lesson / inline-size;
+@@ -107,7 +107,7 @@
+   .learn-stage .journey-feedback button { padding-block: 10px; }
+ }
+ @media (max-width: 700px) {
+-  .journey:is([data-view="read"], [data-view="play"]) { padding: 78px 16px 32px; }
++  .journey:is([data-view="start"], [data-view="warm-up"], [data-view="read"], [data-view="play"]) { padding: 78px 16px 32px; }
+ }
+ 
+ @media (prefers-reduced-motion: no-preference) {
+diff --git a/src/anim/learnMotion.ts b/src/anim/learnMotion.ts
+index c4c176f..edf1f8a 100644
+--- a/src/anim/learnMotion.ts
++++ b/src/anim/learnMotion.ts
+@@ -5,7 +5,9 @@ import { createLearnLinePicker, type LearnSituation } from '../lib/learnLines'
+ export function useLearnCompanion() {
+   const button = useRef<HTMLButtonElement>(null)
+   const [pickLine] = useState(createLearnLinePicker)
+-  const [speech, setSpeech] = useState<{ situation: LearnSituation; line: string }>({ situation: 'read', line: '' })
++  const [speech, setSpeech] = useState<{ situation: LearnSituation; line: string }>({
++    situation: 'question', line: "Let's see what you know.",
++  })
+   const [tap, setTap] = useState('')
+   const [gaze, setGaze] = useState<{ x: number; y: number }>()
+ 
+diff --git a/src/components/Rich.tsx b/src/components/Rich.tsx
+index 9fe2200..b811706 100644
+--- a/src/components/Rich.tsx
++++ b/src/components/Rich.tsx
+@@ -44,9 +44,10 @@ function Line({ text, subjectId }: { text: string; subjectId?: string }) {
+ }
+ 
+ /** Answers with 2+ maths lines are "written out" on lined paper, line by line, in handwriting. */
+-export function Rich({ text, subjectId }: { text: string; subjectId?: string }) {
++export function Rich({ text, subjectId, inline }: { text: string; subjectId?: string; inline?: boolean }) {
+   const [, loaded] = useState(!!katex)
+   useEffect(() => { if (!katex) void katexReady.then(() => loaded(true)) }, [])
++  if (inline) return <Line text={text} subjectId={subjectId} />
+   const lines = text.split('\n')
+   const mathy = lines.filter((l) => /\$[^$]+\$/.test(l)).length >= 2
+   if (mathy)
+diff --git a/src/lib/journey.test.ts b/src/lib/journey.test.ts
+index d3a32ed..59eae1c 100644
+--- a/src/lib/journey.test.ts
++++ b/src/lib/journey.test.ts
+@@ -1,20 +1,75 @@
+ import { expect, test } from 'vitest'
+ import {
+   answerXp,
++  blankParts,
+   buildJourneyLevels,
++  buildWarmUp,
+   calcStars,
++  chapterSources,
+   DEFAULT_RATING,
+   formatDelta,
+   getJourney,
+   MIN_RATING,
+   recordLevelFinish,
+   resetChapterJourney,
++  saveUnitStart,
++  startsHard,
++  emphasiseKeywords,
+   updateRating,
+ } from './journey'
+ import { sampleState } from './sample'
++import { clozeQuiz } from './blob'
+ import { getState, resetToSample } from './store'
+ import type { AppState } from './types'
+ 
++test('blank detection handles literal slots, repeated words and real clozeQuiz output', () => {
++  expect(blankParts('What is x_1 or x__2?')).toBeNull()
++  expect(blankParts('___ is also _____.')).toEqual(['', ' is also ', '.'])
++  const [q] = clozeQuiz('Mitochondria release energy during aerobic respiration.', 'bio', 'Cells')
++  expect(blankParts(q.q)).toEqual(['', ' release energy during aerobic respiration.'])
++})
++
++test('only confident learners start in hard mode', () => {
++  expect(startsHard()).toBe(false)
++  expect(startsHard('new')).toBe(false)
++  expect(startsHard('some')).toBe(false)
++  expect(startsHard('well')).toBe(true)
++  expect(startsHard('teach')).toBe(true)
++})
++
++test('warm-up stays inside the unit and puts hard questions first for confident learners', () => {
++  const s = sampleState(Date.now())
++  const unit = 'Chapter 1: Quadratics'
++  const level = buildJourneyLevels(s, 'math', unit, true)[0]
++  const warm = buildWarmUp(s, 'math', unit, level, true)
++  expect(warm).toHaveLength(3)
++  expect(warm[0].hard).toBe(true)
++  expect(new Set(warm.map(q => q.q)).size).toBe(3)
++  expect(warm.every(q => q.topic.includes('Quadratics'))).toBe(true)
++  expect(chapterSources(s, 'math', 'Missing')).toHaveLength(0)
++  expect(buildWarmUp(s, 'math', 'Missing', level, false)).toEqual([])
++})
++
++test('saved answers and a zero warm-up score survive a replay without changing game stats', () => {
++  resetToSample()
++  const before = getState()
++  const start = { familiarity: 'well', purpose: 'homework', warmUpScore: 0 } as const
++  saveUnitStart('bio', 'Cells', start)
++  resetChapterJourney('bio', 'Cells')
++  const after = getState()
++  expect(getJourney(after, 'bio', 'Cells').start).toEqual(start)
++  expect(getJourney(after, 'bio', 'Plants').start).toBeUndefined()
++  expect(after.attempts).toEqual(before.attempts)
++  expect(after.xp).toBe(before.xp)
++  expect(after.rating).toBe(before.rating)
++})
++
++test('reading emphasis preserves existing bold text and maths', () => {
++  const level = buildJourneyLevels(sampleState(Date.now()), 'bio')[0]
++  expect(emphasiseKeywords('**Cells** have mitochondria. $cells$ and cells.', level.questions))
++    .toBe('**Cells** have **mitochondria**. $cells$ and **cells**.')
++})
++
+ test('rating rises more for 3 stars and high combo than for 1 star with misses', () => {
+   const perfect = updateRating({ rating: DEFAULT_RATING, stars: 3, maxCombo: 3, misses: 0, passed: true, level: 1 })
+   const oneMiss = updateRating({ rating: DEFAULT_RATING, stars: 2, maxCombo: 2, misses: 1, passed: true, level: 1 })
+@@ -87,6 +142,13 @@ test('buildJourneyLevels falls back to clozeQuiz when a subject has no existing
+   expect(levels).toHaveLength(5)
+   expect(levels[0].questions.length).toBeGreaterThan(0)
+   expect(levels[0].questions[0].q).toContain('Fill the gap:')
++  for (const level of levels) {
++    for (const question of level.questions) {
++      expect(level.reading).toContain(question.why)
++      const highlighted = emphasiseKeywords(question.why, level.questions)
++      expect(highlighted.toLowerCase()).toContain('**' + question.options[question.answer] + '**')
++    }
++  }
+ })
+ 
+ test('recordLevelFinish unlocks the next level, updates XP/rating, records a QuizAttempt, and resetChapterJourney keeps rating', () => {
+diff --git a/src/lib/journey.ts b/src/lib/journey.ts
+index 23c12ef..267ddde 100644
+--- a/src/lib/journey.ts
++++ b/src/lib/journey.ts
+@@ -1,6 +1,6 @@
+ import { clozeQuiz } from './blob'
+ import { getState, setState, uid } from './store'
+-import type { AppState, ChapterJourney, JourneyLevelProgress, QuizQuestion, Source } from './types'
++import type { AppState, ChapterJourney, JourneyLevelProgress, QuizQuestion, Source, UnitStart } from './types'
+ 
+ export const LEVEL_COUNT = 5
+ export const QUESTIONS_PER_LEVEL = 3
+@@ -20,7 +20,28 @@ export interface TimerSnapshot {
+   expired: boolean
+ }
+ 
+-const LEVEL_TITLES = ['Warm-up', 'Core ideas', 'Practice', 'Challenge', 'Destination'] as const
++const LEVEL_TITLES = ['First steps', 'Core ideas', 'Practice', 'Challenge', 'Destination'] as const
++
++export function startsHard(familiarity?: UnitStart['familiarity']) {
++  return familiarity === 'well' || familiarity === 'teach'
++}
++
++/** clozeQuiz can hide the same word several times in one sentence. */
++export function blankParts(question: string): string[] | null {
++  if (!/_{3,}/.test(question)) return null
++  return question.replace(/^\s*Fill the gap:\s*/i, '').split(/_{3,}/)
++}
++
++// Preserve the maths, citations and existing emphasis understood by Rich.
++export function emphasiseKeywords(sentence: string, questions: QuizQuestion[]) {
++  const terms = new Set(questions.flatMap(q =>
++    ((blankParts(q.q) ? '' : q.q) + ' ' + q.options[q.answer]).toLowerCase().match(/[\p{L}]{4,}/gu) ?? []))
++  return sentence.replace(/\$[^$]+\$|\[\d+\]|\*\*[^*]+\*\*|[\p{L}]+/gu, word => {
++    const key = word.toLowerCase()
++    if (!terms.has(key) || /^(which|what|where|when|that|this|have|does|from|with|into|their|also|they|both|than|these|there|fill|through|other|only|between|about|some|then|more|most|each|will|your|using|first|after|before)$/.test(key)) return word
++    return '**' + word + '**'
++  })
++}
+ 
+ export interface JourneyLevel {
+   index: number // 0..4
+@@ -110,9 +131,20 @@ export function getJourney(s: AppState, subjectId: string, chapter?: string): Ch
+     xp: typeof saved.xp === 'number' ? saved.xp : 0,
+     ratingDelta: typeof saved.ratingDelta === 'number' ? saved.ratingDelta : 0,
+     completedAt: saved.completedAt,
++    start: saved.start,
+   }
+ }
+ 
++export function saveUnitStart(subjectId: string, chapter: string | undefined, start: UnitStart) {
++  setState(st => ({
++    ...st,
++    journeys: {
++      ...st.journeys,
++      [journeyKey(subjectId, chapter)]: { ...getJourney(st, subjectId, chapter), start },
++    },
++  }))
++}
++
+ export function currentLevelIndex(journey: ChapterJourney): number {
+   const firstOpen = journey.levels.findIndex((l, i) => i < journey.unlocked && !l.done)
+   if (firstOpen !== -1) return firstOpen
+@@ -191,7 +223,7 @@ function splitSentences(sources: Source[]): string[] {
+   for (const src of sources) {
+     const parts = src.text
+       .split(/(?<=[.!?])\s+|\n+/)
+-      .map((x) => x.trim())
++      .map((x) => x.trim().replace(/^[-•]\s+/, ''))
+       .filter((x) => x.length >= 3)
+       // a heading on its own line ("Key ideas and definitions") is not a reading card, and exam-board codes are noise
+       .filter((x) => /[.!?:]$/.test(x) || x.split(/\s+/).length >= 7)
+@@ -231,7 +263,7 @@ function buildReadingCards(sentences: string[], chapterLabel: string, subjectNam
+   })
+ }
+ 
+-function buildQuestionPool(s: AppState, subjectId: string, sources: Source[], chapter?: string): QuizQuestion[] {
++function buildQuestionPool(s: AppState, subjectId: string, sources: Source[], chapter?: string, unitOnly = false): QuizQuestion[] {
+   const subjectQuestions = s.questions.filter((q) => q.subjectId === subjectId)
+   const noteKeywords = sources
+     .map((x) => x.title.toLowerCase())
+@@ -252,29 +284,41 @@ function buildQuestionPool(s: AppState, subjectId: string, sources: Source[], ch
+     ...list.filter((q) => q.hard),
+   ]
+   // Rules-based clozeQuiz questions from the chapter's notes (no AI call). Short notes can give none.
+-  const combinedText = sources.map((x) => x.text).join('\n')
++  const noteText = sources.map(src => src.text.replace(/^[-•][ \t]+/gm, ''))
++  const combinedText = noteText.join('\n')
+   const clozeTitle = chapter ?? sources[0]?.title ?? ALL_NOTES_LABEL
+   const clozeFromAll = combinedText.trim() ? clozeQuiz(combinedText, subjectId, clozeTitle) : []
+   const clozeFromEach =
+     sources.length > 1
+-      ? sources.flatMap((src) => (src.text.trim() ? clozeQuiz(src.text, subjectId, src.title) : []))
++      ? sources.flatMap((src, i) => clozeQuiz(noteText[i], subjectId, src.title))
+       : []
+ 
+   // A chapter only borrows other chapters' questions when it has too few of its own (3 = one level).
+   const ownCount = matched.length + clozeFromAll.length + clozeFromEach.length
+-  const orderedExisting = [...sortDifficulty(matched), ...(chapter && ownCount >= QUESTIONS_PER_LEVEL ? [] : sortDifficulty(rest))]
++  const orderedExisting = [...sortDifficulty(matched), ...(unitOnly || ownCount >= QUESTIONS_PER_LEVEL ? [] : sortDifficulty(rest))]
+ 
+   const seen = new Set<string>()
+   const pool: QuizQuestion[] = []
+   for (const q of [...orderedExisting, ...clozeFromAll, ...clozeFromEach]) {
+     const norm = q.q.trim().toLowerCase()
+-    if (seen.has(norm)) continue
++    if (seen.has(norm) || (norm.startsWith('fill the gap:') && !blankParts(q.q))) continue
+     seen.add(norm)
+     pool.push(q)
+   }
+   return pool
+ }
+ 
++/** Prefer short, fresh prompts. A thin unit can reuse its own questions, never another unit's. */
++export function buildWarmUp(s: AppState, subjectId: string, chapter: string | undefined, firstLevel: JourneyLevel, hard: boolean) {
++  const pool = buildQuestionPool(s, subjectId, chapterSources(s, subjectId, chapter), chapter, true)
++  if (!pool.length) return []
++  const opening = new Set(firstLevel.questions.map(q => q.q))
++  const priority = (q: QuizQuestion) => Number(Boolean(q.hard) !== hard) * 4 +
++    Number(q.q.length > 150) * 2 + Number(opening.has(q.q))
++  pool.sort((a, b) => priority(a) - priority(b) || a.q.length - b.q.length)
++  return Array.from({ length: QUESTIONS_PER_LEVEL }, (_, i) => pool[i % pool.length])
++}
++
+ /**
+  * Split the chapter's notes into 5 levels, each with a 2–4 sentence reading card and 3 questions.
+  * Works completely offline with no AI required.
+@@ -327,11 +371,17 @@ export function buildJourneyLevels(
+       }
+     }
+ 
++    // A generated gap belongs with the sentence it tests. The general reading
++    // window can otherwise land many paragraphs away in a long set of notes.
++    const tested = questions.filter(q => q.origin === 'notes' && blankParts(q.q)).map(q => q.why)
++    const reading = tested.length
++      ? [...new Set([...tested, ...readings[levelIdx]])].slice(0, Math.max(2, tested.length))
++      : readings[levelIdx]
+     return {
+       index: levelIdx,
+       number: levelIdx + 1,
+       title: LEVEL_TITLES[levelIdx],
+-      reading: readings[levelIdx],
++      reading,
+       questions,
+       isDestination: levelIdx === LEVEL_COUNT - 1,
+     }
+@@ -413,6 +463,7 @@ export function recordLevelFinish(input: LevelFinishInput): LevelFinishResult {
+ export function resetChapterJourney(subjectId: string, chapter?: string) {
+   const key = journeyKey(subjectId, chapter)
+   const fresh = emptyJourney(subjectId, chapter)
++  fresh.start = getJourney(getState(), subjectId, chapter).start
+   setState((st) => ({
+     ...st,
+     journeys: { ...(st.journeys ?? {}), [key]: fresh },
+diff --git a/src/lib/learnLines.ts b/src/lib/learnLines.ts
+index a7212cf..eef9a0c 100644
+--- a/src/lib/learnLines.ts
++++ b/src/lib/learnLines.ts
+@@ -29,7 +29,7 @@ export const learnLines = {
+     'Nailed it!',
+   ],
+   wrong: [
+-    'I thought you were better than that.',
++    "Let's work it out together.",
+     'Close. Read the why, then go again.',
+     'Hmm, not quite.',
+     'That one was sneaky.',
+diff --git a/src/lib/types.ts b/src/lib/types.ts
+index ce8576b..f4711c4 100644
+--- a/src/lib/types.ts
++++ b/src/lib/types.ts
+@@ -128,7 +128,14 @@ export interface Understanding {
+   due: number // when Blob should check it again
+ }
+ 
++export interface UnitStart {
++  familiarity: 'new' | 'some' | 'well' | 'teach'
++  purpose: 'exam' | 'homework' | 'learning' | 'other'
++  warmUpScore?: number
++}
++
+ export interface ChapterJourney {
++  start?: UnitStart
+   subjectId: string
+   chapter?: string // undefined means "All notes"
+   unlocked: number // 1..5
+diff --git a/src/lib/voice.ts b/src/lib/voice.ts
+index cdc27ea..b2dd2c6 100644
+--- a/src/lib/voice.ts
++++ b/src/lib/voice.ts
+@@ -17,7 +17,7 @@ const fetchVoice = (text: string, kind: 'board' | 'game') => {
+  * (kind 'game'), or the browser's own voice when those are off or down.
+  * onLine gets the sentence being spoken, for captions. Returns a stop function. */
+ let speaking: (() => void) | null = null // one voice at a time: a new answer stops the last one
+-export function say(text: string, onLine: (line: string) => void, onEnd: () => void, kind: 'board' | 'game' = 'board'): () => void {
++export function say(text: string, onLine: (line: string) => void, onEnd: () => void, kind: 'board' | 'game' | 'local' = 'board'): () => void {
+   speaking?.()
+   const lines = text.split(/(?<=[.!?])\s+/).filter(Boolean)
+   let stopped = false
+@@ -41,6 +41,10 @@ export function say(text: string, onLine: (line: string) => void, onEnd: () => v
+     stop = () => { stopped = true; speechSynthesis.cancel() }
+   }
+ 
++  if (kind === 'local') {
++    browser()
++    return () => stop()
++  }
+   fetchVoice(text, kind)
+     .then(async (b) => {
+       if (stopped) return
+diff --git a/src/screens/Journey.tsx b/src/screens/Journey.tsx
+index 82c1957..bd51d92 100644
+--- a/src/screens/Journey.tsx
++++ b/src/screens/Journey.tsx
+@@ -5,12 +5,18 @@ import { LearnCompanion } from '../anim/learnCompanion'
+ import { useLearnCompanion } from '../anim/learnMotion'
+ import { reduced } from '../anim/motion'
+ import '../anim/learn.css'
++import '../styles/lesson.css'
++import { AnswerFeedback, BlankSentence, GettingStarted, ReadingCard } from './JourneyLesson'
++import { accent } from '../lib/theme'
+ import { Rich } from '../components/Rich'
+ import { Check } from '../components/icons'
+ import {
+   ALL_NOTES_LABEL,
+   answerXp,
++  blankParts,
+   buildJourneyLevels,
++  buildWarmUp,
++  chapterSources,
+   currentLevelIndex,
+   DEFAULT_RATING,
+   formatDelta,
+@@ -24,6 +30,8 @@ import {
+   questionTimerState,
+   recordLevelFinish,
+   resetChapterJourney,
++  saveUnitStart,
++  startsHard,
+   STARTING_HEARTS,
+   totalStars,
+   type LevelFinishResult,
+@@ -41,7 +49,14 @@ type Props = {
+   onClose: () => void
+ }
+ 
+-type View = 'path' | 'read' | 'play' | 'level-done' | 'destination'
++type View = 'start' | 'warm-up' | 'path' | 'read' | 'play' | 'level-done' | 'destination'
++
++const warmUpLines = {
++  exam: "Let's practise for your exam.",
++  homework: "Let's get ready for your homework.",
++  learning: "Let's see what you already know.",
++  other: "Let's try a few together.",
++}
+ 
+ function StarIcon({ filled, size = 18 }: { filled: boolean; size?: number }) {
+   return (
+@@ -139,7 +154,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
+   const totalXp = typeof s.xp === 'number' ? s.xp : 0
+   const journey = getJourney(s, subjectId, chapter)
+ 
+-  const [hardMode, setHardMode] = useState(false)
++  const [hardMode, setHardMode] = useState(() => startsHard(journey.start?.familiarity))
+   const [elapsedMs, setElapsedMs] = useState(0)
+ 
+   const levels = useMemo(
+@@ -149,7 +164,16 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
+     [subjectId, chapter, hardMode, s.sources, s.questions],
+   )
+ 
+-  const [view, setView] = useState<View>('path')
++  const needsIntro = journey.start?.warmUpScore === undefined && !journey.levels.some(l => l.attempts > 0)
++  const warmUp = useMemo(
++    () => needsIntro ? buildWarmUp(s, subjectId, chapter, levels[0], hardMode) : [],
++    [needsIntro, subjectId, chapter, levels, hardMode],
++  )
++  const [view, setView] = useState<View>(() => {
++    if (!warmUp.length) return 'path'
++    return journey.start ? 'warm-up' : 'start'
++  })
++  const warming = view === 'warm-up'
+   const [levelIdx, setLevelIdx] = useState(() => currentLevelIndex(journey))
+   const [qIdx, setQIdx] = useState(0)
+   const [picked, setPicked] = useState<number | null>(null)
+@@ -167,7 +191,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
+   const [unlocked, setUnlocked] = useState(false)
+   const screen = useJourneyMotion({
+     view,
+-    picked: picked !== null && picked >= 0 ? picked : null,
++    picked,
+     combo,
+     unlocked,
+     result,
+@@ -177,7 +201,10 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
+   const allDone = journey.levels.every((l) => l.done)
+   const earnedStarsTotal = totalStars(journey)
+   const level = levels[levelIdx]
+-  const currentQ = level?.questions[qIdx]
++  const titles = view === 'start' ? chapterSources(s, subjectId, chapter).map(src => src.title).filter(Boolean) : []
++  const questions = warming ? warmUp : level.questions
++  const currentQ = questions[qIdx]
++  const parts = currentQ && blankParts(currentQ.q)
+   const timer = questionTimerState(elapsedMs)
+   const shownEarnedXp = hardModeXp(earnedXp, hardMode)
+   // Two misses in a three-question level put a pass out of reach.
+@@ -190,6 +217,13 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
+     if (picked !== null || !currentQ) return
+     setPending(null)
+     setPicked(optIdx)
++    if (warming) {
++      const right = optIdx === currentQ.answer
++      if (right) setCorrect(c => c + 1)
++      blob.react(right ? 'right' : 'wrong')
++      playJourneySound(right ? 'correct' : 'wrong', soundEnabled)
++      return
++    }
+     if (optIdx === currentQ.answer) {
+       const nextCombo = combo + 1
+       const gain = answerXp(nextCombo)
+@@ -217,10 +251,10 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
+   const settle = useEffectEvent(resolveAnswer)
+ 
+   useEffect(() => {
+-    if (view !== 'play' || pending === null) return
++    if ((view !== 'play' && !warming) || pending === null) return
+     const id = window.setTimeout(() => settle(pending), 280)
+     return () => window.clearTimeout(id)
+-  }, [view, pending])
++  }, [view, warming, pending])
+ 
+   useEffect(() => {
+     if (!hardMode || view !== 'play' || pending !== null || picked !== null || !currentQ) return
+@@ -295,10 +329,13 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
+ 
+   const advance = () => {
+     if (!level) return
+-    if (hearts <= 0 || qIdx + 1 >= level.questions.length) {
++    if (warming && qIdx + 1 >= questions.length && journey.start) {
++      saveUnitStart(subjectId, chapter, { ...journey.start, warmUpScore: correct })
++      beginLevel(activeIdx)
++    } else if (hearts <= 0 || qIdx + 1 >= questions.length) {
+       finishLevel()
+     } else {
+-      blob.react(prompt(level.questions[qIdx + 1].hard))
++      blob.react(prompt(questions[qIdx + 1].hard))
+       setQIdx((i) => i + 1)
+       setPicked(null)
+       setElapsedMs(0)
+@@ -317,12 +354,22 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
+   const progressFraction =
+     view === 'read'
+       ? 0
+-      : level && level.questions.length > 0
+-        ? (qIdx + (picked !== null ? 1 : 0)) / level.questions.length
++      : questions.length > 0
++        ? (qIdx + (picked !== null ? 1 : 0)) / questions.length
+         : 0
+ 
+   return (
+-    <div ref={screen} className="journey" data-view={view}>
++    <div ref={screen} className="journey" data-view={view}
++      style={{ '--accent': accent(sub?.color ?? 'blue') } as React.CSSProperties}>
++      {view === 'start' && (
++        <GettingStarted subject={sub?.name ?? 'subject'} unit={chapter ?? sub?.name ?? ALL_NOTES_LABEL}
++          topics={titles.length ? [...new Set(titles)].slice(0, LEVEL_COUNT) : levels.map(l => l.title)}
++          onClose={onClose} onStart={start => {
++            saveUnitStart(subjectId, chapter, start)
++            setHardMode(startsHard(start.familiarity))
++            setView('warm-up')
++          }} />
++      )}
+       {view === 'path' && (
+         <div className="journey-path-screen">
+           <button className="quiz-x" onClick={onClose}>Back to {sub?.name ?? 'subject'}</button>
+@@ -452,66 +499,55 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
+         </div>
+       )}
+ 
+-      {(view === 'read' || view === 'play') && level && (
++      {(view === 'read' || view === 'play' || warming) && level && (
+         <div className="journey-stage learn-stage">
+           <div className="journey-hud">
+-            <button type="button" className="quiz-x journey-exit" onClick={() => setView('path')}>
+-              Path
++            <button type="button" className="quiz-x journey-exit" onClick={warming ? onClose : () => setView('path')}>
++              {warming ? `Back to ${sub?.name ?? 'subject'}` : 'Path'}
+             </button>
+             <div className="journey-bar" role="progressbar" aria-valuenow={Math.round(progressFraction * 100)} aria-valuemin={0} aria-valuemax={100}>
+               <span className="journey-bar-fill" style={{ transform: `scaleX(${progressFraction})` }}>
+                 <span className="journey-shine" aria-hidden />
+               </span>
+             </div>
+-            <div className="journey-hearts" aria-label={`${hearts} of ${STARTING_HEARTS} hearts left`}>
+-              {Array.from({ length: STARTING_HEARTS }, (_, i) => (
+-                <span key={i} className="journey-heart-slot">
+-                  <HeartIcon alive={i < hearts} />
+-                  {i === hearts && picked !== null && !lastXp && (
+-                    <span className="journey-break" aria-hidden><HeartIcon alive /><HeartIcon alive /></span>
+-                  )}
+-                </span>
+-              ))}
+-            </div>
++            {warming ? <span className="lesson-safe">No hearts at risk</span> : (
++              <div className="journey-hearts" aria-label={`${hearts} of ${STARTING_HEARTS} hearts left`}>
++                {Array.from({ length: STARTING_HEARTS }, (_, i) => (
++                  <span key={i} className="journey-heart-slot">
++                    <HeartIcon alive={i < hearts} />
++                    {i === hearts && picked !== null && !lastXp && (
++                      <span className="journey-break" aria-hidden><HeartIcon alive /><HeartIcon alive /></span>
++                    )}
++                  </span>
++                ))}
++              </div>
++            )}
+           </div>
+ 
+-          <LearnCompanion {...blob.props} raining={raining} locking={pending !== null} />
++          <LearnCompanion {...blob.props} raining={raining} locking={pending !== null}
++            line={warming && qIdx === 0 && picked === null && journey.start
++              ? warmUpLines[journey.start.purpose] : blob.props.line} />
+ 
+           {view === 'read' ? (
+-            <div className="journey-card journey-reading">
+-              <div className="note-sub">
+-                Level {level.number} of {LEVEL_COUNT} · {level.title}
+-              </div>
+-              <h1>Quick read</h1>
+-              <div className="journey-reading-body">
+-                {level.reading.map((sentence, idx) => (
+-                  <div key={idx} className="journey-reading-line">
+-                    <Rich text={sentence} subjectId={subjectId} />
+-                  </div>
+-                ))}
+-              </div>
+-              <div className="journey-card-foot">
+-                <button type="button" className="cap blue onb-go" onClick={() => {
+-                  blob.react(prompt(currentQ?.hard))
+-                  setElapsedMs(0)
+-                  setView('play')
+-                }}>
+-                  Start questions
+-                </button>
+-              </div>
+-            </div>
++            <ReadingCard level={level} subjectId={subjectId} onPlay={() => {
++              blob.react(prompt(currentQ?.hard))
++              setElapsedMs(0)
++              setView('play')
++            }} />
+           ) : currentQ ? (
+             <div className="journey-card journey-question">
+               <div className="journey-counters">
+                 <span>
+-                  Level {level.number} · Question {qIdx + 1} of {level.questions.length}
++                  {warming ? 'Quick warm-up' : `Level ${level.number}`} · Question {qIdx + 1} of {questions.length}
+                 </span>
+                 <span className="grow" />
+-                <span className={`journey-combo ${combo >= 2 ? 'hot' : ''}`}>Combo {combo}x</span>
+-                <span className="journey-xp">+{shownEarnedXp} XP</span>
++                {!warming && <>
++                  <span className={`journey-combo ${combo >= 2 ? 'hot' : ''}`}>Combo {combo}x</span>
++                  <span className="journey-xp">+{shownEarnedXp} XP</span>
++                </>}
+               </div>
+ 
+-              {hardMode && (
++              {hardMode && !warming && (
+                 <div
+                   className={`journey-timer ${timer.secondsLeft <= 5 ? 'low' : ''}`}
+                   aria-label={`Time left: ${timer.secondsLeft} seconds`}
+@@ -527,11 +563,15 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
+               )}
+ 
+               {currentQ.origin === 'ai' && <p className="ai-made">Made by AI from your notes. AI can make mistakes.</p>}
+-              <h2>
+-                <Rich text={currentQ.q} subjectId={subjectId} />
+-              </h2>
++              {parts ? <>
++                <b className="lesson-instruction">Fill in the blank</b>
++                <BlankSentence parts={parts} subjectId={subjectId} correct={picked === currentQ.answer}
++                  word={picked !== null ? currentQ.options[currentQ.answer] : pending !== null ? currentQ.options[pending] : undefined} />
++              </> : (
++                <h2><Rich text={currentQ.q} subjectId={subjectId} /></h2>
++              )}
+ 
+-              <div className="quiz-opts journey-opts">
++              <div className={`quiz-opts journey-opts${parts ? ' lesson-chips' : ''}`}>
+                 {currentQ.options.map((opt, idx) => {
+                   const stateClass =
+                     picked === null
+@@ -566,28 +606,10 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
+               </div>
+ 
+               {picked !== null && (
+-                <div className={`journey-feedback ${picked === currentQ.answer ? 'right' : 'wrong'}`}>
+-                  <div className="journey-feedback-head">
+-                    <b>{picked === currentQ.answer ? 'Correct.' : picked === -1 ? "Time's up." : 'Not quite.'}</b>
+-                    <span>
+-                      {picked === currentQ.answer
+-                        ? `+${lastXp} XP${combo >= 2 ? ` · ${combo}x combo` : ''}`
+-                        : hearts === 0
+-                          ? 'No hearts left'
+-                          : '-1 heart'}
+-                    </span>
+-                  </div>
+-                  <div className="quiz-why">
+-                    <Rich text={currentQ.why} subjectId={subjectId} />
+-                  </div>
+-                  <button type="button" className="cap blue onb-go" onClick={advance}>
+-                    {hearts <= 0
+-                      ? 'See result'
+-                      : qIdx + 1 < level.questions.length
+-                        ? 'Next'
+-                        : 'Finish level'}
+-                  </button>
+-                </div>
++                <AnswerFeedback question={currentQ} picked={picked} advance={advance}
++                  status={warming ? `${correct} of ${qIdx + 1} correct`
++                    : picked === currentQ.answer ? `+${lastXp} XP${combo >= 2 ? ` · ${combo}x combo` : ''}`
++                    : hearts === 0 ? 'No hearts left' : '-1 heart'} />
+               )}
+ 
+               <div className="quiz-origin">

@@ -1,19 +1,74 @@
 import { expect, test } from 'vitest'
 import {
   answerXp,
+  blankParts,
   buildJourneyLevels,
+  buildWarmUp,
   calcStars,
+  chapterSources,
   DEFAULT_RATING,
   formatDelta,
   getJourney,
   MIN_RATING,
   recordLevelFinish,
   resetChapterJourney,
+  saveUnitStart,
+  startsHard,
+  emphasiseKeywords,
   updateRating,
 } from './journey'
 import { sampleState } from './sample'
+import { clozeQuiz } from './blob'
 import { getState, resetToSample } from './store'
 import type { AppState } from './types'
+
+test('blank detection handles literal slots, repeated words and real clozeQuiz output', () => {
+  expect(blankParts('What is x_1 or x__2?')).toBeNull()
+  expect(blankParts('___ is also _____.')).toEqual(['', ' is also ', '.'])
+  const [q] = clozeQuiz('Mitochondria release energy during aerobic respiration.', 'bio', 'Cells')
+  expect(blankParts(q.q)).toEqual(['', ' release energy during aerobic respiration.'])
+})
+
+test('only confident learners start in hard mode', () => {
+  expect(startsHard()).toBe(false)
+  expect(startsHard('new')).toBe(false)
+  expect(startsHard('some')).toBe(false)
+  expect(startsHard('well')).toBe(true)
+  expect(startsHard('teach')).toBe(true)
+})
+
+test('warm-up stays inside the unit and puts hard questions first for confident learners', () => {
+  const s = sampleState(Date.now())
+  const unit = 'Chapter 1: Quadratics'
+  const level = buildJourneyLevels(s, 'math', unit, true)[0]
+  const warm = buildWarmUp(s, 'math', unit, level, true)
+  expect(warm).toHaveLength(3)
+  expect(warm[0].hard).toBe(true)
+  expect(new Set(warm.map(q => q.q)).size).toBe(3)
+  expect(warm.every(q => q.topic.includes('Quadratics'))).toBe(true)
+  expect(chapterSources(s, 'math', 'Missing')).toHaveLength(0)
+  expect(buildWarmUp(s, 'math', 'Missing', level, false)).toEqual([])
+})
+
+test('saved answers and a zero warm-up score survive a replay without changing game stats', () => {
+  resetToSample()
+  const before = getState()
+  const start = { familiarity: 'well', purpose: 'homework', warmUpScore: 0 } as const
+  saveUnitStart('bio', 'Cells', start)
+  resetChapterJourney('bio', 'Cells')
+  const after = getState()
+  expect(getJourney(after, 'bio', 'Cells').start).toEqual(start)
+  expect(getJourney(after, 'bio', 'Plants').start).toBeUndefined()
+  expect(after.attempts).toEqual(before.attempts)
+  expect(after.xp).toBe(before.xp)
+  expect(after.rating).toBe(before.rating)
+})
+
+test('reading emphasis preserves existing bold text and maths', () => {
+  const level = buildJourneyLevels(sampleState(Date.now()), 'bio')[0]
+  expect(emphasiseKeywords('**Cells** have mitochondria. $cells$ and cells.', level.questions))
+    .toBe('**Cells** have **mitochondria**. $cells$ and **cells**.')
+})
 
 test('rating rises more for 3 stars and high combo than for 1 star with misses', () => {
   const perfect = updateRating({ rating: DEFAULT_RATING, stars: 3, maxCombo: 3, misses: 0, passed: true, level: 1 })
@@ -87,6 +142,13 @@ test('buildJourneyLevels falls back to clozeQuiz when a subject has no existing 
   expect(levels).toHaveLength(5)
   expect(levels[0].questions.length).toBeGreaterThan(0)
   expect(levels[0].questions[0].q).toContain('Fill the gap:')
+  for (const level of levels) {
+    for (const question of level.questions) {
+      expect(level.reading).toContain(question.why)
+      const highlighted = emphasiseKeywords(question.why, level.questions)
+      expect(highlighted.toLowerCase()).toContain('**' + question.options[question.answer] + '**')
+    }
+  }
 })
 
 test('recordLevelFinish unlocks the next level, updates XP/rating, records a QuizAttempt, and resetChapterJourney keeps rating', () => {

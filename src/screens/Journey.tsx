@@ -5,12 +5,18 @@ import { LearnCompanion } from '../anim/learnCompanion'
 import { useLearnCompanion } from '../anim/learnMotion'
 import { reduced } from '../anim/motion'
 import '../anim/learn.css'
+import '../styles/lesson.css'
+import { AnswerFeedback, BlankSentence, GettingStarted, ReadingCard } from './JourneyLesson'
+import { accent } from '../lib/theme'
 import { Rich } from '../components/Rich'
 import { Check } from '../components/icons'
 import {
   ALL_NOTES_LABEL,
   answerXp,
+  blankParts,
   buildJourneyLevels,
+  buildWarmUp,
+  chapterSources,
   currentLevelIndex,
   DEFAULT_RATING,
   formatDelta,
@@ -24,6 +30,8 @@ import {
   questionTimerState,
   recordLevelFinish,
   resetChapterJourney,
+  saveUnitStart,
+  startsHard,
   STARTING_HEARTS,
   totalStars,
   type LevelFinishResult,
@@ -41,7 +49,14 @@ type Props = {
   onClose: () => void
 }
 
-type View = 'path' | 'read' | 'play' | 'level-done' | 'destination'
+type View = 'start' | 'warm-up' | 'path' | 'read' | 'play' | 'level-done' | 'destination'
+
+const warmUpLines = {
+  exam: "Let's practise for your exam.",
+  homework: "Let's get ready for your homework.",
+  learning: "Let's see what you already know.",
+  other: "Let's try a few together.",
+}
 
 function StarIcon({ filled, size = 18 }: { filled: boolean; size?: number }) {
   return (
@@ -139,7 +154,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
   const totalXp = typeof s.xp === 'number' ? s.xp : 0
   const journey = getJourney(s, subjectId, chapter)
 
-  const [hardMode, setHardMode] = useState(false)
+  const [hardMode, setHardMode] = useState(() => startsHard(journey.start?.familiarity))
   const [elapsedMs, setElapsedMs] = useState(0)
 
   const levels = useMemo(
@@ -149,7 +164,16 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
     [subjectId, chapter, hardMode, s.sources, s.questions],
   )
 
-  const [view, setView] = useState<View>('path')
+  const needsIntro = journey.start?.warmUpScore === undefined && !journey.levels.some(l => l.attempts > 0)
+  const warmUp = useMemo(
+    () => needsIntro ? buildWarmUp(s, subjectId, chapter, levels[0], hardMode) : [],
+    [needsIntro, subjectId, chapter, levels, hardMode],
+  )
+  const [view, setView] = useState<View>(() => {
+    if (!warmUp.length) return 'path'
+    return journey.start ? 'warm-up' : 'start'
+  })
+  const warming = view === 'warm-up'
   const [levelIdx, setLevelIdx] = useState(() => currentLevelIndex(journey))
   const [qIdx, setQIdx] = useState(0)
   const [picked, setPicked] = useState<number | null>(null)
@@ -167,7 +191,7 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
   const [unlocked, setUnlocked] = useState(false)
   const screen = useJourneyMotion({
     view,
-    picked: picked !== null && picked >= 0 ? picked : null,
+    picked,
     combo,
     unlocked,
     result,
@@ -177,7 +201,10 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
   const allDone = journey.levels.every((l) => l.done)
   const earnedStarsTotal = totalStars(journey)
   const level = levels[levelIdx]
-  const currentQ = level?.questions[qIdx]
+  const titles = view === 'start' ? chapterSources(s, subjectId, chapter).map(src => src.title).filter(Boolean) : []
+  const questions = warming ? warmUp : level.questions
+  const currentQ = questions[qIdx]
+  const parts = currentQ && blankParts(currentQ.q)
   const timer = questionTimerState(elapsedMs)
   const shownEarnedXp = hardModeXp(earnedXp, hardMode)
   // Two misses in a three-question level put a pass out of reach.
@@ -190,6 +217,13 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
     if (picked !== null || !currentQ) return
     setPending(null)
     setPicked(optIdx)
+    if (warming) {
+      const right = optIdx === currentQ.answer
+      if (right) setCorrect(c => c + 1)
+      blob.react(right ? 'right' : 'wrong')
+      playJourneySound(right ? 'correct' : 'wrong', soundEnabled)
+      return
+    }
     if (optIdx === currentQ.answer) {
       const nextCombo = combo + 1
       const gain = answerXp(nextCombo)
@@ -217,10 +251,10 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
   const settle = useEffectEvent(resolveAnswer)
 
   useEffect(() => {
-    if (view !== 'play' || pending === null) return
+    if ((view !== 'play' && !warming) || pending === null) return
     const id = window.setTimeout(() => settle(pending), 280)
     return () => window.clearTimeout(id)
-  }, [view, pending])
+  }, [view, warming, pending])
 
   useEffect(() => {
     if (!hardMode || view !== 'play' || pending !== null || picked !== null || !currentQ) return
@@ -295,10 +329,13 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
 
   const advance = () => {
     if (!level) return
-    if (hearts <= 0 || qIdx + 1 >= level.questions.length) {
+    if (warming && qIdx + 1 >= questions.length && journey.start) {
+      saveUnitStart(subjectId, chapter, { ...journey.start, warmUpScore: correct })
+      beginLevel(activeIdx)
+    } else if (hearts <= 0 || qIdx + 1 >= questions.length) {
       finishLevel()
     } else {
-      blob.react(prompt(level.questions[qIdx + 1].hard))
+      blob.react(prompt(questions[qIdx + 1].hard))
       setQIdx((i) => i + 1)
       setPicked(null)
       setElapsedMs(0)
@@ -317,12 +354,22 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
   const progressFraction =
     view === 'read'
       ? 0
-      : level && level.questions.length > 0
-        ? (qIdx + (picked !== null ? 1 : 0)) / level.questions.length
+      : questions.length > 0
+        ? (qIdx + (picked !== null ? 1 : 0)) / questions.length
         : 0
 
   return (
-    <div ref={screen} className="journey" data-view={view}>
+    <div ref={screen} className="journey" data-view={view}
+      style={{ '--accent': accent(sub?.color ?? 'blue') } as React.CSSProperties}>
+      {view === 'start' && (
+        <GettingStarted subject={sub?.name ?? 'subject'} unit={chapter ?? sub?.name ?? ALL_NOTES_LABEL}
+          topics={titles.length ? [...new Set(titles)].slice(0, LEVEL_COUNT) : levels.map(l => l.title)}
+          onClose={onClose} onStart={start => {
+            saveUnitStart(subjectId, chapter, start)
+            setHardMode(startsHard(start.familiarity))
+            setView('warm-up')
+          }} />
+      )}
       {view === 'path' && (
         <div className="journey-path-screen">
           <button className="quiz-x" onClick={onClose}>Back to {sub?.name ?? 'subject'}</button>
@@ -452,66 +499,55 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
         </div>
       )}
 
-      {(view === 'read' || view === 'play') && level && (
+      {(view === 'read' || view === 'play' || warming) && level && (
         <div className="journey-stage learn-stage">
           <div className="journey-hud">
-            <button type="button" className="quiz-x journey-exit" onClick={() => setView('path')}>
-              Path
+            <button type="button" className="quiz-x journey-exit" onClick={warming ? onClose : () => setView('path')}>
+              {warming ? `Back to ${sub?.name ?? 'subject'}` : 'Path'}
             </button>
             <div className="journey-bar" role="progressbar" aria-valuenow={Math.round(progressFraction * 100)} aria-valuemin={0} aria-valuemax={100}>
               <span className="journey-bar-fill" style={{ transform: `scaleX(${progressFraction})` }}>
                 <span className="journey-shine" aria-hidden />
               </span>
             </div>
-            <div className="journey-hearts" aria-label={`${hearts} of ${STARTING_HEARTS} hearts left`}>
-              {Array.from({ length: STARTING_HEARTS }, (_, i) => (
-                <span key={i} className="journey-heart-slot">
-                  <HeartIcon alive={i < hearts} />
-                  {i === hearts && picked !== null && !lastXp && (
-                    <span className="journey-break" aria-hidden><HeartIcon alive /><HeartIcon alive /></span>
-                  )}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <LearnCompanion {...blob.props} raining={raining} locking={pending !== null} />
-
-          {view === 'read' ? (
-            <div className="journey-card journey-reading">
-              <div className="note-sub">
-                Level {level.number} of {LEVEL_COUNT} · {level.title}
-              </div>
-              <h1>Quick read</h1>
-              <div className="journey-reading-body">
-                {level.reading.map((sentence, idx) => (
-                  <div key={idx} className="journey-reading-line">
-                    <Rich text={sentence} subjectId={subjectId} />
-                  </div>
+            {warming ? <span className="lesson-safe">No hearts at risk</span> : (
+              <div className="journey-hearts" aria-label={`${hearts} of ${STARTING_HEARTS} hearts left`}>
+                {Array.from({ length: STARTING_HEARTS }, (_, i) => (
+                  <span key={i} className="journey-heart-slot">
+                    <HeartIcon alive={i < hearts} />
+                    {i === hearts && picked !== null && !lastXp && (
+                      <span className="journey-break" aria-hidden><HeartIcon alive /><HeartIcon alive /></span>
+                    )}
+                  </span>
                 ))}
               </div>
-              <div className="journey-card-foot">
-                <button type="button" className="cap blue onb-go" onClick={() => {
-                  blob.react(prompt(currentQ?.hard))
-                  setElapsedMs(0)
-                  setView('play')
-                }}>
-                  Start questions
-                </button>
-              </div>
-            </div>
+            )}
+          </div>
+
+          <LearnCompanion {...blob.props} raining={raining} locking={pending !== null}
+            line={warming && qIdx === 0 && picked === null && journey.start
+              ? warmUpLines[journey.start.purpose] : blob.props.line} />
+
+          {view === 'read' ? (
+            <ReadingCard level={level} subjectId={subjectId} onPlay={() => {
+              blob.react(prompt(currentQ?.hard))
+              setElapsedMs(0)
+              setView('play')
+            }} />
           ) : currentQ ? (
             <div className="journey-card journey-question">
               <div className="journey-counters">
                 <span>
-                  Level {level.number} · Question {qIdx + 1} of {level.questions.length}
+                  {warming ? 'Quick warm-up' : `Level ${level.number}`} · Question {qIdx + 1} of {questions.length}
                 </span>
                 <span className="grow" />
-                <span className={`journey-combo ${combo >= 2 ? 'hot' : ''}`}>Combo {combo}x</span>
-                <span className="journey-xp">+{shownEarnedXp} XP</span>
+                {!warming && <>
+                  <span className={`journey-combo ${combo >= 2 ? 'hot' : ''}`}>Combo {combo}x</span>
+                  <span className="journey-xp">+{shownEarnedXp} XP</span>
+                </>}
               </div>
 
-              {hardMode && (
+              {hardMode && !warming && (
                 <div
                   className={`journey-timer ${timer.secondsLeft <= 5 ? 'low' : ''}`}
                   aria-label={`Time left: ${timer.secondsLeft} seconds`}
@@ -527,11 +563,15 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
               )}
 
               {currentQ.origin === 'ai' && <p className="ai-made">Made by AI from your notes. AI can make mistakes.</p>}
-              <h2>
-                <Rich text={currentQ.q} subjectId={subjectId} />
-              </h2>
+              {parts ? <>
+                <b className="lesson-instruction">Fill in the blank</b>
+                <BlankSentence parts={parts} subjectId={subjectId} correct={picked === currentQ.answer}
+                  word={picked !== null ? currentQ.options[currentQ.answer] : pending !== null ? currentQ.options[pending] : undefined} />
+              </> : (
+                <h2><Rich text={currentQ.q} subjectId={subjectId} /></h2>
+              )}
 
-              <div className="quiz-opts journey-opts">
+              <div className={`quiz-opts journey-opts${parts ? ' lesson-chips' : ''}`}>
                 {currentQ.options.map((opt, idx) => {
                   const stateClass =
                     picked === null
@@ -566,28 +606,10 @@ export function Journey({ subjectId, chapter, onClose }: Props) {
               </div>
 
               {picked !== null && (
-                <div className={`journey-feedback ${picked === currentQ.answer ? 'right' : 'wrong'}`}>
-                  <div className="journey-feedback-head">
-                    <b>{picked === currentQ.answer ? 'Correct.' : picked === -1 ? "Time's up." : 'Not quite.'}</b>
-                    <span>
-                      {picked === currentQ.answer
-                        ? `+${lastXp} XP${combo >= 2 ? ` · ${combo}x combo` : ''}`
-                        : hearts === 0
-                          ? 'No hearts left'
-                          : '-1 heart'}
-                    </span>
-                  </div>
-                  <div className="quiz-why">
-                    <Rich text={currentQ.why} subjectId={subjectId} />
-                  </div>
-                  <button type="button" className="cap blue onb-go" onClick={advance}>
-                    {hearts <= 0
-                      ? 'See result'
-                      : qIdx + 1 < level.questions.length
-                        ? 'Next'
-                        : 'Finish level'}
-                  </button>
-                </div>
+                <AnswerFeedback question={currentQ} picked={picked} advance={advance}
+                  status={warming ? `${correct} of ${qIdx + 1} correct`
+                    : picked === currentQ.answer ? `+${lastXp} XP${combo >= 2 ? ` · ${combo}x combo` : ''}`
+                    : hearts === 0 ? 'No hearts left' : '-1 heart'} />
               )}
 
               <div className="quiz-origin">

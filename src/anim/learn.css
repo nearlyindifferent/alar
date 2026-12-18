@@ -1,5 +1,5 @@
 /* Measure the play area, since the sources panel can be open or closed. */
-.journey:is([data-view="read"], [data-view="play"]) {
+.journey:is([data-view="start"], [data-view="warm-up"], [data-view="read"], [data-view="play"]) {
   padding-inline: max(24px, calc(50% - 510px));
   padding-bottom: 48px;
   container: lesson / inline-size;
@@ -107,7 +107,7 @@
   .learn-stage .journey-feedback button { padding-block: 10px; }
 }
 @media (max-width: 700px) {
-  .journey:is([data-view="read"], [data-view="play"]) { padding: 78px 16px 32px; }
+  .journey:is([data-view="start"], [data-view="warm-up"], [data-view="read"], [data-view="play"]) { padding: 78px 16px 32px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

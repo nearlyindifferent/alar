@@ -29,7 +29,7 @@ export const learnLines = {
     'Nailed it!',
   ],
   wrong: [
-    'I thought you were better than that.',
+    "Let's work it out together.",
     'Close. Read the why, then go again.',
     'Hmm, not quite.',
     'That one was sneaky.',

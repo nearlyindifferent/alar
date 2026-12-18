@@ -5,7 +5,9 @@ import { createLearnLinePicker, type LearnSituation } from '../lib/learnLines'
 export function useLearnCompanion() {
   const button = useRef<HTMLButtonElement>(null)
   const [pickLine] = useState(createLearnLinePicker)
-  const [speech, setSpeech] = useState<{ situation: LearnSituation; line: string }>({ situation: 'read', line: '' })
+  const [speech, setSpeech] = useState<{ situation: LearnSituation; line: string }>({
+    situation: 'question', line: "Let's see what you know.",
+  })
   const [tap, setTap] = useState('')
   const [gaze, setGaze] = useState<{ x: number; y: number }>()
 

@@ -1,6 +1,6 @@
 import { clozeQuiz } from './blob'
 import { getState, setState, uid } from './store'
-import type { AppState, ChapterJourney, JourneyLevelProgress, QuizQuestion, Source } from './types'
+import type { AppState, ChapterJourney, JourneyLevelProgress, QuizQuestion, Source, UnitStart } from './types'
 
 export const LEVEL_COUNT = 5
 export const QUESTIONS_PER_LEVEL = 3
@@ -20,7 +20,28 @@ export interface TimerSnapshot {
   expired: boolean
 }
 
-const LEVEL_TITLES = ['Warm-up', 'Core ideas', 'Practice', 'Challenge', 'Destination'] as const
+const LEVEL_TITLES = ['First steps', 'Core ideas', 'Practice', 'Challenge', 'Destination'] as const
+
+export function startsHard(familiarity?: UnitStart['familiarity']) {
+  return familiarity === 'well' || familiarity === 'teach'
+}
+
+/** clozeQuiz can hide the same word several times in one sentence. */
+export function blankParts(question: string): string[] | null {
+  if (!/_{3,}/.test(question)) return null
+  return question.replace(/^\s*Fill the gap:\s*/i, '').split(/_{3,}/)
+}
+
+// Preserve the maths, citations and existing emphasis understood by Rich.
+export function emphasiseKeywords(sentence: string, questions: QuizQuestion[]) {
+  const terms = new Set(questions.flatMap(q =>
+    ((blankParts(q.q) ? '' : q.q) + ' ' + q.options[q.answer]).toLowerCase().match(/[\p{L}]{4,}/gu) ?? []))
+  return sentence.replace(/\$[^$]+\$|\[\d+\]|\*\*[^*]+\*\*|[\p{L}]+/gu, word => {
+    const key = word.toLowerCase()
+    if (!terms.has(key) || /^(which|what|where|when|that|this|have|does|from|with|into|their|also|they|both|than|these|there|fill|through|other|only|between|about|some|then|more|most|each|will|your|using|first|after|before)$/.test(key)) return word
+    return '**' + word + '**'
+  })
+}
 
 export interface JourneyLevel {
   index: number // 0..4
@@ -110,7 +131,18 @@ export function getJourney(s: AppState, subjectId: string, chapter?: string): Ch
     xp: typeof saved.xp === 'number' ? saved.xp : 0,
     ratingDelta: typeof saved.ratingDelta === 'number' ? saved.ratingDelta : 0,
     completedAt: saved.completedAt,
+    start: saved.start,
   }
+}
+
+export function saveUnitStart(subjectId: string, chapter: string | undefined, start: UnitStart) {
+  setState(st => ({
+    ...st,
+    journeys: {
+      ...st.journeys,
+      [journeyKey(subjectId, chapter)]: { ...getJourney(st, subjectId, chapter), start },
+    },
+  }))
 }
 
 export function currentLevelIndex(journey: ChapterJourney): number {
@@ -191,7 +223,7 @@ function splitSentences(sources: Source[]): string[] {
   for (const src of sources) {
     const parts = src.text
       .split(/(?<=[.!?])\s+|\n+/)
-      .map((x) => x.trim())
+      .map((x) => x.trim().replace(/^[-•]\s+/, ''))
       .filter((x) => x.length >= 3)
       // a heading on its own line ("Key ideas and definitions") is not a reading card, and exam-board codes are noise
       .filter((x) => /[.!?:]$/.test(x) || x.split(/\s+/).length >= 7)
@@ -231,7 +263,7 @@ function buildReadingCards(sentences: string[], chapterLabel: string, subjectNam
   })
 }
 
-function buildQuestionPool(s: AppState, subjectId: string, sources: Source[], chapter?: string): QuizQuestion[] {
+function buildQuestionPool(s: AppState, subjectId: string, sources: Source[], chapter?: string, unitOnly = false): QuizQuestion[] {
   const subjectQuestions = s.questions.filter((q) => q.subjectId === subjectId)
   const noteKeywords = sources
     .map((x) => x.title.toLowerCase())
@@ -252,27 +284,39 @@ function buildQuestionPool(s: AppState, subjectId: string, sources: Source[], ch
     ...list.filter((q) => q.hard),
   ]
   // Rules-based clozeQuiz questions from the chapter's notes (no AI call). Short notes can give none.
-  const combinedText = sources.map((x) => x.text).join('\n')
+  const noteText = sources.map(src => src.text.replace(/^[-•][ \t]+/gm, ''))
+  const combinedText = noteText.join('\n')
   const clozeTitle = chapter ?? sources[0]?.title ?? ALL_NOTES_LABEL
   const clozeFromAll = combinedText.trim() ? clozeQuiz(combinedText, subjectId, clozeTitle) : []
   const clozeFromEach =
     sources.length > 1
-      ? sources.flatMap((src) => (src.text.trim() ? clozeQuiz(src.text, subjectId, src.title) : []))
+      ? sources.flatMap((src, i) => clozeQuiz(noteText[i], subjectId, src.title))
       : []
 
   // A chapter only borrows other chapters' questions when it has too few of its own (3 = one level).
   const ownCount = matched.length + clozeFromAll.length + clozeFromEach.length
-  const orderedExisting = [...sortDifficulty(matched), ...(chapter && ownCount >= QUESTIONS_PER_LEVEL ? [] : sortDifficulty(rest))]
+  const orderedExisting = [...sortDifficulty(matched), ...(unitOnly || ownCount >= QUESTIONS_PER_LEVEL ? [] : sortDifficulty(rest))]
 
   const seen = new Set<string>()
   const pool: QuizQuestion[] = []
   for (const q of [...orderedExisting, ...clozeFromAll, ...clozeFromEach]) {
     const norm = q.q.trim().toLowerCase()
-    if (seen.has(norm)) continue
+    if (seen.has(norm) || (norm.startsWith('fill the gap:') && !blankParts(q.q))) continue
     seen.add(norm)
     pool.push(q)
   }
   return pool
+}
+
+/** Prefer short, fresh prompts. A thin unit can reuse its own questions, never another unit's. */
+export function buildWarmUp(s: AppState, subjectId: string, chapter: string | undefined, firstLevel: JourneyLevel, hard: boolean) {
+  const pool = buildQuestionPool(s, subjectId, chapterSources(s, subjectId, chapter), chapter, true)
+  if (!pool.length) return []
+  const opening = new Set(firstLevel.questions.map(q => q.q))
+  const priority = (q: QuizQuestion) => Number(Boolean(q.hard) !== hard) * 4 +
+    Number(q.q.length > 150) * 2 + Number(opening.has(q.q))
+  pool.sort((a, b) => priority(a) - priority(b) || a.q.length - b.q.length)
+  return Array.from({ length: QUESTIONS_PER_LEVEL }, (_, i) => pool[i % pool.length])
 }
 
 /**
@@ -327,11 +371,17 @@ export function buildJourneyLevels(
       }
     }
 
+    // A generated gap belongs with the sentence it tests. The general reading
+    // window can otherwise land many paragraphs away in a long set of notes.
+    const tested = questions.filter(q => q.origin === 'notes' && blankParts(q.q)).map(q => q.why)
+    const reading = tested.length
+      ? [...new Set([...tested, ...readings[levelIdx]])].slice(0, Math.max(2, tested.length))
+      : readings[levelIdx]
     return {
       index: levelIdx,
       number: levelIdx + 1,
       title: LEVEL_TITLES[levelIdx],
-      reading: readings[levelIdx],
+      reading,
       questions,
       isDestination: levelIdx === LEVEL_COUNT - 1,
     }
@@ -413,6 +463,7 @@ export function recordLevelFinish(input: LevelFinishInput): LevelFinishResult {
 export function resetChapterJourney(subjectId: string, chapter?: string) {
   const key = journeyKey(subjectId, chapter)
   const fresh = emptyJourney(subjectId, chapter)
+  fresh.start = getJourney(getState(), subjectId, chapter).start
   setState((st) => ({
     ...st,
     journeys: { ...(st.journeys ?? {}), [key]: fresh },
