@@ -14,7 +14,7 @@ The student who designs Alar said: "think like Jarvis... holograms, 3D holograms
 ## Rules
 - Flat style, no emoji, no em dashes in UI text. Respect `prefers-reduced-motion` and `html[data-calm]` (no spin, instant arrival). Dark mode (`html[data-dark]`) must look right (outlines light on dark).
 - Performance: one WebGL renderer, disposed on close; pause rendering when hidden; devicePixelRatio capped at 2. Works on a phone (touch rotate).
-- Another person is editing src/lib/blob.ts (svg/drawing prompt paragraphs), src/lib/sketch.ts, server/brain.mjs, the paper and pencil code in src/anim/board*.ts and the rest of Draw.tsx. Another agent is editing src/anim/jobMotion.ts, jobCalendar.ts and Work.tsx. Keep your diffs small in shared files and put the bulk in new files.
+- Another agent is adding the pencil hand in src/anim/board*.ts. Another agent is editing src/anim/jobMotion.ts, jobCalendar.ts and Work.tsx. Keep your diffs small in shared files and put the bulk in new files.
 - Never call OpenRouter or any live AI: in Playwright mock `**/api/**`; `/api/blob` returns `{"brain":"openrouter","text":"<JSON string of a board answer with model3d>"}`. Make the mock model detailed (a methane molecule with labels) to judge the look.
 - Removed code goes to attic/snippets/, not deleted.
 
