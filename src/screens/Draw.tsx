@@ -89,7 +89,7 @@ const SOFT: Record<string, string> = { [INKS.black]: '#f1f3f5', [INKS.blue]: '#d
 export function answerElements(text: string, diagram: Diagram | undefined, x: number, y: number, drawing?: Drawing) {
   const lines = wrap(plainMaths(text), 56) // blue ink already says it is Blob, so no "Blob:" label
   const sk: Record<string, unknown>[] = [{ type: 'text', x, y, text: lines.join('\n'), fontSize: 20, strokeColor: BLOB_INK }]
-  if (drawing) sk.push(...drawingSkeleton(drawing, x, y + lines.length * 26 + 40))
+  if (drawing) sk.push(...drawingSkeleton(drawing, x, y + lines.length * 26 + 40, drawing.size))
   else if (diagram) {
     const top = y + lines.length * 26 + 40
     const tag = uid()

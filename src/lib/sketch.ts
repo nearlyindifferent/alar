@@ -12,7 +12,7 @@ export type SketchPart =
   | { kind: 'rect'; x: number; y: number; w: number; h: number; color?: string; fill?: boolean }
   | { kind: 'text'; x: number; y: number; text: string; color?: string; anchor?: 'middle' | 'end' }
 export interface StepScene { caption: string; parts: SketchPart[] }
-export interface Drawing { parts: SketchPart[]; steps?: StepScene[] }
+export interface Drawing { parts: SketchPart[]; steps?: StepScene[]; size?: number } // size: px on the board for the 0-100 box (labelled svg diagrams get more room)
 
 export const INKS: Record<string, string> = { blue: '#1d3fe0', black: '#1e1e1e', red: '#e03131', green: '#2f9e44', orange: '#f08c00', purple: '#7048e8' }
 // Filled shapes get a flat pale wash of their ink (Excalidraw's own light shades), so outlines and labels stay readable
@@ -240,9 +240,9 @@ export function svgDrawing(source: string): Drawing | undefined {
   document.body.appendChild(svg)
   try {
     const parts: SketchPart[] = []
-    let budget = 5000 // points in all, so a huge reply can't stall the board
+    let budget = 9000 // points in all, so a huge reply can't stall the board
     for (const el of Array.from(svg.querySelectorAll<SVGGraphicsElement>('path, circle, ellipse, rect, line, polyline, polygon, text'))) {
-      if (parts.length >= 150 || budget <= 0) break
+      if (parts.length >= 260 || budget <= 0) break
       const ctm = el.getCTM()
       if (!ctm) continue
       const at = (x: number, y: number): Pt => { const p = new DOMPoint(x, y).matrixTransform(ctm); return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10] }
@@ -292,7 +292,7 @@ export function svgDrawing(source: string): Drawing | undefined {
         budget -= points.length
       }
     }
-    return parts.length ? { parts } : undefined
+    return parts.length ? { parts, size: 470 } : undefined
   } finally {
     svg.remove()
   }

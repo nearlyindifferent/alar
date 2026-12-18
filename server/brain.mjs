@@ -44,7 +44,7 @@ const NV_TEXT = ['nv:z-ai/glm-5.3-flash', 'nv:qwen/qwen4-35b-a3b']
 const NV_VISION = ['nv:nvidia/nemotron-3.5-super-vl-120b-a12b', 'nv:google/gemma-3-12b-it']
 // Drawings ("draw a human", a heart, a circuit) go to a cheap Gemini model first (Areeb's AI Studio credit); answers stay on DeepSeek.
 const GM_KEY = ENV.ALAR_GEMINI === '0' ? '' : ENV.GEMINI_API_KEY || ''
-const DRAW_MODEL = ENV.ALAR_DRAW_MODEL || 'gemini-3.5-flash-lite'
+const DRAW_MODEL = ENV.ALAR_DRAW_MODEL || 'gemini-3.5-flash' // the stronger Flash: labelled diagrams need real spatial care
 // Reading the student's handwriting on a board: a stronger Gemini model first, because a misread power ruins the maths.
 const READ_MODEL = ENV.ALAR_READ_MODEL || 'gemini-3.5-flash'
 const chain = (or, nv) => [...(OR_KEY ? or : []), ...(NV_KEY ? nv : [])]
