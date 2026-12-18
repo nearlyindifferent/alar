@@ -16,6 +16,7 @@ import { addNote, addSource, updateNote } from '../lib/subjects'
 import { keepFile, openFile } from '../lib/files'
 import { mergeNotes } from '../lib/combine'
 import { pitchCommand } from '../lib/live'
+import { settingsCommand } from '../lib/settingsCommand'
 import { dragKey } from '../lib/nav'
 import type { Source } from '../lib/types'
 import { readFile } from '../lib/readFile'
@@ -462,6 +463,8 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
         if (!text.trim() && !atItem) return
         const pitch = pitchCommand(text)
         if (pitch) { setNote(pitch); setText(''); return }
+        const setting = settingsCommand(text)
+        if (setting) { setNote(setting.say); setText(''); return }
         onAsk(atPrompt(atItem, text)); setText(''); setAtItem(null)
       }}>
         <span className="focus-pick plus-pick">

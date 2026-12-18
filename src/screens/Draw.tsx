@@ -29,6 +29,7 @@ import { useDictation, Waveform } from '../components/Dictation'
 import { ArrowUp } from '../components/icons'
 import { useBoardCall } from '../components/BoardCall'
 import { pitchCommand } from '../lib/live'
+import { settingsCommand } from '../lib/settingsCommand'
 import { BlobSettings } from './BlobSettings'
 import { openedFrom } from '../anim/blobMotion'
 import { AtMenu, AtToken, applyAt, atPrompt, openLearnTab, useCloseOnOutside, type AtItem } from '../components/AtMenu'
@@ -765,6 +766,13 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           e.preventDefault()
           const pitch = pitchCommand(q)
           if (pitch) { setMicError(pitch); setQ(''); return }
+          const setting = !dict.on && !calling ? settingsCommand(q) : null // "make the text bigger": Blob changes the setting and says so
+          if (setting) {
+            setMicError(setting.say); setQ(''); setTimeout(() => setMicError((m) => m === setting.say ? '' : m), 5000)
+            const a = api.current
+            if (a && setting.zoom) { const st = a.getAppState(); a.updateScene({ appState: { zoom: { value: Math.min(3, Math.max(0.3, st.zoom.value * setting.zoom)) as never } }, captureUpdate: CaptureUpdateAction.NEVER }) }
+            return
+          }
           if (dict.on) return dict.send((t) => void ask(t, true))
           if (calling) { call.send(q); setQ(''); return } // typed into the call: Blob answers out loud, and draws if it should
           void ask(atPrompt(atItem, q)); setAtItem(null)

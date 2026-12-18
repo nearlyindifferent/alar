@@ -302,6 +302,7 @@ export async function askBoard(question: string, board: string, subjectId?: stri
   const known = learnerSummary(s, subjectId)
   const system = systemPrompt(s, subjectId, chapter, `${question} ${board.slice(-600)}`) + `
 You are answering on the student's freeform board (like a whiteboard), not in a chat window.
+If they ask you to change how the app looks or behaves, you can do it when they say it plainly: "make the text bigger" or "smaller", "dark mode on" or "off", "sound on" or "off", "reduce motion", "high contrast", "make yourself green", "be more concise" or "give hints first", "call yourself Pip". Tell them the exact words to type. Everything else is in Profile, Settings.
 What is already on the board:
 """${board.slice(-3000)}"""
 ${known ? `What you know about this student from earlier boards:

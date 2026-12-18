@@ -104,7 +104,7 @@ export interface Settings {
   minutesToday: number
   onboarded: boolean
   look?: BlobLook // Blob's cosmetics; missing means DEFAULT_LOOK
-  a11y?: { large?: boolean; contrast?: boolean; calm?: boolean } // Profile, More options: large text, high contrast, reduce motion
+  a11y?: { large?: boolean; small?: boolean; contrast?: boolean; calm?: boolean } // Profile, More options: large text, high contrast, reduce motion; small text only by asking Blob
   dark?: boolean
   card?: CardStyle
   thinking?: 'classic' | 'rings' | 'orbit' | 'sparks' | 'comet' | 'blackhole' // how Blob looks while he thinks (Customise, Thinking) // player card look; missing means the tier colour

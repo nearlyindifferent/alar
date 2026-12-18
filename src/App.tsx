@@ -38,7 +38,7 @@ function StudyApp() {
   // Accessibility choices from Profile live on the page root, where the CSS (and motion code) can see them.
   useEffect(() => {
     const d = document.documentElement.dataset
-    for (const k of ['large', 'contrast', 'calm'] as const) if (a11y?.[k]) d[k] = ''; else delete d[k]
+    for (const k of ['large', 'small', 'contrast', 'calm'] as const) if (a11y?.[k]) d[k] = ''; else delete d[k]
   }, [a11y])
   useEffect(() => {
     const root = document.documentElement
