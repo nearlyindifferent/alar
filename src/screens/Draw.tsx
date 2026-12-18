@@ -32,8 +32,6 @@ import { BlobSettings } from './BlobSettings'
 import { openedFrom } from '../anim/blobMotion'
 import { AtMenu, AtToken, applyAt, atPrompt, openLearnTab, useCloseOnOutside, type AtItem } from '../components/AtMenu'
 import type { Source } from '../lib/types'
-import { useNotePage } from './useNotePage'
-import { fitArtwork, nextLine, pageAnswer } from './notePage'
 
 type El = { id: string; type: string; text?: string; x: number; y: number; width: number; height: number; isDeleted?: boolean }
 
@@ -189,10 +187,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const last = useRef(note.scene ?? '')
   const timer = useRef(0)
   const api = useRef<ExcalidrawImperativeAPI | null>(null)
-  const notes = note.view === 'notes'
-  const paper = useNotePage(api, notes)
   const motion = useBoardMotion()
-  const reveal: typeof motion.focus = (a, elements) => (paper.page.current ? paper : motion).focus(a, elements)
+  const reveal = motion.focus
   const asked = useRef(false)
   const [tools, setTools] = useState(false)
   const [tool, setTool] = useState('selection')
@@ -322,7 +318,6 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     const els = a.getSceneElements()
     await handFont(els.map((e) => ('text' in e ? e.text : '')).join(''))
     await document.fonts.ready
-    if (paper.page.current || notes) return
     const now = a.getSceneElements()
     const fitted = fit(now)
     if (fitted.some((e, i) => e !== now[i])) a.updateScene({ elements: now.map((e, i) => (fitted[i] === e ? e : newElementWith(e, { width: fitted[i].width }))), captureUpdate: CaptureUpdateAction.NEVER })
@@ -347,15 +342,13 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     const board = all.filter((e) => e.type === 'text').sort((p, r) => p.y - r.y || p.x - r.x).map((e) => e.text).join('\n\n') // a blank line between blocks, so Blob can tell them apart
     // Questions go under everything on the board, or beside the part the student selected.
     const left = all.length ? Math.min(...all.map((e) => e.x)) : 0
-    const x = paper.page.current ? 0 : sel.length ? Math.max(...sel.map((e) => e.x + e.width)) + 80 : left
-    const y0 = paper.page.current ? nextLine(all) : sel.length ? Math.min(...sel.map((e) => e.y)) : all.length ? Math.max(...all.map((e) => e.y + e.height)) + 60 : 0
+    const x = sel.length ? Math.max(...sel.map((e) => e.x + e.width)) + 80 : left
+    const y0 = sel.length ? Math.min(...sel.map((e) => e.y)) : all.length ? Math.max(...all.map((e) => e.y + e.height)) + 60 : 0
     await handFont(question) // text is measured when it is made: measure with the real hand-drawn font, or lines get cut off
     const full = said === undefined ? question.trim() : said?.trim()
     const label = full && full.length > 220 ? full.slice(0, 217).trimEnd() + '…' : full // a very long question is shortened on the board (Blob still gets all of it)
     let you: ExcalidrawElement[] = label ? lock(fit(convertToExcalidrawElements([{ type: 'text', x, y: y0, text: wrap('You: ' + plainMaths(label), 56).join('\n'), fontSize: 16, strokeColor: YOU_INK }] as never))) : []
-    const page = paper.page.current
-    if (page && full) you = pageAnswer(you, page.width, nextLine(a.getSceneElements()), 'You: ' + plainMaths(full))
-    const dyYou = !page && you.length ? drop(you, a.getSceneElements()) : 0
+    const dyYou = you.length ? drop(you, a.getSceneElements()) : 0
     if (dyYou) you = you.map((e) => newElementWith(e, { y: e.y + dyYou }))
     if (you.length) { a.updateScene({ elements: [...a.getSceneElements(), ...you] }); reveal(a, you) }
     const y = you.length ? you[0].y + you[0].height + 18 : y0
@@ -382,10 +375,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       const mine = new Set(you.map((e) => e.id))
       const others = a.getSceneElements().filter((e) => !mine.has(e.id))
       const block = plan ? jobElements(plan, note.subjectId, x, y) : quiz ? quizElements(quiz, x, y) : lock(answerElements(reply.text, reply.diagram, x, y, reply.drawing))
-      const current = paper.page.current
-      const dy = current ? 0 : drop([...you, ...block], others)
-      const ans = current ? pageAnswer(block, current.width, nextLine(a.getSceneElements()), plan || quiz ? undefined : plainMaths(reply.text))
-        : dy ? block.map(e => newElementWith(e, { y: e.y + dy })) : block
+      const dy = drop([...you, ...block], others)
+      const ans = dy ? block.map(e => newElementWith(e, { y: e.y + dy })) : block
       const moved = a.getSceneElements().map((e) => (dy && mine.has(e.id) ? newElementWith(e, { y: e.y + dy }) : e))
       a.updateScene({
         elements: [...moved, ...ans],
@@ -503,9 +494,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     const px = Math.max(...ans.map((e) => e.x + e.width)) + 70
     const py = Math.min(...ans.map((e) => e.y))
     let hold: ExcalidrawElement[] = convertToExcalidrawElements([{ type: 'rectangle', x: px, y: py, width: 480, height: 360, strokeColor: '#c9c9c4', strokeStyle: 'dashed', roundness: { type: 3 }, label: { text: `${blobName} is making a picture...`, fontSize: 16, strokeColor: YOU_INK } }] as never)
-    const page = paper.page.current
-    if (page) hold = fitArtwork(hold, page.width, nextLine(a.getSceneElements()))
-    const dy = page ? 0 : drop(hold, a.getSceneElements())
+    const dy = drop(hold, a.getSceneElements())
     if (dy) hold = hold.map((e) => newElementWith(e, { y: e.y + dy }))
     a.updateScene({ elements: [...a.getSceneElements(), ...hold], captureUpdate: CaptureUpdateAction.NEVER })
     const url = await makePicture(prompt).then((u) => (u ? jpeg(u) : null)).catch(() => null)
@@ -567,7 +556,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   useLayoutEffect(() => { if (firstFocus) { setFocus({ planned: firstFocus, studied: 0, away: 0 }); if (!firstAsk) onFirstAskDone?.() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!focusNote) return; const t = setTimeout(() => setFocusNote(''), 6000); return () => clearTimeout(t) }, [focusNote])
   const left = focus ? Math.max(0, Math.ceil(focus.planned * 60 - focus.studied)) : 0
-  const showStart = !notes && empty && !busy && !focus && !arriving
+  const showStart = empty && !busy && !focus && !arriving
 
   const seat = (
     <button type="button" className="board-top-blob" onClick={(e) => { openedFrom(e.currentTarget.querySelector('svg')); setCustomising(true) }} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
@@ -576,7 +565,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     </button>
   )
   return (
-    <div className={notes ? 'draw notes' : 'draw'} ref={paper.root} onPointerDownCapture={event => {
+    <div className="draw" onPointerDownCapture={event => {
       // Native locks protect objects from editing. Also keep fresh strokes
       // off locked prompts without covering the drawing surface with a panel.
       const a = api.current
@@ -602,8 +591,6 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false }, tools: { image: false } }}
         onChange={(elements, appState, files) => {
           if (appState.isLoading) return
-          const projection = paper.page.current
-          if (api.current) paper.sync(api.current, elements.filter(e => !e.isDeleted), appState)
           setTool(appState.activeTool.type)
           const buttons = quizButtons(elements, appState)
           const plans = jobButtons(elements, appState)
@@ -614,7 +601,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           }) ? prev : buttons)
           const blank = !elements.some((e) => !e.isDeleted)
           setEmpty(blank)
-          if (!notes && blank && appState.activeTool.type === 'selection' && !appState.editingTextElement) api.current?.setActiveTool({ type: 'text' })
+          if (blank && appState.activeTool.type === 'selection' && !appState.editingTextElement) api.current?.setActiveTool({ type: 'text' })
           setPicked(Object.keys(appState.selectedElementIds).length)
           setColor(appState.currentItemStrokeColor)
           setWidth(appState.currentItemStrokeWidth)
@@ -624,7 +611,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           clearTimeout(timer.current)
           timer.current = window.setTimeout(() => {
             const visible = elements.filter(e => !e.isDeleted)
-            const live: readonly El[] = projection?.toBoard(visible) ?? visible
+            const live: readonly El[] = visible
             const scene = JSON.stringify(live)
             if (scene === last.current) return
             last.current = scene
@@ -636,9 +623,6 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       />
 
       <div className="board-ink" aria-hidden ref={motion.layer} />
-      {notes && empty && !calling && !busy && !arriving && (
-        <div className="note-prompt">Click to start writing</div>
-      )}
       {/* Blob lives at the top of the board with his name; he flies out from here to write. Tap him to customise. */}
       {head ? createPortal(seat, head) : seat}
       {customising && <BlobSettings onClose={() => setCustomising(false)} />}
@@ -717,7 +701,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         </button>
       </div>
 
-      {!notes && <button type="button" className={`hand-btn ${tool === 'hand' ? 'on' : ''}`} aria-pressed={tool === 'hand'} aria-label="Move the board" title={tool === 'hand' ? 'Moving the board: tap to stop' : 'Move the board'}
+      {<button type="button" className={`hand-btn ${tool === 'hand' ? 'on' : ''}`} aria-pressed={tool === 'hand'} aria-label="Move the board" title={tool === 'hand' ? 'Moving the board: tap to stop' : 'Move the board'}
         onClick={() => { const t = tool === 'hand' ? 'selection' : 'hand'; api.current?.setActiveTool({ type: t }); setTool(t) }}>{HAND}</button>}
 
       {focus && (

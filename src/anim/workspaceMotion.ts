@@ -11,7 +11,6 @@ export function fitBoard(board: HTMLElement | null) {
   if (!board || board.clientWidth > 700) return
   let timer = 0
   function ready() {
-    if (board?.querySelector('.draw.notes')) return
     const canvas = board?.querySelector('.excalidraw__canvas.static')
     if (!canvas) return
     observer.disconnect()

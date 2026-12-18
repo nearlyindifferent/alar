@@ -7,7 +7,7 @@ import { AnimatedLogo } from '../anim/AnimatedLogo'
 import { FileGlyph } from '../anim/FileGlyph'
 import { flushSync } from 'react-dom'
 import { profileBloom, type Bloom } from '../anim/profileBloom'
-import { holdPosition, move, slidePage, slidePanel, still } from '../anim/startMotion'
+import { holdPosition, slidePage, slidePanel } from '../anim/startMotion'
 import { changeSubject, fitBoard, openSource, openLearn } from '../anim/workspaceMotion'
 import { tabDrag, menuOrigin, dismissMenu, changeSplit, openMerged } from '../anim/combineMotion'
 import { accent } from '../lib/theme'
@@ -313,18 +313,6 @@ export function Home() {
           <input className="note-title" value={n.title} placeholder="Name this note" title="Rename" onChange={(e) => updateNote(n.id, { title: e.target.value, autoTitle: undefined })}
             onBlur={(e) => { if (!e.target.value.trim()) updateNote(n.id, { title: 'Untitled note', autoTitle: true }) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }} aria-label="Note title" />
           {n.original && <button type="button" className="note-original" onClick={() => void openFile(n.id)}>View original</button>}
-          <div className="note-view" role="group" aria-label="Note view">
-            {(['board', 'notes'] as const).map(view => (
-              <button key={view} type="button" aria-pressed={(n.view ?? 'board') === view}
-                onClick={(e) => {
-                  if ((n.view ?? 'board') === view) return
-                  const page = e.currentTarget.closest('.note-board')?.querySelector('.draw')
-                  updateNote(n.id, { view })
-                  // the page settles into its new shape: a quick fade and rise, like a card landing
-                  if (page && !still()) requestAnimationFrame(() => move(page, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 380, 0, 'cubic-bezier(0.2, 1.15, 0.3, 1)'))
-                }}>{view === 'board' ? 'Board' : 'Notes'}</button>
-            ))}
-          </div>
         </div>
         <Suspense fallback={<div className="draw" />}>
           <Draw note={n} subjectName={sub.name} {...(main && firstAsk?.id === n.id ? { firstAsk: firstAsk.q || undefined, firstSpoken: firstAsk.spoken, firstFocus: firstAsk.focus, firstCall: firstAsk.call, onFirstAskDone: () => setFirstAsk(null) } : {})} />
