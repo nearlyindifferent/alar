@@ -4,6 +4,7 @@ import type { JobPose } from './blobGestures'
 import { centre } from './motion'
 import { move, still } from './startMotion'
 import { calendar } from './jobCalendar'
+import { cue as sound } from './onboardingSound'
 import { snapshot } from './jobSidebar'
 
 type Card = ReturnType<typeof jobButtons>[number]
@@ -12,12 +13,12 @@ type Cue = { id: string; act: Action; sidebar: ReturnType<typeof snapshot> }
 
 export const jobScale = 1.55
 export function jobMargin(edge: number) {
-  return edge < 67 ? { x: Math.max(34 - Math.max(0, edge), 0), y: 0 } : { x: -38, y: 13 }
+  return edge < 62 ? { x: 42, y: -58 } : { x: Math.max(36 - edge, -44), y: 13 }
 }
 
 // Keep using the composer's live SVG. Its own idle, gaze, outfit and blink
 // continue while we position it in the margin of the latest waiting plan.
-export function useJobMotion(home: RefObject<HTMLSpanElement | null>, jobs: Card[], busy: boolean) {
+export function useJobMotion(home: RefObject<HTMLSpanElement | null>, layer: RefObject<HTMLDivElement | null>, jobs: Card[], busy: boolean) {
   const pending = useRef<Cue | null>(null)
   const running = useRef<Animation[]>([])
   function stop() {
@@ -27,7 +28,9 @@ export function useJobMotion(home: RefObject<HTMLSpanElement | null>, jobs: Card
 
   useLayoutEffect(() => {
     const seat = home.current!
-    const board = seat.closest<HTMLElement>('.draw')!
+    // Blob is portalled into the note header. Only the ink layer stays on the board.
+    const board = layer.current?.parentElement
+    if (!board) return
     const blob = seat.querySelector('svg')!
     const waiting = jobs.findLast(j => j.data.status === 'waiting')
     const cue = pending.current
@@ -36,7 +39,7 @@ export function useJobMotion(home: RefObject<HTMLSpanElement | null>, jobs: Card
       const frame = board.getBoundingClientRect()
       const from = centre(seat.getBoundingClientRect())
       const margin = jobMargin(j.edge)
-      const x = j.edge + margin.x, y = j.top + margin.y
+      const x = Math.max(38, j.edge + margin.x), y = Math.max(30, j.top + margin.y)
       return { x, y, dx: frame.left + x - from.x, dy: frame.top + y - from.y }
     }
     const pose = (x: number, y: number, turn = 0, squash = 1) =>
@@ -53,6 +56,7 @@ export function useJobMotion(home: RefObject<HTMLSpanElement | null>, jobs: Card
         const { proposal } = card.data
         const undo = cue.act === 'undo'
         const dates = proposal.what === 'calendar'
+        if (dates) sound(undo ? 'back' : cue.act === 'approve' ? 'pick' : 'tap')
         const count = dates ? proposal.events.length : proposal.plan.chapters.length
         const step = Math.min(330, 1160 / Math.max(1, count))
         const p = place(card)
@@ -77,11 +81,13 @@ export function useJobMotion(home: RefObject<HTMLSpanElement | null>, jobs: Card
           at(260, 0, 6, 8, .82)
           at(445)
         } else if (dates) {
-          // On a smaller laptop, unfold the page above the plan.
-          const above = card.edge < 175 && card.top >= 178
-          const left = Math.max(6, Math.min(board.clientWidth - 160, above ? card.edge + 245 : card.edge - 172))
-          const top = above ? card.top - 151 : Math.max(38, Math.min(board.clientHeight - 166, p.y + 23))
-          const dx = left + 77 - p.x, dy = top - 13 - p.y
+          // Prefer the margin, then the space above the question. Keep the
+          // page clear of the composer even when the student has panned.
+          const above = card.edge < 180 && card.top >= 215
+          const left = Math.max(8, Math.min(board.clientWidth - 162, above ? board.clientWidth / 2 - 77 : card.edge - 174))
+          const bottom = board.querySelector('.board-ask')?.getBoundingClientRect().top ?? frame.bottom
+          const top = Math.max(48, Math.min(bottom - frame.top - 160, above ? card.top - 185 : p.y + 32))
+          const dx = left + 77 - p.x, dy = top - 25 - p.y
           const { book, tuck } = calendar(board, proposal.events, left, top, step, dx, dy)
           running.current.push(...book.getAnimations({ subtree: true }))
           at(0)
@@ -132,12 +138,12 @@ export function useJobMotion(home: RefObject<HTMLSpanElement | null>, jobs: Card
       media.removeEventListener('change', position)
       blob.style.transform = ''
     }
-  }, [home, jobs, busy])
+  }, [home, layer, jobs, busy])
 
   useLayoutEffect(() => stop, [])
   return (id: string, act: Action) => {
     stop()
-    const board = home.current?.closest<HTMLElement>('.draw')
+    const board = layer.current?.parentElement
     if (board && !still()) pending.current = { id, act, sidebar: snapshot(board) }
   }
 }

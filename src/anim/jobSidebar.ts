@@ -45,7 +45,7 @@ export function snapshot(board: HTMLElement) {
           copy.querySelector('.src-group-body')?.remove()
           Object.assign(copy.style, { position: 'absolute', pointerEvents: 'none', zIndex: 1,
             top: (rect.top - panel.top) * scale + side.scrollTop + 'px', left: (rect.left - panel.left) * scale + 'px',
-            width: rect.width * scale + 'px', background: 'white' })
+            width: rect.width * scale + 'px', background: 'var(--paper)' })
           side.append(copy)
           const exit = run(copy, [here, out], 230, Math.min(i++ * 44, 270), 'ease-in', 'both')
           exit.onfinish = exit.oncancel = () => copy.remove()
@@ -61,7 +61,7 @@ export function snapshot(board: HTMLElement) {
         if (block.classList.contains('src-due-empty')) run(block, [{ opacity: 0 }, { opacity: 1 }], 200, 280)
       }
       const added = [...after.tasks].filter(([id]) => !before.tasks.has(id))
-      added.forEach(([, { el }], i) => run(el, [out, here], 320, duration - 820 + i * Math.min(135, 810 / added.length)))
+      added.forEach(([, { el }], i) => run(el, [out, here], 320, (undo ? 160 : duration - 820) + i * Math.min(115, 460 / added.length)))
       for (const [id, { el, rect }] of after.tasks) {
         const old = before.tasks.get(id)
         if (old && old.rect.y !== rect.y) run(el, [{ transform: `translateY(${old.rect.y - rect.y}px)` }, here], 330, undo ? 160 : duration - 900)

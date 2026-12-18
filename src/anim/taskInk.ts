@@ -5,11 +5,12 @@ import './taskInk.css'
 // The five-row cutoff can remove the checked task in the very same commit.
 // Hold the old slot for one stroke, then let the sorted list settle.
 export function tickTask(control: HTMLElement, change: () => void) {
-  const row = control.closest<HTMLElement>('.src-due-item, .work-done-list li, .widget-week-row')
+  const row = control.closest<HTMLElement>('.src-due-item, .work-done-list li, .widget-week-row, .work-agenda-row, .work-drawer-card, .work-study-row')
   const list = row?.parentElement
-  const host = row?.closest<HTMLElement>('.ws-side, .work-today, .widget-card')
+  const host = row?.closest<HTMLElement>('.ws-side, .work-today, .widget-card, .work-agenda, .work-drawer-inner')
   if (!row || !list || !host || still()) return change()
   const before = new Map(Array.from(list.children, el => [el, el.getBoundingClientRect()]))
+  for (const el of before.keys()) el.getAnimations().filter(a => a.id === 'task-sort').forEach(a => a.cancel())
   const rect = before.get(row)!
   flushSync(change)
   if (!row.isConnected) {
@@ -47,6 +48,7 @@ export function tickTask(control: HTMLElement, change: () => void) {
     const dy = old && old.y - item.getBoundingClientRect().y
     if (dy === 0) continue
     const start = dy === undefined ? { opacity: 0 } : { transform: `translateY(${dy}px)` }
-    move(item, [start, { transform: 'none', opacity: 1 }], 260, 295)
+    // Keep the done row's own dimmed opacity after the stroke.
+    move(item, [start, { transform: 'none' }], 260, 295).id = 'task-sort'
   }
 }

@@ -62,8 +62,11 @@ export function jobButtons(board: readonly ExcalidrawElement[], st: AppState) {
     if (box.isDeleted || box.type !== 'rectangle' || !data?.jobId) return []
     const [left, top, , bottom] = getCommonBounds([box])
     const edge = (left + st.scrollX) * st.zoom.value
+    // Buttons stay at touch size when the canvas zooms out. Below 90%
+    // the reserved space shrinks too far, so place them just below the card.
+    const inset = data.proposal.what === 'calendar' && st.zoom.value < .9 ? -6 : (ROOM - 14) * st.zoom.value
     return [{ id: box.id, data, edge, top: (top + st.scrollY) * st.zoom.value,
-      x: edge + PAD * st.zoom.value, y: (bottom - ROOM + 14 + st.scrollY) * st.zoom.value }]
+      x: edge + PAD * st.zoom.value, y: (bottom + st.scrollY) * st.zoom.value - inset }]
   })
 }
 

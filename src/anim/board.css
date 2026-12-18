@@ -29,6 +29,7 @@
   .draw .board-ask .composer input { min-width: 0; }
 }
 .board-blob { display: flex; flex: none; pointer-events: none; }
+.draw .job-actions button { flex: none; }
 .note-head, .ws .tab[data-board] > button:first-child { position: relative; }
 
 /* Keep the centre of the round trigger fixed as the same glass surface grows. */
