@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Home } from './screens/Home'
 import { Onboarding } from './screens/Onboarding'
 import { Parent } from './screens/Parent'
@@ -17,7 +17,15 @@ import './styles/dark.css'
 // ?reset wipes saved data so the first run shows again
 if (new URLSearchParams(location.search).has('reset')) { localStorage.removeItem('alar.state.v1'); location.replace('/') }
 
+const Gallery = import.meta.env.DEV && new URLSearchParams(location.search).has('illustrations')
+  ? lazy(() => import('./anim/illustrations/Gallery')) : null
+
 export default function App() {
+  if (Gallery) return <Suspense><Gallery /></Suspense>
+  return <StudyApp />
+}
+
+function StudyApp() {
   const state = useAlar((s) => s)
   const onboarded = state.settings.onboarded
   const theme = state.settings.theme

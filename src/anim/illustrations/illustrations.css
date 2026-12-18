@@ -1,0 +1,40 @@
+.alar-illustration {
+  display: block;
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+  justify-self: center;
+  font: 600 15px var(--font);
+  letter-spacing: -.025em;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.alar-illustration text { font-family: inherit; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm]) .alar-illustration {
+    .ill-part, .ill-tag, .ill-drift, .ill-turn, .ill-beat, .ill-push, .ill-bob {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .ill-part { animation: ill-grow .48s cubic-bezier(.25,.78,.25,1.16) backwards; }
+    .ill-line { animation: ill-draw .36s ease-out backwards; animation-delay: inherit; stroke-dasharray: 1; }
+    .ill-tag { animation: ill-grow .3s ease-out backwards; }
+    .ill-flow { animation: ill-flow 3.6s 2s linear infinite; }
+    .ill-drift { animation: ill-drift 5s 2s ease-in-out infinite; }
+    .ill-bob { animation: ill-bob 3.4s 2s ease-in-out infinite; }
+    .ill-turn { animation: ill-turn 24s 2s linear infinite; }
+    .ill-beat { animation: ill-beat 2.6s 2s ease-in-out infinite; }
+    .ill-push { transform-origin: left center; animation: ill-push 3.6s 2s ease-in-out infinite; }
+  }
+}
+@keyframes ill-grow { from { opacity: 0; transform: scale(.72); } }
+@keyframes ill-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ill-flow { to { stroke-dashoffset: -56; } }
+@keyframes ill-drift {
+  33% { transform: translate(2px,-2px) rotate(4deg); }
+  67% { transform: translate(-2px,1px) rotate(-3deg); }
+}
+@keyframes ill-bob { 50% { transform: translateY(-4px); } }
+@keyframes ill-turn { to { transform: rotate(1turn); } }
+@keyframes ill-beat { 15%, 42% { transform: scale(1.04); } 28% { transform: scale(.99); } }
+@keyframes ill-push { 50% { transform: scaleX(1.08); } }
