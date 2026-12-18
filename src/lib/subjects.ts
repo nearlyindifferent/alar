@@ -101,7 +101,7 @@ export function deleteSubject(id: string): SubjectUndo | null {
     const gone = v.filter((x) => (x as { subjectId?: string })?.subjectId === id)
     if (gone.length) { removed[k] = gone; next[k] = v.filter((x) => !gone.includes(x)) }
   }
-  setState(() => next as typeof s)
+  setState(() => next as unknown as AppState)
   return { at, subject: s.subjects[at], removed }
 }
 
@@ -110,6 +110,6 @@ export function restoreSubject(u: SubjectUndo) {
     if (st.subjects.some((x) => x.id === u.subject.id)) return st
     const next: Record<string, unknown> = { ...st, subjects: [...st.subjects.slice(0, u.at), u.subject, ...st.subjects.slice(u.at)] }
     for (const [k, gone] of Object.entries(u.removed)) next[k] = [...((st as unknown as Record<string, unknown[]>)[k] ?? []), ...gone]
-    return next as typeof st
+    return next as unknown as AppState
   })
 }
