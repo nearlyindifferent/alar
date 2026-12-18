@@ -23,8 +23,9 @@ const WHEN = /\b(today|tomorrow|tonight|next|this|on|in|by|due|mon|tues?|wed(nes
 /** "my maths exam is on Monday and physics test on the 22nd", "add my homework to the calendar", "plan my week" */
 export const wantsCalendar = (q: string) =>
   !/\b(quiz|test) me\b/i.test(q) && (
+    // A question about an exam ("what will come in my test on this?") is for Blob to answer, not a date to file.
     /\b(calendar|schedule|timetable|plan my (week|revision|exams?|studying))\b/i.test(q) ||
-    (/\b(exams?|tests?|mocks?|homework|assignments?|deadlines?|half[- ]?yearly|finals?|papers?)\b/i.test(q) && WHEN.test(q) && /\b(my|i have|i've got|there'?s|is|are)\b/i.test(q)))
+    (/\b(exams?|tests?|mocks?|homework|assignments?|deadlines?|half[- ]?yearly|finals?|papers?)\b/i.test(q) && WHEN.test(q) && /\b(my|i have|i've got|there'?s|is|are)\b/i.test(q) && !/^\s*(what|which|how|why|who|explain|can|could|will|would|should|do|does|is|are)\b|\?\s*$/i.test(q)))
 
 /** Keep only real notes, each in one chapter, with short distinct names. */
 export function cleanPlan(raw: unknown, ids: string[]): Plan {

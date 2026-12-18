@@ -23,6 +23,8 @@ test('Blob hears exam dates for the calendar, but not a quiz request', () => {
   expect(wantsCalendar('plan my revision')).toBe(true)
   expect(wantsCalendar('test me on this')).toBe(false)
   expect(wantsCalendar('what comes up in the exam about osmosis')).toBe(false)
+  expect(wantsCalendar('what will come in my test on this?')).toBe(false)
+  expect(wantsCalendar('is my exam on monday hard?')).toBe(false)
 })
 
 test('calendar events keep only real subjects, dates and chapters', () => {
