@@ -1016,3 +1016,14 @@ svg[aria-label^="Blob, "] { --accent: var(--blob-accent, #1737e0); }
 .jump-back:active { transform: scale(0.97); }
 .jump-back:focus-visible { outline: 2px solid var(--blob-accent, var(--accent)); outline-offset: 3px; }
 .subject-home .start-learn { margin: 14px auto 0; }
+
+.tabs .tab-new { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 12px; background: none; color: var(--ink-2); cursor: pointer; transition: background-color 200ms, color 200ms; }
+.tabs .tab-new:hover { color: var(--ink); }
+.tabs .tab-new.on { background: #f3f3f1; color: var(--ink); }
+html[data-dark] .tabs .tab-new.on { background: var(--paper-2); }
+/* The note title is a rename box: a rounded outline on hover, the accent when you are typing */
+.note-head input.note-title { border-radius: 10px; padding: 3px 8px; margin-left: -8px; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow 200ms; cursor: text; text-overflow: ellipsis; }
+.note-head input.note-title:hover { box-shadow: inset 0 0 0 1.5px var(--line, #e6e6e3); }
+.note-head input.note-title:focus { box-shadow: inset 0 0 0 1.5px var(--blob-accent, var(--accent)); }
+.note-head input.note-title::placeholder { color: var(--ink-2); }
+.ws-main .subject-home .subject-brand { display: none; } /* the tab row (Learn, boards, +) sits there now */

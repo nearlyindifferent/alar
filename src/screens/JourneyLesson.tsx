@@ -164,7 +164,7 @@ export function AnswerFeedback({ question, correct, expired, status, advance }: 
     bar.current?.scrollIntoView({ block: 'nearest' })
   }, [])
   return (
-    <div className="journey-feedback" ref={bar} role="status">
+    <div className={`journey-feedback ${correct ? 'is-right' : 'is-wrong'}`} ref={bar} role="status">
       <div className="journey-feedback-head">
         <b>{correct ? 'Nicely done!' : 'Not this one'}</b>
         <span>{expired && "Time's up · "}{status}</span>

@@ -254,3 +254,19 @@
 /* Blob is always his own colour; only the lesson around him wears the subject colour */
 .learn-companion svg, .learn-start > svg, .learn-start .liquid-blob { --accent: var(--blob-accent, #1737e0); }
 .learn-companion .learn-caption { --accent: inherit; }
+
+/* Right and wrong keep the board's own green and red, so a glance says which it was. Everything else stays Blob's colour. */
+.journey { --right: #2f9e44; --wrong: #e03131; }
+.journey .learn-stage .journey-opt.right,
+.journey .lesson-slot.filled,
+.order-step[data-right] .order-face { background: var(--right); border-color: var(--right); color: #fff; }
+.journey .learn-stage .journey-opt.wrong { border-color: var(--wrong); color: var(--wrong); }
+.order-step:disabled:not([data-right]) .order-face { border-color: var(--wrong); color: var(--wrong); }
+.journey .learn-stage .journey-feedback.is-right { border-color: var(--right); }
+.journey .learn-stage .journey-feedback.is-wrong { border-color: var(--wrong); }
+.journey .journey-feedback.is-right .journey-feedback-head b,
+.journey .journey-feedback.is-right .journey-feedback-head span { color: var(--right); }
+.journey .journey-feedback.is-wrong .journey-feedback-head b,
+.journey .journey-feedback.is-wrong .journey-feedback-head span { color: var(--wrong); }
+.journey .journey-feedback.is-right .lesson-primary { background: var(--right); border-color: var(--right); color: #fff; }
+.journey .journey-feedback.is-wrong .lesson-primary { background: var(--wrong); border-color: var(--wrong); color: #fff; }

@@ -7,7 +7,7 @@ import { AnimatedLogo } from '../anim/AnimatedLogo'
 import { FileGlyph } from '../anim/FileGlyph'
 import { flushSync } from 'react-dom'
 import { profileBloom, type Bloom } from '../anim/profileBloom'
-import { holdPosition, slidePage, slidePanel } from '../anim/startMotion'
+import { holdPosition, move, slidePage, slidePanel, still } from '../anim/startMotion'
 import { changeSubject, fitBoard, openSource, openLearn } from '../anim/workspaceMotion'
 import { tabDrag, menuOrigin, dismissMenu, changeSplit, openMerged } from '../anim/combineMotion'
 import { accent } from '../lib/theme'
@@ -259,7 +259,7 @@ export function Home() {
     const card = document.querySelector<HTMLElement>(`[data-subject="${CSS.escape(sub.id)}"]`)
     changeSubject(card, () => setSubId(null), true)
   }
-  const closeLearn = () => openLearn(() => { setLearn(false); setPlaying(null) }, true)
+  const newChat = () => { if (learn || open) openLearn(() => { setOpen(null); setPair(null); setPlaying(null); setLearn(false) }) }
   const closeTab = (id: string) => {
     if (pair?.includes(id)) setPair(null)
     const rest = subTabs.filter((x) => x !== id)
@@ -312,12 +312,19 @@ export function Home() {
       <div className="note-board" key={n.id} ref={main ? fitBoard : undefined}>
         <div className="note-head">
           <span className="note-sub" style={{ color: accent(sub.color) }}>{sub.name}{n.chapter ? ` · ${n.chapter}` : ''}</span>
-          <input className="note-title" value={n.title} onChange={(e) => updateNote(n.id, { title: e.target.value, autoTitle: undefined })} aria-label="Board title" />
+          <input className="note-title" value={n.title} placeholder="Name this note" title="Rename" onChange={(e) => updateNote(n.id, { title: e.target.value, autoTitle: undefined })}
+            onBlur={(e) => { if (!e.target.value.trim()) updateNote(n.id, { title: 'Untitled note', autoTitle: true }) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }} aria-label="Note title" />
           {n.original && <button type="button" className="note-original" onClick={() => void openFile(n.id)}>View original</button>}
           <div className="note-view" role="group" aria-label="Note view">
             {(['board', 'notes'] as const).map(view => (
               <button key={view} type="button" aria-pressed={(n.view ?? 'board') === view}
-                onClick={() => updateNote(n.id, { view })}>{view === 'board' ? 'Board' : 'Notes'}</button>
+                onClick={(e) => {
+                  if ((n.view ?? 'board') === view) return
+                  const page = e.currentTarget.closest('.note-board')?.querySelector('.draw')
+                  updateNote(n.id, { view })
+                  // the page settles into its new shape: a quick fade and rise, like a card landing
+                  if (page && !still()) requestAnimationFrame(() => move(page, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 380, 0, 'cubic-bezier(0.2, 1.15, 0.3, 1)'))
+                }}>{view === 'board' ? 'Board' : 'Notes'}</button>
             ))}
           </div>
         </div>
@@ -364,12 +371,10 @@ export function Home() {
         <div onPointerDownCapture={holdPosition} className="tabs" role="tablist" aria-label="Open boards" {...tabDrag}
           onDragOver={(e) => { if (e.dataTransfer.types.includes('text/alar-tab')) e.preventDefault() }}
           onDrop={(e) => { const id = e.dataTransfer.getData('text/alar-tab'); if (id) openNote(id) }}>
-          {learn && (
-            <div role="tab" aria-selected={!open} className={`tab tab-learn ${!open ? 'on' : ''}`} style={{ ['--subj' as string]: 'var(--accent)' } as React.CSSProperties}>
-              <button onClick={() => { setOpen(null); setPair(null) }}><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" /></svg>Learn</button>
-              <button className="tab-x" onClick={closeLearn} aria-label="Close Learn">×</button>
-            </div>
-          )}
+          {/* Learn is always the first tab, in Blob's colour; + starts a new chat */}
+          <div role="tab" aria-selected={learn && !open} className={`tab tab-learn ${learn && !open ? 'on' : ''}`} style={{ ['--subj' as string]: 'var(--blob-accent, var(--accent))' } as React.CSSProperties}>
+            <button onClick={() => { if (!learn || open) openLearn(() => { setOpen(null); setPair(null); setLearn(true) }) }}><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" /></svg>Learn</button>
+          </div>
           {subTabs.map((id) => {
             const n = s.sources.find((x) => x.id === id)!
             return (
@@ -387,6 +392,9 @@ export function Home() {
               </div>
             )
           })}
+          <button type="button" className={`tab-new ${!learn && !open ? 'on' : ''}`} onClick={newChat} aria-label="New chat" title="New chat">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
+          </button>
         </div>
 
         {pairNotes ? (
@@ -504,10 +512,6 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" /></svg>
             </button>}
       </form>
-      <button type="button" className="jump-back start-learn" onClick={openLearnTab}>
-        <b>Learn {name}</b><span>Short levels and quizzes from your notes</span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-      </button>
       <div className="warn">{note && <b className="mic-error">{note} </b>}{micError && <b className="mic-error">{micError} </b>}{blobName} answers on a new board you can draw on.</div>
     </div>
   )

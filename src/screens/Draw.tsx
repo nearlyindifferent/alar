@@ -1,4 +1,5 @@
 import { useCallMotion } from '../anim/callMotion'
+import { move, still } from '../anim/startMotion'
 import { useAskPopup } from '../anim/askPopup'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -198,6 +199,10 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   // While drawing, the ask bar folds into a small pill with just the mic and the call button. Tapping the pill opens it.
   const [barOpen, setBarOpen] = useState(false)
   useEffect(() => { setBarOpen(false) }, [tool])
+  // The ask bar folds into a mic-and-call bubble while you draw, and springs back open when tapped
+  const askForm = useRef<HTMLFormElement>(null)
+  const askWidth = useRef(0)
+  const PILL_TOOLS = ['freedraw', 'eraser', 'rectangle', 'ellipse', 'arrow', 'line', 'diamond']
   // An empty board starts like an empty chat: the ask bar in the middle, and a click anywhere writes.
   // The moment there is anything on it (or Blob is asked), the bar glides down and it is a normal board.
   const [empty, setEmpty] = useState(false)
@@ -289,6 +294,18 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const callingRef = useRef(calling)
   callingRef.current = calling
   const dict = useDictation(setQ, setMicError) // the mic: words go in the box; nothing is sent on a pause
+  const pill = PILL_TOOLS.includes(tool) && !barOpen && !q.trim() && !busy && !calling && !dict.on && !clarify
+  useLayoutEffect(() => {
+    const form = askForm.current
+    if (!form) return
+    const from = askWidth.current, to = form.getBoundingClientRect().width
+    askWidth.current = to
+    if (!from || from === to || still()) return
+    const spring = 'cubic-bezier(0.2, 1.15, 0.3, 1)' // the bubble pop the board already uses
+    move(form, [{ width: from + 'px' }, { width: to + 'px' }], pill ? 460 : 520, 0, spring)
+    form.querySelectorAll('.board-mic, .voice-call').forEach((b, i) => move(b, [{ transform: 'scale(0.6)' }, { transform: 'none' }], 420, 40 + i * 60, spring))
+    if (!pill) form.querySelectorAll(':scope > :not(.board-mic):not(.voice-call)').forEach((el, i) => move(el, [{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'none' }], 300, 120 + i * 30))
+  }, [pill])
   const askBack = useAskPopup<HTMLDivElement>(!!clarify && !busy)
 
 
@@ -731,7 +748,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
             {locks.length > 0 && <button className="chip" onClick={() => void markQuiz()}>Mark my quiz</button>}
           </div>
         )}
-        <form className={`composer ${['freedraw', 'eraser', 'rectangle', 'ellipse', 'arrow', 'line', 'diamond'].includes(tool) && !barOpen && !q.trim() && !busy && !calling && !dict.on && !clarify ? 'is-pill' : ''}`}
+        <form ref={askForm} className={`composer ${pill ? 'is-pill' : ''}`}
           onPointerDownCapture={(e) => {
             if (!e.currentTarget.classList.contains('is-pill') || (e.target as Element).closest('.board-mic, .voice-call')) return
             e.preventDefault(); setBarOpen(true)
