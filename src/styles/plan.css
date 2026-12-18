@@ -178,7 +178,7 @@
 }
 @media (max-width: 700px) {
   .plan-btn { top: 19px; right: 12px; height: 38px; padding: 0 12px 0 9px; }
-  .ws .tabs { right: 96px; }
+  .home.ws .tabs { right: 96px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
