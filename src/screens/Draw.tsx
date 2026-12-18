@@ -301,7 +301,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const callingRef = useRef(calling)
   callingRef.current = calling
   const dict = useDictation(setQ, setMicError) // the mic: words go in the box; nothing is sent on a pause
-  const pill = PILL_TOOLS.includes(tool) && !barOpen && !q.trim() && !busy && !calling && !dict.on && !clarify
+  const pill = PILL_TOOLS.includes(tool) && !barOpen && !q.trim() && !busy && !calling && !dict.on
   useLayoutEffect(() => {
     const form = askForm.current
     if (!form) return
