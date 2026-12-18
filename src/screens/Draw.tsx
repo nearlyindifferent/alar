@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, getCommonBounds, newElementWith } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import '@excalidraw/excalidraw/index.css'
@@ -466,6 +467,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const [focus, setFocus] = useState<{ planned: number; studied: number; away: number } | null>(null)
   const [picking, setPicking] = useState(false)
   const [customising, setCustomising] = useState(false)
+  // Blob's seat goes in the title strip above the board (the board clips anything outside it)
+  const [head, setHead] = useState<HTMLElement | null>(null)
+  useEffect(() => { setHead(motion.layer.current?.closest('.note-board')?.querySelector<HTMLElement>('.note-head') ?? null) }, [motion.layer])
   const [ending, setEnding] = useState(false)
   const [focusNote, setFocusNote] = useState('')
   const focusRef = useRef(focus)
@@ -503,6 +507,12 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const left = focus ? Math.max(0, Math.ceil(focus.planned * 60 - focus.studied)) : 0
   const showStart = empty && !busy && !focus && !arriving
 
+  const seat = (
+    <button type="button" className="board-top-blob" onClick={() => setCustomising(true)} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
+      <span className="board-blob" ref={motion.home}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={64} compact expressive longQuestion={q.length >= 72} /></span>
+      <span className="board-top-name">{blobName}</span>
+    </button>
+  )
   return (
     <div className="draw" onPointerDownCapture={event => {
       // Native locks protect objects from editing. Also keep fresh strokes
@@ -561,10 +571,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
 
       <div className="board-ink" aria-hidden ref={motion.layer} />
       {/* Blob lives at the top of the board with his name; he flies out from here to write. Tap him to customise. */}
-      <button type="button" className="board-top-blob" onClick={() => setCustomising(true)} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
-        <span className="board-blob" ref={motion.home}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={64} compact expressive longQuestion={q.length >= 72} /></span>
-        <span className="board-top-name">{blobName}</span>
-      </button>
+      {head ? createPortal(seat, head) : seat}
       {customising && <BlobSettings onClose={() => setCustomising(false)} />}
       {locks.map(({ id, locked, x, y, compact }) => (
         <button type="button" className={compact ? 'quiz-lock compact' : 'quiz-lock'} key={id} style={{ left: x, top: y }} onClick={() => toggleQuiz(id)}>
@@ -657,8 +664,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       {focusNote && <div className="focus-note" role="status">{focusNote}</div>}
       {/* A call: Blob jumps out of his seat at the top and talks with you in the middle of the board. No captions:
           one word says what he is doing. While he draws he steps back up so the board is clear. */}
-      {calling && (
-        <div className={`call-stage ${busy || !empty ? 'is-drawing' : ''}`} aria-live="polite">
+      {calling && empty && !busy && (
+        <div className="call-stage" aria-live="polite">
           <LiquidBlob mood={call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking'} size={220} expressive />
           <p className="call-status">{call.state === 'connecting' ? `Calling ${blobName}...` : busy ? 'Drawing it on the board' : call.muted ? 'Mic off' : call.state === 'speaking' ? `${blobName} is talking` : 'Listening'}</p>
         </div>
@@ -671,11 +678,11 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
             <p>Ask {blobName}, or click anywhere on the board to write.</p>
           </div>
         )}
-        {!busy && !empty && !arriving && !study && (
+        {!busy && !empty && !arriving && !study && (picked > 0 || locks.length > 0) && (
           <div className="board-chips">
             {picked > 0
               ? <span className="board-hint">Asking about the {picked} thing{picked === 1 ? '' : 's'} you selected</span>
-              : ['Explain this board', 'Quiz me on this', 'Check my working'].map((c) => <button key={c} className="chip" onClick={() => void ask(c)}>{c}</button>)}
+              : null}
             {locks.length > 0 && <button className="chip" onClick={() => void markQuiz()}>Mark my quiz</button>}
           </div>
         )}

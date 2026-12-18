@@ -976,3 +976,12 @@ html[data-calm] .plus-menu, html[data-calm] .plus-menu > * { animation: none; }
 .at-item b { font-size: 14px; color: var(--accent); }
 .at-item span { font-size: 12px; font-weight: 500; color: var(--ink-2); }
 .plus-learn { color: var(--accent) !important; }
+
+/* Board zones never overlap (18 Dec 2026):
+   bottom-left = zoom and undo, bottom-centre = ask bar, bottom-right = hand and tools.
+   When the board is too narrow for all three on one line, the ask bar lifts above the zoom row. */
+@container (max-width: 1240px) { .draw .board-ask:not(.is-empty) { bottom: 66px; } }
+/* On a phone the ask bar stays at the bottom even on an empty board, so the tools never sit on it */
+@container (max-width: 730px) { .draw .board-ask.is-empty { transform: translateX(-50%); } }
+/* Excalidraw's own tips ("double-click to add text") would sit on our heading */
+.draw .HintViewer { display: none !important; }

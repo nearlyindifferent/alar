@@ -111,7 +111,7 @@
 .board-top-blob:hover { transform: translateY(-2px); }
 .board-top-blob .board-blob { pointer-events: none; }
 .board-top-name { font-size: 13px; font-weight: 600; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; }
-html[data-call] .board-top-blob { visibility: hidden; } /* during a call Blob is the big one; his seat keeps its place for flights */
+.note-board:has(.call-stage) .board-top-blob { visibility: hidden; } /* while the big call Blob is out, his seat is empty */
 
 /* Blob is not sure what it read: a question card with tap-to-answer readings, just above the ask bar */
 .board-clarify { position: absolute; left: 50%; bottom: calc(100% + 14px); translate: -50% 0; width: min(560px, calc(100% - 24px)); padding: 14px 16px; border-radius: 20px; background: var(--paper); border: 1px solid var(--line); z-index: 8; animation: plus-menu-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -130,3 +130,24 @@ html[data-call] .board-top-blob { visibility: hidden; } /* during a call Blob is
 @media (max-width: 700px) { .call-stage { top: 16%; } .call-stage svg { width: 160px; height: auto; } }
 @media (prefers-reduced-motion: reduce) { .call-stage { animation: none; transition: none; } }
 html[data-calm] .call-stage { animation: none; transition: none; }
+
+/* Blob's seat lives in the strip above the board (beside the title), never over the writing */
+.board-top-blob { top: auto; bottom: calc(100% + 6px); left: auto; right: 22px; translate: none; flex-direction: row; gap: 8px; padding: 4px 6px; }
+.board-top-blob .board-top-name { order: -1; }
+.call-stage.is-drawing { top: -86px; transform: scale(0.3); transform-origin: top right; left: auto; right: 22px; translate: none; }
+
+/* Phones: the hand and tools sit at the top right of the board, the pen panel opens under them, so nothing covers the ask bar or the heading */
+@container (max-width: 730px) {
+  .draw .toolbox { top: 12px; bottom: auto; right: 10px; flex-direction: column-reverse; }
+  .draw .hand-btn { top: 18px; bottom: auto; right: 74px; }
+  .draw .ink { top: 80px; bottom: auto; right: 10px; }
+  .board-top-blob { right: 12px; bottom: calc(100% + 4px); }
+  .board-top-blob .board-top-name { display: none; }
+}
+
+/* Final seat: in the title strip, on the right, vertically centred; the title keeps clear of it */
+.note-head { position: relative; padding-right: 170px; }
+.note-head .board-top-blob { position: absolute; top: 50%; bottom: auto; right: 24px; left: auto; translate: 0 -50%; flex-direction: row; gap: 8px; }
+.note-head .board-top-blob:hover { transform: none; translate: 0 calc(-50% - 2px); }
+@container (max-width: 730px) { .draw .ink { right: 74px; } }
+@media (max-width: 700px) { .note-head { padding-right: 76px; } .note-head .board-top-blob { right: 12px; } .note-head .board-top-name { display: none; } }

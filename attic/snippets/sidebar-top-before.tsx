@@ -83,3 +83,6 @@
           <path d="M9 18l6-6-6-6" />
         </svg>
       </button>
+
+// Removed 18 Dec 2026: the three suggestion chips above the board ask bar (the @ menu replaces them; they collided with the tools on iPad and phone).
+              : ['Explain this board', 'Quiz me on this', 'Check my working'].map((c) => <button key={c} className="chip" onClick={() => void ask(c)}>{c}</button>)}
