@@ -805,7 +805,7 @@ export function Profile() {
   const rating = typeof s.rating === 'number' && Number.isFinite(s.rating) ? s.rating : DEFAULT_RATING
   const overall = overallFromRating(rating)
   const tier = cardTier(overall)
-  const isSpecial = tier === 'special'
+  const isSpecial = false // Special keeps its colours but sits like every other card (Areeb: the breakout covered the card)
   const stats = profileStats(s)
   const fresh = !hasPlayed(s) // nothing done yet: dashes, not a fake 50
   const { cardRef, particleRefs, haloRefs, onPointerMove, onPointerLeave } = useSpecialStage(isSpecial, tierUpSeq)
@@ -847,7 +847,7 @@ export function Profile() {
         <div className="player-card-scene" data-tier={tier}>
           <section
             ref={cardRef}
-            className={`player-card tier-${tier} ${tierUp ? 'tier-up' : ''}`}
+            className={`player-card tier-${tier === 'special' ? 'top' : tier} ${tierUp ? 'tier-up' : ''}`}
             aria-label={`${blobName} player card, overall ${overall}, ${tierLabel(tier)} tier`}
             onPointerMove={isSpecial ? onPointerMove : undefined}
             onPointerLeave={isSpecial ? onPointerLeave : undefined}

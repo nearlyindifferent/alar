@@ -16,12 +16,6 @@
   --print: #e0ff56;
   --strip: var(--print);
   --digits: var(--field);
-  gap: clamp(56px, 7.5%, 78px);
-  padding-top: 30px;
-}
-
-.profile .profile-hero[data-tier="special"]:has([data-headwear=true]) {
-  padding-top: 40px;
 }
 
 .profile-sheet .profile-hero :is(.player-card-scene, .player-card, .player-card-art) {
@@ -307,13 +301,7 @@
 
 @media (max-width: 940px) {
   .profile .profile-hero { grid-template-columns: minmax(0, 400px); justify-content: center; gap: 24px; }
-  .profile .profile-hero[data-tier="special"] {
-    padding-top: 30px;
-    gap: 24px;
-  }
-  .profile .profile-hero[data-tier="special"] .player-card-scene {
-    padding-inline: 28px;
-  }
+
   .tier-special .player-card-art svg {
     width: 134%;
     left: 50%;

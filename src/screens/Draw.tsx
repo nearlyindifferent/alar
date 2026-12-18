@@ -13,7 +13,7 @@ import { FlashCards } from '../anim/FlashCards'
 import { useBoardMotion } from '../anim/boardMotion'
 import { useJobMotion } from '../anim/jobMotion'
 import { nameBoard } from '../anim/nameBoard'
-import { BLOB_INK, boardLook, fit, handFont, plainMaths, YOU_INK } from '../anim/boardHand'
+import { BLOB_INK, boardLook, fit, handFont, isPaper, PAPER_GAP, plainMaths, YOU_INK } from '../anim/boardHand'
 import { convertToExcalidrawElements } from '../anim/boardConvert'
 import { currentQuiz, markElements, markingRequest, quizButtons, quizElements, quizzesOn, readMarks } from '../anim/boardQuiz'
 import '../anim/board.css'
@@ -171,7 +171,7 @@ type Props = { note: Source; subjectName: string; firstAsk?: string; firstSpoken
 export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFocus, firstCall, onFirstAskDone }: Props) {
   const blobName = useAlar((s) => s.settings.blobName)
   // Wait for the hand font before the first scene is measured, or the first lines are cut off.
-  const [initial] = useState(() => handFont(note.scene ?? plainMaths(note.text)).then(() => ({ elements: fit((note.scene ? JSON.parse(note.scene) : seed(note.text)) as ReturnType<typeof seed>), appState: { viewBackgroundColor: '#ffffff', currentItemFontFamily: boardLook().family as never, currentItemRoughness: boardLook().roughness as never }, scrollToContent: true,
+  const [initial] = useState(() => handFont(note.scene ?? plainMaths(note.text)).then(() => ({ elements: fit((note.scene ? JSON.parse(note.scene) : seed(note.text)) as ReturnType<typeof seed>), appState: { viewBackgroundColor: isPaper() ? 'transparent' : '#ffffff', currentItemFontFamily: boardLook().family as never, currentItemRoughness: boardLook().roughness as never }, scrollToContent: true,
     files: Object.fromEntries(Object.entries(note.files ?? {}).map(([id, dataURL]) => [id, { id, dataURL, mimeType: 'image/jpeg', created: 0 }])) as never })))
   const last = useRef(note.scene ?? '')
   const timer = useRef(0)
@@ -249,6 +249,23 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   // Read aloud is settings.voice, the same switch as Voice in Customise Blob.
   const voice = useAlar((s) => s.settings.voice)
   const dark = useAlar((s) => !!s.settings.dark)
+  // Paper board: the page sits under a see-through canvas and moves with the board, so Blob's lines stay on its ruling.
+  const paper = useAlar((s) => s.settings.boardStyle === 'paper')
+  const sheet = useRef<HTMLDivElement>(null)
+  const placePaper = (x: number, y: number, zoom: number) => {
+    const el = sheet.current
+    if (!el) return
+    el.style.setProperty('--paper-zoom', String(zoom))
+    el.style.setProperty('--paper-x', `${x * zoom}px`)
+    el.style.setProperty('--paper-y', `${y * zoom}px`)
+  }
+  useEffect(() => {
+    const a = api.current
+    if (!a) return
+    a.updateScene({ appState: { viewBackgroundColor: paper ? 'transparent' : '#ffffff' } })
+    const { scrollX, scrollY, zoom } = a.getAppState()
+    placePaper(scrollX, scrollY, zoom.value)
+  }, [paper])
   const setVoice = (v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } }))
   const [offline, setOffline] = useState(false)
   const [study, setStudy] = useState<Extract<Card, { kind: 'flashcards' }> | null>(null)
@@ -611,7 +628,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     </button>
   )
   return (
-    <div className="draw" onPointerDownCapture={event => {
+    <div className="draw" data-paper={paper || undefined} style={{ ['--paper-gap' as string]: `${PAPER_GAP}px` }} onPointerDownCapture={event => {
       if (event.target instanceof HTMLCanvasElement && event.button === 0) {
         setStroking(true)
         const done = () => { setStroking(false); removeEventListener('pointerup', done); removeEventListener('pointercancel', done) }
@@ -628,10 +645,12 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       if (a.getSceneElements().some(e => e.locked && e.customData?.quizId && e.type === 'text' &&
         x >= e.x && x <= e.x + e.width && y >= e.y && y <= e.y + e.height)) event.stopPropagation()
     }}>
+      {paper && <div className="board-paper" ref={sheet} aria-hidden />}
       <Excalidraw
         excalidrawAPI={(x) => {
           api.current = x
           void refit(x)
+          requestAnimationFrame(() => { const { scrollX, scrollY, zoom } = x.getAppState(); placePaper(scrollX, scrollY, zoom.value) })
           if (firstAsk && !asked.current) {
             asked.current = true
             setTimeout(() => { setArriving(false); void ask(firstAsk, firstSpoken); onFirstAskDone?.() }, 300)
@@ -639,6 +658,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         }}
         initialData={initial}
         theme={dark ? 'dark' : 'light'}
+        onScrollChange={(x, y, zoom) => placePaper(x, y, zoom.value)}
         UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false }, tools: { image: false } }}
         onChange={(elements, appState, files) => {
           if (appState.isLoading) return
