@@ -2,20 +2,18 @@ import { useLayoutEffect, useRef } from 'react'
 import type { Subject } from '../lib/types'
 import { accent } from '../lib/theme'
 import { centre } from './motion'
-import { still } from './startMotion'
 import { shapeOf, SubjectShape } from '../components/SubjectShape'
 import '../styles/homeShapes.css'
 
-// Preferred centres, not guaranteed slots. Keep the rhythm when a row fills up
-// by dropping the occupied spots instead of squeezing them into the next gap.
-// Curated spots around the edge of the page (like a frame), not in the middle of the content. A spot that would touch
+// Curated spots on the right of the page only (the left is for reading), never on the content. A spot that would touch
 // anything is skipped, so a busy page simply shows fewer.
 const desktop = [
   [.90, .21, 70, 6], [.71, .10, 50, -8], [.955, .45, 46, 0], [.86, .64, 76, -5],
-  [.62, .89, 54, 8], [.42, .95, 62, 0], [.045, .72, 44, 0], [.79, .39, 40, 10],
+  [.62, .89, 54, 8], [.79, .39, 40, 10], [.68, .62, 44, 0],
 ]
-// Blob's friends: each subject's own shape (components/SubjectShape.tsx) in its colour, floating. Like Blob, no shading:
-// they feel 3D only because they move. The round ones wobble like liquid and every one squashes a little as it floats.
+// Blob's friends: each subject's own shape (components/SubjectShape.tsx) in its colour. Like Blob, no shading: they feel
+// 3D only because they move. Each has its own move (data-move, homeShapes.css): circling, a figure of eight, bobbing,
+// swinging, hopping, drifting, squashing and stretching as it goes. They do not follow the pointer.
 const FRIENDS = 8
 
 function place(layer: HTMLElement) {
@@ -31,10 +29,9 @@ function place(layer: HTMLElement) {
   const grid = page.querySelector('.subjects-grid')!.getBoundingClientRect()
   const last = (grid.bottom - bounds.y) / bounds.height
   const slots = small ? [
-    [.84, (centre(avoid[0]).y - bounds.y) / bounds.height, 38, 8],
+    [.84, (centre(avoid[0]).y - bounds.y) / bounds.height, 30, 8],
     [.63, last - 30 * unit / bounds.height, 30, 0],
     [.86, last - 63 * unit / bounds.height, 36, -8],
-    [.23, .9, 32, 0],
   ] : desktop
   for (const el of page.querySelectorAll('.jump-back, .subjects-grid > *, .widgets-bar, .widget-card, .widgets-none, .subject-tile[inert]')) {
     avoid.push(el.getBoundingClientRect())
@@ -54,12 +51,14 @@ function place(layer: HTMLElement) {
     const [u, v, size, angle] = slots[i]
     const x = u * bounds.width, y = v * bounds.height
     // Include the diagonal of a rotated square, drift, lean and pointer depth.
-    const pad = (size * .68 + (small ? 16 : 26)) * unit
+    const pad = (size * .68 + (small ? 16 : 38)) * unit
     if (Math.min(x, y, bounds.width - x, bounds.height - y) < pad) continue
     if (avoid.some(r => bounds.x + x > r.left - pad && bounds.x + x < r.right + pad &&
       bounds.y + y > r.top - pad && bounds.y + y < r.bottom + pad)) continue
     if (placed.some(p => Math.hypot(p.x - x, p.y - y) < (small ? 74 : 170) * unit)) continue
     placed.push({ x, y })
+    // Moves go by what is shown, so no two friends on screen move alike. Phones get the calm ones that stay put.
+    dot.dataset.move = String(small ? [2, 3, 2][placed.length - 1] : placed.length - 1)
     Object.assign(dot.style, {
       left: x / unit - size / 2 + 'px', top: y / unit - size / 2 + 'px',
       width: size + 'px', height: size + 'px', rotate: angle + 'deg',
@@ -89,50 +88,14 @@ export function HomeShapes({ subjects }: { subjects: Subject[] }) {
     changes.observe(page.querySelector('.subjects-grid')!, { childList: true })
     changes.observe(page.querySelector('.widgets')!, { childList: true, subtree: true })
 
-    let hovered: HTMLElement | null = null
-    function follow(e?: PointerEvent) {
-      if (e?.pointerType === 'touch' || still()) return
-      const card = e && e.target instanceof Element ? e.target.closest('.subject-tile')?.querySelector<HTMLElement>('[data-subject]:not([inert])') ?? null : null
-      const target = card && card !== hovered && centre(card.getBoundingClientRect())
-      for (const dot of layer.querySelectorAll<HTMLElement>('[data-owner]:not([hidden])')) {
-        const depth = parseFloat(dot.style.width) / 18
-        dot.style.translate = e ? `${(2 * e.clientX / innerWidth - 1) * depth}px ${(2 * e.clientY / innerHeight - 1) * depth}px` : 'none'
-        // Each friend turns a little toward the pointer (or toward its own subject card when that is hovered).
-        const me = centre(dot.getBoundingClientRect())
-        const look = card && card.dataset.subject === dot.dataset.owner ? centre(card.getBoundingClientRect()) : e ? { x: e.clientX, y: e.clientY } : me
-        const dx = look.x - me.x, dy = look.y - me.y, far = Math.max(1, Math.hypot(dx, dy))
-        const reach = Math.min(1, far / 260)
-        const gx = (dx / far) * reach, gy = (dy / far) * reach
-        dot.style.setProperty('--gx', gx.toFixed(3))
-        dot.style.setProperty('--gy', gy.toFixed(3))
-        dot.style.setProperty('--turn', Math.abs(gx).toFixed(3))
-        if (card === hovered) continue
-        let lean = 'none'
-        if (target && !dot.hidden && card.dataset.subject === dot.dataset.owner) {
-          const from = centre(dot.getBoundingClientRect())
-          const dx = target.x - from.x, dy = target.y - from.y
-          const pull = 7 / Math.max(1, Math.hypot(dx, dy))
-          lean = `translate(${dx * pull}px, ${dy * pull}px) rotate(${Math.sign(dx) * 6}deg)`
-        }
-        dot.style.transform = lean
-      }
-      hovered = card
-    }
-    const reset = () => follow()
     const pause = () => document.documentElement.style.setProperty('--shape-play', document.hidden ? 'paused' : 'running')
     pause()
     document.addEventListener('visibilitychange', pause)
-    page.addEventListener('pointermove', follow)
-    page.addEventListener('pointerover', follow)
-    page.addEventListener('pointerleave', reset)
     return () => {
       resize.disconnect()
       changes.disconnect()
       document.removeEventListener('visibilitychange', pause)
       document.documentElement.style.removeProperty('--shape-play')
-      page.removeEventListener('pointermove', follow)
-      page.removeEventListener('pointerover', follow)
-      page.removeEventListener('pointerleave', reset)
     }
   }, [])
 
@@ -141,10 +104,8 @@ export function HomeShapes({ subjects }: { subjects: Subject[] }) {
       {subjects.length > 0 && Array.from({ length: FRIENDS }, (_, i) => {
         const sub = subjects[i % subjects.length]
         return (
-          <span key={i} data-owner={sub.id} style={{ color: accent(sub.color), animationDelay: 160 + i * 65 + 'ms' }}>
-            <svg viewBox="0 0 60 60" style={{ animationDuration: 9 + i + 's', animationDelay: -i * 2.7 + 's' }}>
-              <g className="friend-body" style={{ animationDuration: 6 + (i % 3) * 1.7 + 's', animationDelay: -i * 1.3 + 's' }}><SubjectShape shape={shapeOf(sub, subjects)} wobble /></g>
-            </svg>
+          <span key={i} data-owner={sub.id} style={{ color: accent(sub.color), ['--i' as string]: i }}>
+            <svg viewBox="0 0 60 60"><g className="friend-body"><SubjectShape shape={shapeOf(sub, subjects)} wobble /></g></svg>
           </span>
         )
       })}

@@ -1149,7 +1149,7 @@ const BOARD_STYLE_CHOICES = [
   ['paper', 'Paper', 'Pencil on a lined page, like your exercise book.'],
 ] as const
 function BoardWriting() {
-  const style = useAlar((s) => s.settings.boardStyle ?? 'paper')
+  const style = useAlar((s) => s.settings.boardStyle ?? 'sketch')
   const name = useAlar((s) => s.settings.blobName) || 'Blob'
   function choose(tile: HTMLButtonElement, value: typeof style) {
     cue('pick')

@@ -3,10 +3,16 @@ import { freeShape } from '../components/SubjectShape'
 import type { AppState, ChapterLook, Source, Subject, ThemeName } from './types'
 
 /** Students make their own subjects, chapters and notes. */
-export function addSubject(name: string, color: ThemeName): string {
+export function addSubject(name: string, color: ThemeName, shape?: string): string {
   const sub: Subject = { id: uid(), name: name.trim() || 'New subject', color, mode: 'notes', chapters: [] }
-  setState((s) => ({ ...s, subjects: [...s.subjects, { ...sub, shape: freeShape(s.subjects) }] }))
+  setState((s) => ({ ...s, subjects: [...s.subjects, { ...sub, shape: shape ?? freeShape(s.subjects) }] }))
   return sub.id
+}
+
+/** Change a subject's name, colour or shape (the pen on its card). An empty name keeps the old one. */
+export function updateSubject(id: string, patch: Partial<Pick<Subject, 'name' | 'color' | 'shape'>>) {
+  const name = patch.name?.trim()
+  setState((s) => ({ ...s, subjects: s.subjects.map((x) => (x.id === id ? { ...x, ...patch, name: name || x.name } : x)) }))
 }
 
 export function addChapter(subjectId: string, name: string) {

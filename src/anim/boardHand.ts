@@ -1,10 +1,10 @@
 import { getState } from '../lib/store'
 
-// How the board writes: Paper (default), Clean or Sketch. Profile, Settings, Board style; or ask Blob ("use the paper style").
+// How the board writes: Sketch (default), Clean or Paper. Profile, Settings, Board style; or ask Blob ("use the paper style").
 // Clean: neat lines and a modern font (Nunito). Sketch: the original hand-drawn lines and handwriting (Excalifont).
 // Paper: a lined page, and Blob writes in pencil (graphite handwriting with the grain of the paper).
 export const BOARD_STYLES = { clean: { family: 6, roughness: 0 }, sketch: { family: 5, roughness: 1 }, paper: { family: 5, roughness: 1 } } as const
-export const isPaper = () => (getState().settings.boardStyle ?? 'paper') === 'paper'
+export const isPaper = () => getState().settings.boardStyle === 'paper'
 /** Graphite: Blob's blue ink becomes pencil on the paper board. */
 export const PENCIL = '#3a3d42'
 /** The ruled line spacing of the paper board, in board units: one line of Blob's writing (20px text). */
@@ -12,7 +12,7 @@ export const PAPER_GAP = 25
 const FAMILY_CSS: Record<number, string> = { 1: 'Virgil', 2: 'Helvetica', 3: 'Cascadia', 5: 'Excalifont, Xiaolai', 6: 'Nunito', 7: 'Lilita One', 8: 'Comic Shanns', 9: 'Liberation Sans' }
 export function boardLook() {
   const s = getState().settings
-  return BOARD_STYLES[s.boardStyle ?? 'paper'] ?? BOARD_STYLES.paper
+  return BOARD_STYLES[s.boardStyle ?? 'sketch'] ?? BOARD_STYLES.sketch
 }
 
 // Maths as real maths, not code: x^2 -> x², x^(n+1) -> xⁿ⁺¹, sqrt(x) -> √(x), 3/4 -> ³⁄₄, LaTeX removed.

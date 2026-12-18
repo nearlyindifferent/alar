@@ -253,7 +253,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const voice = useAlar((s) => s.settings.voice)
   const dark = useAlar((s) => !!s.settings.dark)
   // Paper board: the page sits under a see-through canvas and moves with the board, so Blob's lines stay on its ruling.
-  const paper = useAlar((s) => (s.settings.boardStyle ?? 'paper') === 'paper')
+  const paper = useAlar((s) => s.settings.boardStyle === 'paper')
   const sheet = useRef<HTMLDivElement>(null)
   const placePaper = (x: number, y: number, zoom: number) => {
     const el = sheet.current

@@ -4,29 +4,66 @@
   overflow: clip;
   pointer-events: none;
 }
+/* Blob's friends move on their own, each in its own pattern, and squash and stretch as they go. Flat, 3D only from
+   motion. Three layers: the span slides side to side, the svg rises and falls (and tilts), the body deforms. Two
+   back-and-forth waves at different speeds or a quarter apart draw the pattern: a circle, a figure of eight, an arc. */
 .home-shapes > span {
+  --ax: 10px; --ay: 8px; --tx: 3.2s; --ty: 3.2s; --py: 0s; --tilt: 5deg; --tt: 6s; --pt: -.7s; --sq: .04;
+  --at: calc(var(--i, 0) * -1.3s);
   position: absolute;
-  animation: shape-pop 530ms cubic-bezier(.2, 1.15, .3, 1) backwards;
-  transition: translate 500ms cubic-bezier(.22,.68,.28,1), transform 480ms cubic-bezier(.2, 1.15, .3, 1);
+  animation: shape-pop 530ms cubic-bezier(.2, 1.15, .3, 1) calc(160ms + var(--i, 0) * 65ms) backwards,
+    friend-x var(--tx) ease-in-out var(--at) infinite alternate;
 }
-.home-shapes svg {
+.home-shapes > span > svg {
   display: block;
   width: 100%;
   overflow: visible;
   fill: currentColor;
+  animation: friend-y var(--ty) ease-in-out calc(var(--at) + var(--py)) infinite alternate,
+    friend-tilt var(--tt) ease-in-out calc(var(--at) + var(--pt)) infinite alternate;
 }
-/* Blob's friends turn toward you: the body shifts and narrows a touch. Flat, 3D only from motion. */
 .home-shapes .friend-body {
   transform-box: view-box;
   transform-origin: 30px 30px;
-  transform: translateX(calc(var(--gx, 0) * 1.6px)) scaleX(calc(1 - var(--turn, 0) * .06));
-  transition: transform 520ms cubic-bezier(.2, 1.15, .3, 1);
+  animation: friend-squash var(--ty) ease-in-out calc(var(--at) + var(--py)) infinite alternate;
+}
+.home-shapes > span, .home-shapes > span > svg, .home-shapes .friend-body { animation-play-state: var(--shape-play, running); }
+/* circle: the two waves a quarter apart */
+.home-shapes [data-move='0'] { --ax: 11px; --ay: 9px; --tx: 3.4s; --ty: 3.4s; --py: -1.7s; }
+/* figure of eight: up and down twice as fast as side to side */
+.home-shapes [data-move='1'] { --ax: 16px; --ay: 7px; --tx: 4.2s; --ty: 2.1s; --py: -1.05s; --tilt: 7deg; --tt: 4.2s; --pt: 0s; }
+/* bob: mostly up and down, like breathing, with a bigger squash */
+.home-shapes [data-move='2'] { --ax: 3px; --ay: 13px; --tx: 5s; --ty: 2.3s; --sq: .075; }
+/* swing: hangs from a point above and swings like a pendulum */
+.home-shapes [data-move='3'] { --ax: 0px; --ay: 0px; --tilt: 14deg; --tt: 1.7s; --pt: 0s; --ty: 1.7s; }
+.home-shapes [data-move='3'] > svg { transform-origin: 50% -90%; }
+/* hop: crouches, jumps, stretches on the way up and squashes when it lands */
+.home-shapes [data-move='4'] { --ax: 0px; }
+.home-shapes [data-move='4'] > svg { animation: friend-hop 2.6s linear calc(var(--i, 0) * -.5s) infinite; }
+.home-shapes [data-move='4'] .friend-body { transform-origin: 30px 58px; animation: friend-land 2.6s linear calc(var(--i, 0) * -.5s) infinite; }
+/* drift: slow and wide, the waves at uneven speeds so the path never quite repeats */
+.home-shapes [data-move='5'] { --ax: 20px; --ay: 12px; --tx: 7s; --ty: 4.6s; --tilt: 9deg; --tt: 5.5s; }
+@keyframes friend-x { from { translate: calc(var(--ax) * -1) 0; } to { translate: var(--ax) 0; } }
+@keyframes friend-y { from { translate: 0 calc(var(--ay) * -1); } to { translate: 0 var(--ay); } }
+@keyframes friend-tilt { from { rotate: calc(var(--tilt) * -1); } to { rotate: var(--tilt); } }
+@keyframes friend-squash { from { scale: calc(1 - var(--sq)) calc(1 + var(--sq)); } to { scale: calc(1 + var(--sq)) calc(1 - var(--sq)); } }
+@keyframes friend-hop {
+  0%, 12% { translate: 0 0; animation-timing-function: cubic-bezier(.25, .8, .4, 1); }
+  42% { translate: 0 -24px; animation-timing-function: cubic-bezier(.6, 0, .75, .25); }
+  66%, 100% { translate: 0 0; }
+}
+@keyframes friend-land {
+  0% { scale: 1 1; animation-timing-function: ease-in; }
+  10% { scale: 1.1 .88; animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
+  20% { scale: .9 1.12; animation-timing-function: ease-in-out; }
+  42% { scale: 1 1; }
+  60% { scale: .95 1.06; animation-timing-function: ease-out; }
+  67% { scale: 1.14 .84; animation-timing-function: cubic-bezier(.2, 1.3, .4, 1); }
+  80%, 100% { scale: 1 1; }
 }
 /* The round friends wobble like liquid, the way Blob's body does */
 .home-shapes .friend-wobble {
-  animation: friend-wobble 7s ease-in-out infinite;
-  animation-duration: inherit;
-  animation-delay: inherit;
+  animation: friend-wobble calc(6s + var(--i, 0) * .7s) ease-in-out calc(var(--i, 0) * -1.1s) infinite;
   animation-play-state: var(--shape-play, running);
 }
 @keyframes friend-wobble {
@@ -87,26 +124,19 @@
   50% { transform: translate(2px, -4px) rotate(5deg) scale(1, 1); }
   75% { transform: translate(0, -1px) rotate(1deg) scale(.97, 1.03); }
 }
-.home-shapes svg, .empty-shapes::before, .empty-shapes::after, .empty-shapes i {
+.empty-shapes::before, .empty-shapes::after, .empty-shapes i {
   animation: shape-drift 10s ease-in-out infinite;
   animation-play-state: var(--shape-play, running);
 }
 .empty-shapes i { animation-duration: 8s; animation-delay: -3s; }
 .empty-shapes::after { animation-duration: 13s; animation-delay: -6s; }
-.home-shapes > span { animation-play-state: var(--shape-play, running); }
 [inert] .home-shapes, [inert] .empty-shapes { --shape-play: paused; }
 .subjects:has(.widgets-picker) .home-shapes, .widgets-dragging .home-shapes { visibility: hidden; }
 html[data-calm] .home-shapes { display: none; }
 html[data-calm] .empty-shapes::before, html[data-calm] .empty-shapes::after, html[data-calm] .empty-shapes i { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .home-shapes > span, .home-shapes svg, .empty-shapes::before, .empty-shapes::after, .empty-shapes i {
-    animation: none;
-    transition: none;
-    transform: none !important;
-  }
-  .home-shapes > span { translate: none !important; }
-  .home-shapes .friend-wobble { animation: none; }
-  .home-shapes .friend-body { transition: none; }
+  .home-shapes > span, .home-shapes > span > svg, .home-shapes .friend-body, .home-shapes .friend-wobble,
+  .empty-shapes::before, .empty-shapes::after, .empty-shapes i { animation: none !important; }
 }
 
 .subject-tile { position: relative; min-width: 0; }
@@ -118,7 +148,7 @@ html[data-calm] .empty-shapes::before, html[data-calm] .empty-shapes::after, htm
 .subject-tile .subject-card[inert] { visibility: hidden; }
 .subjects-grid .subject-card:hover { transform: none; }
 html[data-dark] .subject-tile .subject-card:hover { background: var(--subj); }
-.subject-remove, .subject-confirm button {
+.subject-edit, .subject-confirm button {
   border: none;
   border-radius: 999px;
   font: inherit;
@@ -126,7 +156,7 @@ html[data-dark] .subject-tile .subject-card:hover { background: var(--subj); }
   background: #fff;
   color: var(--subj);
 }
-.subject-remove {
+.subject-edit {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -138,9 +168,9 @@ html[data-dark] .subject-tile .subject-card:hover { background: var(--subj); }
   place-items: center;
   transition: opacity 160ms cubic-bezier(.22,.68,.28,1);
 }
-.subject-remove:is(:hover, :focus-visible) { background: white; color: var(--subj); }
+.subject-edit:is(:hover, :focus-visible) { background: white; color: var(--subj); }
 @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-  .subject-tile:not(:hover, :focus-within) .subject-remove { opacity: 0; pointer-events: none; }
+  .subject-tile:not(:hover, :focus-within) .subject-edit { opacity: 0; pointer-events: none; }
 }
 .subject-confirm {
   position: absolute;
@@ -160,7 +190,7 @@ html[data-dark] .subject-tile .subject-card:hover { background: var(--subj); }
 .subject-confirm > div { display: flex; justify-content: space-between; gap: 4px; }
 .subject-confirm button { padding: 9px 12px; font-size: 14px; font-weight: 600; }
 .subject-confirm button:first-child { background: transparent; color: white; }
-.subject-confirm button:focus-visible, .subject-remove:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.subject-confirm button:focus-visible, .subject-edit:focus-visible { outline: 2px solid white; outline-offset: 2px; }
 .sb-undo.subject-undo {
   position: absolute;
   bottom: 24px;
@@ -182,3 +212,36 @@ html[data-dark] .subject-tile .subject-card:hover { background: var(--subj); }
 /* A subject's shape as its icon: white on its own card, like the folder it replaced */
 .subject-icon .subject-shape { display: block; width: 46px; height: 46px; margin: 2px 0 0 2px; color: #fff; }
 .ws-subj .subject-shape { width: 26px; height: 26px; flex: none; }
+
+/* Changing a subject (the pen on its card) or making one: pick its shape like its colour */
+.subj-shapes { display: flex; flex-wrap: wrap; gap: 4px; }
+.subj-shapes button {
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #fff;
+  opacity: .62;
+  cursor: pointer;
+  transition: opacity 160ms cubic-bezier(.22,.68,.28,1), background 160ms cubic-bezier(.22,.68,.28,1);
+}
+.subj-shapes button:hover { opacity: 1; }
+.subj-shapes button.on { opacity: 1; background: rgb(255 255 255 / .24); }
+.subj-shapes button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.subj-shapes .subject-shape { display: block; width: 100%; height: 100%; }
+.subj-new-actions .subj-delete { margin-right: auto; background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .55); }
+
+/* Cards fill the row like the widgets under them: a full row reaches the same right edge, and a short list keeps
+   cards a sensible size instead of stretching them. */
+/* An open form is taller; the other cards keep their own height */
+.subjects .subjects-grid { align-items: start; }
+.subjects .subjects-grid:has(> :nth-child(4)) { grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); }
+@media (max-width: 700px) {
+  .subjects .subjects-grid { grid-template-columns: 1fr 1fr; }
+  .subjects .subjects-grid .subject-make { grid-column: 1 / -1; }
+  /* New subject alone on its row: a slim full-width button, not a half-empty row */
+  .subjects .subjects-grid > .subject-add:nth-child(odd) { grid-column: 1 / -1; min-height: 64px; flex-direction: row; gap: 10px; aspect-ratio: auto; }
+  .subjects .subjects-grid > .subject-add:nth-child(odd) .subject-plus { font-size: 24px; }
+}

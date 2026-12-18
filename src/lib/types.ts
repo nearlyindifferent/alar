@@ -115,7 +115,7 @@ export interface Settings {
   a11y?: { large?: boolean; small?: boolean; contrast?: boolean; calm?: boolean } // Profile, More options: large text, high contrast, reduce motion; small text only by asking Blob
   dark?: boolean
   card?: CardStyle
-  boardStyle?: 'clean' | 'sketch' | 'paper' // how Blob writes on boards: paper (pencil handwriting on a lined page; the default), clean (modern font, neat lines) or sketch (handwriting, hand-drawn lines)
+  boardStyle?: 'clean' | 'sketch' | 'paper' // how Blob writes on boards: sketch (the original handwriting and hand-drawn lines on a white board; the default), clean (modern font, neat lines) or paper (pencil on a white lined page)
   thinking?: 'classic' | 'rings' | 'orbit' | 'sparks' | 'comet' | 'blackhole' // how Blob looks while he thinks (Customise, Thinking) // player card look; missing means the tier colour
 }
 

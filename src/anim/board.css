@@ -184,7 +184,7 @@ html[data-calm] .draw .scroll-back-to-content { animation: none; }
 /* The paper board (settings.boardStyle 'paper'): a warm lined page with a fine grain, glued to the board's scroll and
    zoom by --paper-x/y/zoom (Draw.tsx placePaper). Blob writes in pencil grey on it (boardConvert). */
 .draw[data-paper] {
-  --paper-tone: #fbf9f3;
+  --paper-tone: #fff;
   --paper-rule: rgb(70 110 180 / 0.17);
   --paper-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .32 0 0 0 0 .27 0 0 0 0 .2 0 0 0 .11 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   background: var(--paper-tone);
@@ -204,7 +204,7 @@ html[data-calm] .draw .scroll-back-to-content { animation: none; }
 }
 /* The cover that hides Blob's finished ink while he writes it: the same page, in scene units (its parent is scaled). */
 .board-paper-cover {
-  background-color: var(--paper-tone, #fbf9f3);
+  background-color: var(--paper-tone, #fff);
   background-image: var(--paper-grain), linear-gradient(to bottom, transparent calc(100% - 1px), var(--paper-rule) calc(100% - 1px));
   background-size: 180px 180px, 100% var(--paper-gap, 25px);
 }
