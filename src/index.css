@@ -1033,7 +1033,7 @@ html[data-dark] .tabs .tab-new.on { background: var(--paper-2); }
 /* Profile, Settings: Board style. Two rounded tiles, the picked one outlined and filled in the accent. */
 .board-writing { display: grid; gap: 8px; margin-top: 10px; padding: 16px 18px; border-radius: 18px; background: var(--paper-2); }
 .board-writing > small { color: var(--ink-2); font-size: 13px; margin-top: -4px; }
-.board-writing-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.board-writing-row { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 .board-writing-row button { display: grid; gap: 2px; text-align: left; border: 1.5px solid var(--line); border-radius: 16px; padding: 12px 14px; background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
 .board-writing-row button b { font-size: 15px; font-weight: 600; }
 .board-writing-row button small { font-size: 13px; color: var(--ink-2); }

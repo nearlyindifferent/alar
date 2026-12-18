@@ -16,13 +16,19 @@ export function useCallMotion(home: RefObject<HTMLSpanElement | null>, calling: 
     const board: HTMLElement = found
     const panel = stage.current
     const target = panel?.firstElementChild
+    const bar = low ? panel?.closest('.board-ask') : null
     const start = calling && !away.current
     away.current = calling
     const hero = start && board.closest('.note-board')?.querySelector('.subject-home[inert] .blob-btn svg')
     let base = board.getBoundingClientRect()
-    // A board with existing ink keeps the small resting pose. Greet in the
-    // middle first, then clear the ink again without an extra React state.
-    let greet = start && drawing && !hero
+    // The first stroke starts a transform transition on the ask bar. Its
+    // resting transform is horizontal only. Aim at the final seat, not the
+    // bar's current position halfway down the board.
+    function destination(rect: DOMRect) {
+      const point = centre(rect)
+      if (bar) point.y -= new DOMMatrixReadOnly(getComputedStyle(bar).transform).m42
+      return point
+    }
 
     function fly(first: boolean) {
       const el = blob!
@@ -41,44 +47,42 @@ export function useCallMotion(home: RefObject<HTMLSpanElement | null>, calling: 
       const units = el.offsetWidth / seat.width
       const b = centre(seat)
       const dest = target?.getBoundingClientRect() ?? seat
-      const c = centre(dest)
-      let rise = 0, grow = 0
-      if (greet && panel && target && !still()) {
-        panel.classList.remove('is-drawing')
-        const full = target.getBoundingClientRect()
-        panel.classList.add('is-drawing')
-        rise = (centre(full).y - c.y) * units
-        grow = (full.width - dest.width) / seat.width * 138 / 160
-      }
+      const c = destination(dest)
       const initial = from.width / seat.width * (origin === el ? 1 : 138 / 160)
       const scale = dest.width / seat.width * (target ? 138 / 160 : 1)
-      const pose = (t: number, greeting = 0) => {
+      const pose = (t: number) => {
         const arc = Math.sin(Math.PI * t)
         const dx = (a.x - b.x + (c.x - a.x) * t) * units
         const dy = (a.y - b.y + (c.y - a.y) * t) * units
         const lift = Math.min(32, Math.abs(c.y - a.y) * units / 4)
-        return { transform: `translate(${dx - lift * arc}px,${dy + rise * greeting - lift * arc}px) scale(${initial + (scale - initial) * t + grow * greeting})` }
+        return { transform: `translate(${dx - lift * arc}px,${dy - lift * arc}px) scale(${initial + (scale - initial) * t})` }
       }
       if (target) el.style.transform = pose(1).transform
-      if (still()) { greet = false; return }
-      const frames = Array.from({ length: 17 }, (_, i) => pose(i / 16, greet ? Math.sin(Math.PI * i / 16) : 0))
-      const flight = move(el, frames, greet ? 825 : first ? 520 : 310, 0, 'cubic-bezier(.31,.08,.22,1)')
+      if (still()) return
+      const frames = Array.from({ length: 17 }, (_, i) => pose(i / 16))
+      const flight = move(el, frames, first ? 520 : 310, 0, 'cubic-bezier(.31,.08,.22,1)')
       flight.id = 'call-flight'
-      flight.onfinish = () => { greet = false }
     }
 
     fly(true)
     if (!still() && !calling) {
       move(blob.nextElementSibling!, [{ opacity: 0 }, { opacity: 1 }], 185, 310)
-    } else if (!still() && !drawing) {
-      move(stage.current!.lastElementChild!, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 310, 185)
+    } else if (!still() && panel) {
+      move(panel.lastElementChild!, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 310, 185)
     }
-    if (!target) return
+    if (!target || !panel) return
+    // A different status (e.g. Mic off) also shifts the centred low seat.
+    let seat = destination(target.getBoundingClientRect())
     const observer = new ResizeObserver(() => {
       const next = board.getBoundingClientRect()
-      if (next.width !== base.width || next.height !== base.height) fly(false)
+      const point = destination(target.getBoundingClientRect())
+      if (next.width !== base.width || next.height !== base.height ||
+        Math.abs(point.x - seat.x) > .5 || Math.abs(point.y - seat.y) > .5) fly(false)
+      seat = point
     })
     observer.observe(board)
+    observer.observe(panel)
+    if (bar) observer.observe(bar)
     return () => observer.disconnect()
   }, [calling, drawing, low, home])
   return stage

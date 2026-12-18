@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { smooth, useMotionFrame } from '../anim/Gooey'
+import { holdPosition, move, still } from '../anim/startMotion'
+import { cue } from '../anim/onboardingSound'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { CardAmbient, CardPattern, useCardFace } from '../anim/cardMotion'
 import { addMark, grade, gradeAdvice, parseMark, predict, removeMark } from '../lib/actions'
@@ -1129,13 +1131,40 @@ const BOARD_STYLE_CHOICES = [
 function BoardWriting() {
   const style = useAlar((s) => s.settings.boardStyle ?? 'clean')
   const name = useAlar((s) => s.settings.blobName) || 'Blob'
+  function choose(tile: HTMLButtonElement, value: typeof style) {
+    cue('pick')
+    if (!still()) {
+      const row = tile.parentElement!
+      row.querySelector('[inert]')?.remove()
+      const previous = row.querySelector<HTMLButtonElement>('[aria-pressed=true]')!
+      const press = (el: Element) => move(el, [{ scale: '.965' }, { scale: '1' }], 360, 0, 'cubic-bezier(0.2, 1.15, 0.3, 1)')
+      if (tile !== previous) {
+        // Wipe both fills in the same direction. The clipped copies carry
+        // the matching text colour right up to the moving edge.
+        const across = tile.offsetTop === previous.offsetTop
+        const forward = across ? tile.offsetLeft > previous.offsetLeft : tile.offsetTop > previous.offsetTop
+        const edge = across ? forward ? '0 0 0 100%' : '0 100% 0 0' : forward ? '100% 0 0 0' : '0 0 100% 0'
+        const copy = row.cloneNode(true) as HTMLElement
+        copy.inert = true
+        copy.setAttribute('aria-hidden', 'true')
+        Object.assign(copy.style, { position: 'absolute', inset: '0', pointerEvents: 'none' })
+        row.append(copy)
+        press(copy.querySelector('[aria-pressed=false]')!)
+        const wipes = Array.from(copy.children, button =>
+          move(button, [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: `inset(${edge})` }], 290, 0, undefined, 'forwards'))
+        wipes[0].oncancel = wipes[0].onfinish = () => copy.remove()
+      }
+      press(tile)
+    }
+    setState(s => ({ ...s, settings: { ...s.settings, boardStyle: value } }))
+  }
   return (
     <div className="board-writing" role="group" aria-labelledby="board-style-h">
       <b id="board-style-h">Board style</b><small>How {name} writes and draws on your boards. Old boards keep their look.</small>
-      <div className="board-writing-row">
+      <div className="board-writing-row" onPointerDownCapture={holdPosition}>
         {BOARD_STYLE_CHOICES.map(([value, title, note]) => (
           <button key={value} type="button" className={`board-style-${value}`} aria-pressed={style === value}
-            onClick={() => setState((s) => ({ ...s, settings: { ...s.settings, boardStyle: value } }))}><b>{title}</b><small>{note}</small></button>
+            onClick={e => choose(e.currentTarget, value)}><b>{title}</b><small>{note}</small></button>
         ))}
       </div>
     </div>

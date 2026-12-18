@@ -568,7 +568,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       const blocks: unknown[] = await mdBlocks(md ?? text) // offline: the board's own words
       if (png) blocks.splice(blocks.findIndex((b) => (b as { type: string }).type === 'heading') + 1, 0, { type: 'image', props: { url: png } })
       const id = addPage(note.subjectId, note.chapter, blocks, `${note.title} notes`, pageText(md ?? text))
-      window.dispatchEvent(new CustomEvent('alar:open', { detail: id }))
+      const motion = await import('../anim/pageMotion').catch(() => null)
+      if (motion) motion.openWrittenPage(id)
+      else window.dispatchEvent(new CustomEvent('alar:open', { detail: id }))
     } catch {
       failed = 'Could not make the notes. Try again.'
     }
@@ -583,7 +585,17 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     const lines = words(els)
     const png = els.every((e) => e.type === 'text') ? undefined : await picture(els)
     const blocks = png ? [{ type: 'image', props: { url: png } }] : lines.map((t) => ({ type: 'paragraph', content: t }))
-    if (blocks.length) setSent('Sent to ' + sendToPage(note.subjectId, note.chapter, blocks, lines.join('\n\n')))
+    if (!blocks.length) return
+    const page = sendToPage(note.subjectId, note.chapter, blocks, lines.join('\n\n'))
+    setSent('Sent to ' + page.title)
+    if (still()) return
+    const { scrollX, scrollY, zoom, offsetLeft, offsetTop } = a.getAppState()
+    const [x, y, right, bottom] = getCommonBounds(els)
+    const motion = await import('../anim/pageMotion').catch(() => null)
+    motion?.fileSelection(page.id, {
+      x: offsetLeft + ((x + right) / 2 + scrollX) * zoom.value,
+      y: offsetTop + ((y + bottom) / 2 + scrollY) * zoom.value,
+    }, png, lines.join(' '))
   }
 
   const callStage = (
@@ -772,7 +784,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         )}
         {!busy && !arriving && !study && (sent || (!empty && (picked > 0 || locks.length > 0))) && (
           <div className="board-chips">
-            {sent ? <span className="board-hint" role="status">{sent}</span>
+            {sent ? <span key={sent} className="board-hint" role="status">{sent}</span>
               : picked > 0
               ? <><span className="board-hint">Asking about the {picked} thing{picked === 1 ? '' : 's'} you selected</span><button type="button" className="chip" onClick={() => void sendToNotes()}>Send to notes</button></>
               : null}
