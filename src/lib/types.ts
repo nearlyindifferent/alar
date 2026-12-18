@@ -11,7 +11,13 @@ export interface Subject {
   looks?: Record<string, ChapterLook> // chapter name -> its colour and symbol
   learnReady?: boolean // Learn has been started: Blob made the first study notes (lib/learnNotes.ts)
   learnMaking?: boolean // Blob is writing those notes now; it carries on while the student does something else
+  plan?: StudyPlan // the Plan panel on the right: what to learn, practise and test, step by step
 }
+
+/** What a plan step opens: Blob teaches, sets practice, quizzes, makes flashcards, the Learn levels, a final test, or just a tick. */
+export type PlanStepKind = 'teach' | 'practice' | 'quiz' | 'flashcards' | 'levels' | 'test' | 'other'
+export interface PlanStep { id: string; title: string; kind: PlanStepKind; done: boolean }
+export interface StudyPlan { goal: string; about: string; steps: PlanStep[] }
 
 export type ChapterSymbol = 'dot' | 'star' | 'leaf' | 'flask' | 'atom' | 'book' | 'sigma' | 'globe' | 'bolt'
 export interface ChapterLook {

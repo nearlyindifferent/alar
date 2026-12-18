@@ -7,10 +7,11 @@ import { isAssessmentKind, normalizeTaskKind, planBlobSessions, shortChapterName
 import { getState, setState } from './store'
 import { chaptersOf } from './subjects'
 import type { TaskKind } from './types'
+import type { PlanProposal } from './plan'
 
 export interface Plan { chapters: { name: string; ids: string[] }[] }
 export interface CalEvent { subjectId: string; title: string; kind: TaskKind; due: number; chapters?: string[] }
-export type Proposal = ({ what: 'chapters'; plan: Plan } | { what: 'calendar'; events: CalEvent[] }) & { note?: string }
+export type Proposal = ({ what: 'chapters'; plan: Plan } | { what: 'calendar'; events: CalEvent[] } | PlanProposal) & { note?: string }
 /** Blob's one line on what it assumed ("I took the 28th as 28 December"), if the model gave one. */
 const noteOf = (raw: unknown) => { const n = (raw as { note?: unknown })?.note; return typeof n === 'string' && n.trim() ? { note: n.trim().replace(/\s*\u2014\s*/g, ', ').slice(0, 140) } : {} }
 export type ChapterUndo = { chapters: string[]; was: Record<string, string | null> }

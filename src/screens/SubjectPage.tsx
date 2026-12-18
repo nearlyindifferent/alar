@@ -2,23 +2,20 @@ import { holdPosition } from '../anim/startMotion'
 import { useAskPopup } from '../anim/askPopup'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { reduced } from '../anim/motion'
-import { nod } from '../anim/blobGestures'
-import { tickTask } from '../anim/taskInk'
 import { FileGlyph } from '../anim/FileGlyph'
 import { LiquidBlob } from '../anim/LiquidBlob'
 import { isMakingLearn, learnStartedAt, makeLearnNotes } from '../lib/learnNotes'
-import { addTask, toggleTask } from '../lib/actions'
-import { normalizeTaskKind, shortChapterName } from '../lib/calendar'
+import { shortChapterName } from '../lib/calendar'
 import { ALL_NOTES_LABEL, getJourney, LEVEL_COUNT } from '../lib/journey'
-import { dueLabel, isOverdue, sortLearnUnits } from '../lib/planner'
+import { dueLabel, sortLearnUnits } from '../lib/planner'
 import { addChapter, addNote, addPage, chaptersOf, deleteNote, renameChapter, restoreNote, setChapterLook } from '../lib/subjects'
 import { dropFile } from '../lib/files'
 import { useAlar } from '../lib/store'
 import { dragKey } from '../lib/nav'
 import { accent, THEMES } from '../lib/theme'
-import type { ChapterLook, Task, ThemeName } from '../lib/types'
+import type { ChapterLook, ThemeName } from '../lib/types'
 import { ChapterMark, CHAPTER_SYMBOLS, PageGlyph } from '../components/icons'
-import { openLearnTab, useCloseOnOutside } from '../components/AtMenu'
+import { useCloseOnOutside } from '../components/AtMenu'
 import '../styles/sources.css'
 import '../styles/notePage.css'
 
@@ -128,16 +125,6 @@ function writeFoldedChapters(subjectId: string, folded: Set<string>) {
   }
 }
 
-function taskKindInfo(t: Task, blobName: string): { label: string; tone: 'test' | 'study' | 'work' } {
-  const kind = normalizeTaskKind(t.kind)
-  if (t.fromTask) return { label: `${blobName}'s study session`, tone: 'study' }
-  if (kind === 'study') return { label: 'Study session', tone: 'study' }
-  if (kind === 'test') return { label: 'Test', tone: 'test' }
-  if (kind === 'exam') return { label: 'Exam', tone: 'test' }
-  if (kind === 'halfyearly') return { label: 'Half-yearly', tone: 'test' }
-  if (kind === 'custom') return { label: t.customKind?.trim() || 'Task', tone: 'work' }
-  return { label: 'Homework', tone: 'work' }
-}
 
 type SourcesProps = {
   subjectId: string
@@ -152,13 +139,12 @@ type SourcesProps = {
   onDeleted?: (noteId: string) => void // a note was deleted: close its tab
 }
 
-/** The left panel inside a subject: back to My subjects, the Learn path, the sources (notes and files), and what is due. */
+/** The left panel inside a subject: back to My subjects, the Learn path, the sources (notes and files). What is due lives in the Plan panel. */
 export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, onBack, onHide, onDeleted }: SourcesProps) {
   const s = useAlar((x) => x)
   const sub = s.subjects.find((x) => x.id === subjectId)
   const fileRef = useRef<HTMLInputElement>(null)
   const [q, setQ] = useState('')
-  const [work, setWork] = useState('')
   const [newChapter, setNewChapter] = useState<string | null>(null)
   const [undo, setUndo] = useState<{ gone: NonNullable<ReturnType<typeof deleteNote>>; timer: number } | null>(null)
   const [editing, setEditing] = useState<string | null>(null) // chapter whose name, colour and symbol are being changed
@@ -242,13 +228,6 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
   const numberOf = (c: string) => Number(c.match(/^chapter\s+(\d+)/i)?.[1] ?? chapters.indexOf(c) + 1)
   const otherLocked = openGroupKey === OTHER_CHAPTER_KEY
   const otherFolded = !query && folded.has(OTHER_CHAPTER_KEY)
-  const all = s.tasks
-    .filter((t) => t.subjectId === subjectId)
-    .sort((a, b) => Number(a.done) - Number(b.done) || a.due - b.due)
-  // Blob's study sessions show one at a time (the next one), not the same line five times
-  const nextSession = all.find((t) => t.fromTask && !t.done)
-  const tasks = all.filter((t) => !t.fromTask || t === nextSession)
-  const laterSessions = all.filter((t) => t.fromTask && !t.done).length - (nextSession ? 1 : 0)
 
   return (
     <nav onPointerDownCapture={holdPosition} className={`ws-side ${panelOpen ? '' : 'is-closed'}`} style={{ ['--subj' as string]: accent(sub.color) } as React.CSSProperties} aria-label={`${sub.name} sources`} inert={!panelOpen}>
@@ -467,41 +446,6 @@ export function Sources({ subjectId, open, panelOpen = true, onAddFile, onOpen, 
         )}
       </div>
 
-      <section className="src-due-block" aria-label={`Coming up in ${sub.name}`}>
-        <h2 className="src-due-heading">Coming up in {sub.name}</h2>
-        {tasks.length > 0 ? (
-          <div className="src-due-list">
-            {tasks.slice(0, 5).map((t) => {
-              const kind = taskKindInfo(t, blobName)
-              const when = t.done ? 'Done' : dueIn(t.due)
-              const late = !t.done && isOverdue(t.due)
-              const isToday = !t.done && when === 'Today'
-              return (
-                <label key={t.id} data-task={t.id} className={`subj-task src-due-item ${t.done ? 'done' : ''}`}>
-                  <input type="checkbox" checked={t.done} onChange={(e) => {
-                    if (!t.done) nod()
-                    tickTask(e.currentTarget, () => toggleTask(t.id))
-                  }} />
-                  <span className="src-due-body">
-                    <span className="src-due-title"><span className="task-ink">{t.title}</span></span>
-                    <span className="src-due-meta">
-                      <span className={`src-due-kind tone-${kind.tone}`}>{kind.label}</span>
-                      <span className={`subj-due src-due-when ${late ? 'late' : isToday ? 'is-today' : ''}`}>{when}</span>
-                    </span>
-                    {kind.tone === 'study' && !t.done && <button type="button" className="src-due-start" onClick={openLearnTab}>Start in Learn</button>}
-                  </span>
-                </label>
-              )
-            })}
-            {laterSessions > 0 && <span className="src-due-more">{laterSessions} more study session{laterSessions === 1 ? '' : 's'} planned in My work</span>}
-          </div>
-        ) : (
-          <div className="src-due-empty">Nothing due yet.</div>
-        )}
-        <form className="ws-due-add" onSubmit={(e) => { e.preventDefault(); if (work.trim()) { addTask(work, subjectId); setWork('') } }}>
-          <input value={work} onChange={(e) => setWork(e.target.value)} placeholder="Add: Worksheet due Friday" aria-label="Add homework or a test" />
-        </form>
-      </section>
     </nav>
   )
 }

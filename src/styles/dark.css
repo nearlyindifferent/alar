@@ -412,7 +412,7 @@ html[data-dark] .src-btn:disabled {
 html[data-dark] .sb-search,
 html[data-dark] .ws-side .src-search-wrap .sb-search,
 html[data-dark] .ws-due-add input,
-html[data-dark] .ws-side .ws-due-add input {
+html[data-dark] :is(.ws-side, .ws-plan) .ws-due-add input {
   background: #222222;
   border-color: var(--line);
   color: var(--ink);
@@ -421,7 +421,7 @@ html[data-dark] .ws-side .ws-due-add input {
 html[data-dark] .sb-search:focus,
 html[data-dark] .ws-side .src-search-wrap .sb-search:focus,
 html[data-dark] .ws-due-add input:focus,
-html[data-dark] .ws-side .ws-due-add input:focus {
+html[data-dark] :is(.ws-side, .ws-plan) .ws-due-add input:focus {
   background: var(--paper);
   border-color: var(--accent-strong);
   box-shadow: none;
@@ -446,7 +446,7 @@ html[data-dark] .src-group.has-open {
 html[data-dark] .src-group-toggle:where(:not([aria-disabled="true"])):hover,
 html[data-dark] .src-group .sb-row:hover,
 html[data-dark] .sb-row:hover,
-html[data-dark] .ws-side .src-due-item:hover,
+html[data-dark] :is(.ws-side, .ws-plan) .src-due-item:hover,
 html[data-dark] .src-library button:hover,
 html[data-dark] .subj-task:hover {
   background: #282828;
@@ -488,7 +488,7 @@ html[data-dark] .src-due-kind.tone-test {
   color: var(--paper);
 }
 
-html[data-dark] .ws-side .src-due-item.done .src-due-kind {
+html[data-dark] :is(.ws-side, .ws-plan) .src-due-item.done .src-due-kind {
   background: #242424;
   color: var(--ink-3);
 }
@@ -957,11 +957,11 @@ html[data-dark] body span.task-ink {
 }
 
 @media (forced-colors: none) {
-  html[data-dark] .ws-side .src-due-item input[type="checkbox"] {
+  html[data-dark] :is(.ws-side, .ws-plan) .src-due-item input[type="checkbox"] {
     border-color: #666662;
   }
 
-  html[data-dark] .ws-side .src-due-item input:checked {
+  html[data-dark] :is(.ws-side, .ws-plan) .src-due-item input:checked {
     border-color: var(--ink);
   }
 

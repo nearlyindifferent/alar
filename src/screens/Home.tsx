@@ -29,6 +29,7 @@ import { BlobSettings } from './BlobSettings'
 import { openedFrom } from '../anim/blobMotion'
 import { AtMenu, AtToken, applyAt, atPrompt, openLearnTab, useCloseOnOutside, type AtItem } from '../components/AtMenu'
 import { Learn, Sources } from './SubjectPage'
+import { PlanButton, PlanPanel } from './PlanPanel'
 import { Subjects } from './Subjects'
 import { Journey } from './Journey'
 import { Work } from './Work'
@@ -64,6 +65,10 @@ export function Home() {
   const [side, setSide] = useState(() => innerWidth > 700)
   const [sideMounted, setSideMounted] = useState(() => innerWidth > 700)
   const [custom, setCustom] = useState(false)
+  // The Plan panel on the right: stays as the student left it; Blob opens it when a plan is approved.
+  const [planOpen, setPlanOpenState] = useState(() => localStorage.getItem('alar.plan.open') === '1' && innerWidth > 1100)
+  const setPlanOpen = (v: boolean) => { setPlanOpenState(v); if (innerWidth > 1100) localStorage.setItem('alar.plan.open', v ? '1' : '0') }
+  useEffect(() => { const on = () => setPlanOpenState(true); addEventListener('alar:plan', on); return () => removeEventListener('alar:plan', on) }, [])
   const [page, setPage] = useState<'subjects' | 'work' | 'profile'>('subjects')
   const [lastMainPage, setLastMainPage] = useState<'subjects' | 'work'>('subjects')
   const [profileClosing, setProfileClosing] = useState(false)
@@ -346,7 +351,7 @@ export function Home() {
   )
 
   const workspace = (
-    <div className={`home ws ${side ? 'side-open' : 'side-closed'}`}>
+    <div className={`home ws ${side ? 'side-open' : 'side-closed'} ${planOpen ? 'plan-open' : ''}`}>
       {side && <div className="ws-scrim" onClick={hidePanel} aria-hidden="true" />}
       {sideMounted && <Sources subjectId={sub.id} open={note?.id} learning={!note && learn} panelOpen={side}
         onAddFile={takeFile}
@@ -371,6 +376,7 @@ export function Home() {
         >
           <PanelShowIcon />
         </button>
+        <PlanButton subjectId={sub.id} open={planOpen} onClick={() => setPlanOpen(true)} />
         <div onPointerDownCapture={holdPosition} className="tabs" role="tablist" aria-label="Open boards" {...tabDrag}
           onDragOver={(e) => { if (e.dataTransfer.types.includes('text/alar-tab')) e.preventDefault() }}
           onDrop={(e) => { const id = e.dataTransfer.getData('text/alar-tab'); if (id) openNote(id) }}>
@@ -421,6 +427,10 @@ export function Home() {
           </MotionPaused>
         )}
       </main>
+      {planOpen && <div className="plan-scrim" onClick={() => setPlanOpen(false)} aria-hidden="true" />}
+      <PlanPanel subjectId={sub.id} open={planOpen} onClose={() => setPlanOpen(false)}
+        onAsk={(q) => askRef.current?.(q)}
+        onLearn={() => openLearn(() => { setOpen(null); setPair(null); setPlaying(null); setLearn(true) })} />
       {custom && <BlobSettings onClose={() => setCustom(false)} />}
       {combine && (
         <>

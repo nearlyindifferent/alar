@@ -678,7 +678,7 @@
   gap: 2px;
 }
 
-.ws-side .src-due-item {
+:is(.ws-side, .ws-plan) .src-due-item {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -688,11 +688,11 @@
   transition: background-color 140ms ease;
 }
 
-.ws-side .src-due-item:hover {
+:is(.ws-side, .ws-plan) .src-due-item:hover {
   background: #ebebe8;
 }
 
-.ws-side .src-due-item input {
+:is(.ws-side, .ws-plan) .src-due-item input {
   margin: 2px 0 0;
   width: 17px;
   height: 17px;
@@ -717,7 +717,7 @@
   overflow-wrap: anywhere;
 }
 
-.ws-side .src-due-item.done .src-due-title {
+:is(.ws-side, .ws-plan) .src-due-item.done .src-due-title {
   color: var(--ink-3);
   text-decoration: line-through;
 }
@@ -754,7 +754,7 @@
   color: var(--ink-2);
 }
 
-.ws-side .src-due-item.done .src-due-kind {
+:is(.ws-side, .ws-plan) .src-due-item.done .src-due-kind {
   background: #f2f2ef;
   color: var(--ink-3);
 }
@@ -776,7 +776,7 @@
   font-weight: 600;
 }
 
-.ws-side .src-due-item.done .src-due-when {
+:is(.ws-side, .ws-plan) .src-due-item.done .src-due-when {
   color: var(--ink-3);
   font-weight: 500;
 }
@@ -787,7 +787,7 @@
   color: var(--ink-3);
 }
 
-.ws-side .ws-due-add input {
+:is(.ws-side, .ws-plan) .ws-due-add input {
   width: 100%;
   font-size: 13.5px;
   border-radius: 12px;
@@ -797,7 +797,7 @@
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
-.ws-side .ws-due-add input:focus {
+:is(.ws-side, .ws-plan) .ws-due-add input:focus {
   background: #fff;
   border-color: var(--accent);
   box-shadow: none;

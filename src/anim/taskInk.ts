@@ -7,7 +7,7 @@ import './taskInk.css'
 export function tickTask(control: HTMLElement, change: () => void) {
   const row = control.closest<HTMLElement>('.src-due-item, .work-done-list li, .widget-week-row')
   const list = row?.parentElement
-  const host = row?.closest<HTMLElement>('.ws-side, .work-today, .widget-card')
+  const host = row?.closest<HTMLElement>('.ws-side, .ws-plan, .work-today, .widget-card')
   if (!row || !list || !host || still()) return change()
   const before = new Map(Array.from(list.children, el => [el, el.getBoundingClientRect()]))
   const rect = before.get(row)!

@@ -23,6 +23,7 @@ import { setState, uid, useAlar } from '../lib/store'
 import { addPage, updateNote } from '../lib/subjects'
 import { jpeg, mdBlocks, pageText, sendToPage } from '../lib/page'
 import { proposeCalendar, proposeChapters, wantsCalendar, wantsChapters } from '../lib/organise'
+import { proposePlan, wantsPlan } from '../lib/plan'
 import { actOnJob, jobButtons, jobElements, jobStatus, proposalLines, type JobData } from '../lib/boardJob'
 import { logFocus } from '../lib/actions'
 import { answerXp } from '../lib/journey'
@@ -362,7 +363,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     motion.think(a, x, y)
     try {
       // A job (dates for the calendar, sorting the notes): Blob writes its plan as a card here and waits for approval.
-      const job = wantsCalendar(question) ? proposeCalendar(question.trim(), note.subjectId) : wantsChapters(question) ? proposeChapters(note.subjectId) : null
+      const job = wantsPlan(question) ? proposePlan(question.trim(), note.subjectId) : wantsCalendar(question) ? proposeCalendar(question.trim(), note.subjectId) : wantsChapters(question) ? proposeChapters(note.subjectId) : null
       const proposal = job ? await job : null
       const plan = proposal && typeof proposal !== 'string' ? proposal : null
       const reply = proposal
@@ -370,7 +371,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         : await askBoard(question.trim(), board, note.subjectId, note.chapter, sel.length || ABOUT_MINE.test(question) ? await pngOf(sel.length ? sel : all.some((e) => !e.locked) ? all.filter((e) => !e.locked) : all) : undefined, !!note.autoTitle)
       if (reply.ask) setClarify({ ...reply.ask, original: question.trim() })
       if (note.autoTitle && (reply.title || plan)) nameBoard(motion.home.current, note.id, () =>
-        updateNote(note.id, { title: reply.title ?? (plan?.what === 'calendar' ? 'Calendar plan' : 'Sorting my notes'), autoTitle: undefined }))
+        updateNote(note.id, { title: reply.title ?? (plan?.what === 'calendar' ? 'Calendar plan' : plan?.what === 'plan' ? `Plan: ${plan.study.goal}` : 'Sorting my notes'), autoTitle: undefined }))
       const quiz = reply.card?.kind === 'quiz' ? reply.card.questions : null
       const content = quiz
         ? 'Quiz: 0123456789 questions ABCD) Your working ' + quiz.map(q => [q.q, ...(q.options ?? [])].join(' ')).join(' ')

@@ -26,8 +26,9 @@ export function useJobMotion(home: RefObject<HTMLSpanElement | null>, jobs: Card
   }
 
   useLayoutEffect(() => {
-    const seat = home.current!
-    const board = seat.closest<HTMLElement>('.draw')!
+    const seat = home.current
+    const board = seat?.closest<HTMLElement>('.draw')
+    if (!seat || !board) return // Blob is still flying in from the start page: the card waits for him
     const blob = seat.querySelector('svg')!
     const waiting = jobs.findLast(j => j.data.status === 'waiting')
     const cue = pending.current
@@ -53,7 +54,7 @@ export function useJobMotion(home: RefObject<HTMLSpanElement | null>, jobs: Card
         const { proposal } = card.data
         const undo = cue.act === 'undo'
         const dates = proposal.what === 'calendar'
-        const count = dates ? proposal.events.length : proposal.plan.chapters.length
+        const count = dates ? proposal.events.length : proposal.what === 'plan' ? proposal.study.steps.length : proposal.plan.chapters.length
         const step = Math.min(330, 1160 / Math.max(1, count))
         const p = place(card)
         const frame = board.getBoundingClientRect()
@@ -105,7 +106,7 @@ export function useJobMotion(home: RefObject<HTMLSpanElement | null>, jobs: Card
         frames.push({ offset: 1, transform: blob.style.transform || 'none' })
         if (!busy) {
           if (cue.act !== 'decline') blob.dispatchEvent(new CustomEvent<JobPose>('alar:job', {
-            detail: { name: undo ? 'shrug' : proposal.what, duration },
+            detail: { name: undo ? 'shrug' : proposal.what === 'plan' ? 'chapters' : proposal.what, duration },
           }))
           running.current.push(move(blob, frames, duration, 0, 'linear'))
         }

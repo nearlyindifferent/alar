@@ -69,11 +69,18 @@ export function snapshot(board: HTMLElement) {
       return animations
     }
 
-    const chapters = proposal.plan.chapters
-    if (!undo) chapters.forEach(({ name }, i) => {
-      const group = after.heads.get(name)?.el
-      const head = group?.querySelector('.src-group-head')
-      const target = head && centre(head.getBoundingClientRect())
+    // A plan: one ball per step flies from Blob into the Plan panel (or its button when it is shut), and each row arrives.
+    if (proposal.what === 'plan') {
+      const panel = document.querySelector<HTMLElement>('.ws-plan.is-open')
+      if (!undo) proposal.study.steps.forEach(({ id }, i) => {
+        const row = panel?.querySelector<HTMLElement>(`[data-step="${CSS.escape(id)}"]`)
+        const target = (row ?? document.querySelector('.plan-btn'))?.getBoundingClientRect()
+        const land = ball(target && { x: target.left + 18, y: target.top + target.height / 2 }, 140 + step * i)
+        if (row) run(row, [{ opacity: 0, transform: 'translateX(18px) scale(.96)' }, here], 380, land, 'cubic-bezier(0.2, 1.15, 0.3, 1)')
+      })
+      return animations
+    }
+    function ball(target: { x: number; y: number } | undefined, delay: number) {
       const x = (target?.x ?? 0) - origin.x
       const y = Math.max(25, Math.min(innerHeight - 24, target?.y ?? origin.y)) - origin.y
       const ball = document.createElement('i')
@@ -82,7 +89,6 @@ export function snapshot(board: HTMLElement) {
       Object.assign(ball.style, { position: 'fixed', zIndex: 20, pointerEvents: 'none', background: '#141414',
         borderRadius: '50%', width: '16px', height: '16px', left: origin.x - 8 + 'px', top: origin.y - 8 + 'px' })
       document.body.append(ball)
-      const delay = 140 + step * i
       const arc = Array.from({ length: 19 }, (_, j) => {
         const t = j / 18
         const height = Math.min(85, origin.y * .4)
@@ -90,8 +96,15 @@ export function snapshot(board: HTMLElement) {
       })
       const flight = run(ball, arc, 565, delay, 'cubic-bezier(.36,.05,.54,1)')
       flight.onfinish = flight.oncancel = () => ball.remove()
+      return delay + 560
+    }
+
+    const chapters = proposal.plan.chapters
+    if (!undo) chapters.forEach(({ name }, i) => {
+      const group = after.heads.get(name)?.el
+      const head = group?.querySelector('.src-group-head')
+      const land = ball(head ? centre(head.getBoundingClientRect()) : undefined, 140 + step * i)
       if (!head || !group) return
-      const land = delay + 560
       if (!before.heads.has(name)) run(group, [{ opacity: 0 }, { opacity: 1 }], 70, land - 45)
       run(head, [
         { clipPath: 'inset(22% calc(50% - 8px) round 18px)', backgroundColor: '#141414' },

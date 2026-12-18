@@ -8,9 +8,11 @@ import { BLOB_INK, fit, plainMaths, YOU_INK } from '../anim/boardHand'
 import { kindLabel } from './calendar'
 import { applyEvents, applyPlan, sessionsFor, undoEvents, undoPlan, type ChapterUndo, type Proposal } from './organise'
 import { getState, uid } from './store'
+import { setPlan } from './plan'
+import type { StudyPlan } from './types'
 
 export type JobStatus = 'waiting' | 'done' | 'declined' | 'undone'
-export interface JobData { jobId: string; subjectId: string; proposal: Proposal; status: JobStatus; undo?: string[] | ChapterUndo }
+export interface JobData { jobId: string; subjectId: string; proposal: Proposal; status: JobStatus; undo?: string[] | ChapterUndo | { plan?: StudyPlan } }
 
 const W = 600, PAD = 24, ROOM = 64 // card width, padding, space left at the bottom for the buttons
 const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
@@ -27,6 +29,7 @@ export function proposalLines(p: Proposal): { heading: string; lines: string[] }
       return `${i + 1}. ${e.title}: ${day(e.due)}, ${kindLabel(e.kind)}${sub ? `, ${sub}` : ''}${e.chapters ? ` (${e.chapters.join(', ')})` : ''}${n ? `. Plus ${n} study session${n === 1 ? '' : 's'} before it` : ''}`
     }),
   }
+  if (p.what === 'plan') return { heading: `${p.study.goal}, step by step`, lines: [...(p.study.about ? [p.study.about] : []), ...p.study.steps.map((x, i) => `${i + 1}. ${x.title}`)] }
   const title = new Map(s.sources.map((n) => [n.id, n.title]))
   return { heading: 'Sort your notes into chapters', lines: p.plan.chapters.map((c, i) => `${i + 1}. ${c.name}: ${c.ids.map((id) => title.get(id)).join(', ')}`) }
 }
@@ -72,10 +75,12 @@ export function actOnJob(data: JobData, act: 'approve' | 'decline' | 'undo'): Jo
   const p = data.proposal
   if (act === 'decline') return { ...data, status: 'declined' }
   if (act === 'approve' && data.status === 'waiting') {
+    if (p.what === 'plan') { const plan = setPlan(data.subjectId, p.study); dispatchEvent(new CustomEvent('alar:plan', { detail: { subjectId: data.subjectId } })); return { ...data, status: 'done', undo: { plan } } }
     return { ...data, status: 'done', undo: p.what === 'calendar' ? applyEvents(p.events) : applyPlan(data.subjectId, p.plan) }
   }
   if (act === 'undo' && data.status === 'done' && data.undo) {
-    if (p.what === 'calendar') undoEvents(data.undo as string[]); else undoPlan(data.subjectId, data.undo as ChapterUndo)
+    if (p.what === 'plan') setPlan(data.subjectId, (data.undo as { plan?: StudyPlan }).plan)
+    else if (p.what === 'calendar') undoEvents(data.undo as string[]); else undoPlan(data.subjectId, data.undo as ChapterUndo)
     return { ...data, status: 'undone', undo: undefined }
   }
   return data
@@ -88,6 +93,7 @@ export function jobStatus(data: JobData): string {
   if (data.status === 'undone') return 'Undone.'
   if (data.status !== 'done') return ''
   if (p.what === 'chapters') return `Done: sorted into ${p.plan.chapters.length} chapters.`
+  if (p.what === 'plan') return 'Done: it is in your Plan, on the right.'
   const sessions = p.events.reduce((n, e) => n + sessionsFor(e), 0)
   return `Done: on your calendar${sessions ? `, with ${sessions} study sessions` : ''}.`
 }

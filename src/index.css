@@ -561,7 +561,7 @@ button.tab, .tab > button:first-child { font: inherit; border: 0; background: no
 
 .ws-due-add input { width: 100%; font: inherit; font-size: 14px; border: 0; outline: none; border-radius: 14px; padding: 10px 14px; background: rgb(0 0 0 / 0.05); }
 .ws-due-add input:focus { background: #fff; box-shadow: 0 0 0 1px var(--accent); }
-.ws-side .subj-task { padding: 8px 14px; font-size: 14px; }
+:is(.ws-side, .ws-plan) .subj-task { padding: 8px 14px; font-size: 14px; }
 
 .ws-main { position: relative; flex: 1; min-width: 0; background: #fff; overflow: hidden; }
 .ws.side-open .ws-main { margin: 12px 0; border-radius: 26px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 20px 50px -30px rgb(0 0 0 / 0.25); }
