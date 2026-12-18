@@ -16,10 +16,11 @@ import { nameBoard } from '../anim/nameBoard'
 import { BLOB_INK, fit, handFont, plainMaths, YOU_INK } from '../anim/boardHand'
 import { currentQuiz, markElements, markingRequest, quizButtons, quizElements, quizzesOn, readMarks } from '../anim/boardQuiz'
 import '../anim/board.css'
-import { askBoard, makePicture, type Card, type Diagram } from '../lib/blob'
+import { askBoard, askPage, makePicture, type Card, type Diagram } from '../lib/blob'
 import { drawingSkeleton, flowLevels, INKS, type Drawing } from '../lib/sketch'
 import { setState, uid, useAlar } from '../lib/store'
-import { updateNote } from '../lib/subjects'
+import { addPage, updateNote } from '../lib/subjects'
+import { jpeg, mdBlocks, pageText, sendToPage } from '../lib/page'
 import { proposeCalendar, proposeChapters, wantsCalendar, wantsChapters } from '../lib/organise'
 import { actOnJob, jobButtons, jobElements, jobStatus, proposalLines, type JobData } from '../lib/boardJob'
 import { logFocus } from '../lib/actions'
@@ -73,23 +74,6 @@ function seed(text: string) {
     y += lines.length * 26 + 30
     return el
   })))
-}
-
-/** A picture as a smaller JPEG (at most 900px wide), so boards with pictures still fit in the browser's storage. */
-function jpeg(url: string): Promise<string> {
-  return new Promise((done, fail) => {
-    const img = new Image()
-    img.onload = () => {
-      const k = Math.min(1, 900 / img.width)
-      const c = document.createElement('canvas')
-      c.width = Math.round(img.width * k)
-      c.height = Math.round(img.height * k)
-      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
-      done(c.toDataURL('image/jpeg', 0.8))
-    }
-    img.onerror = fail
-    img.src = url
-  })
 }
 
 // Tools that put ink down, and the soft fill that goes with each ink.
@@ -562,6 +546,44 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const left = focus ? Math.max(0, Math.ceil(focus.planned * 60 - focus.studied)) : 0
   const showStart = empty && !busy && !focus && !arriving
 
+  // Notes pages from the board: the whole board as notes (+ menu), or what is selected sent to the newest notes page.
+  const [sent, setSent] = useState('')
+  const making = useRef(false)
+  useEffect(() => { if (!sent || making.current) return; const t = setTimeout(() => setSent(''), 2000); return () => clearTimeout(t) }, [sent])
+  const words = (els: readonly El[]) => els.filter((e) => e.type === 'text').sort((p, r) => p.y - r.y || p.x - r.x).map((e) => e.text!.replace(/\s*\n\s*/g, ' '))
+  const picture = (els: readonly El[]) => pngOf(els).then((u) => u && jpeg(u)).catch(() => undefined)
+  const makeNotes = async () => {
+    const a = api.current
+    if (!a || making.current) return
+    const all = a.getSceneElements().filter((e) => !e.isDeleted)
+    if (!all.length) return setSent('Write or draw something first.')
+    making.current = true
+    setSent(`${blobName} is making notes from this board...`)
+    let failed = ''
+    try {
+      const text = words(all).join('\n\n')
+      const [md, png] = await Promise.all([askPage('Turn this board into clean study notes: headings and bullets', text, note.subjectId, note.chapter), picture(all.filter((e) => e.type !== 'text'))])
+      const blocks: unknown[] = await mdBlocks(md ?? text) // offline: the board's own words
+      if (png) blocks.splice(blocks.findIndex((b) => (b as { type: string }).type === 'heading') + 1, 0, { type: 'image', props: { url: png } })
+      const id = addPage(note.subjectId, note.chapter, blocks, `${note.title} notes`, pageText(md ?? text))
+      window.dispatchEvent(new CustomEvent('alar:open', { detail: id }))
+    } catch {
+      failed = 'Could not make the notes. Try again.'
+    }
+    making.current = false
+    setSent(failed)
+  }
+  const sendToNotes = async () => {
+    const a = api.current
+    if (!a) return
+    const sel = a.getAppState().selectedElementIds
+    const els = a.getSceneElements().filter((e) => !e.isDeleted && (sel[e.id] || ('containerId' in e && e.containerId && sel[e.containerId])))
+    const lines = words(els)
+    const png = els.every((e) => e.type === 'text') ? undefined : await picture(els)
+    const blocks = png ? [{ type: 'image', props: { url: png } }] : lines.map((t) => ({ type: 'paragraph', content: t }))
+    if (blocks.length) setSent('Sent to ' + sendToPage(note.subjectId, note.chapter, blocks, lines.join('\n\n')))
+  }
+
   const callStage = (
     <div ref={stage} className={empty ? 'call-stage' : 'call-stage is-low'} aria-live="polite">
       <span className="call-seat" aria-hidden />
@@ -746,10 +768,11 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
             <p>Ask {blobName}, or click anywhere on the board to write.</p>
           </div>
         )}
-        {!busy && !empty && !arriving && !study && (picked > 0 || locks.length > 0) && (
+        {!busy && !arriving && !study && (sent || (!empty && (picked > 0 || locks.length > 0))) && (
           <div className="board-chips">
-            {picked > 0
-              ? <span className="board-hint">Asking about the {picked} thing{picked === 1 ? '' : 's'} you selected</span>
+            {sent ? <span className="board-hint" role="status">{sent}</span>
+              : picked > 0
+              ? <><span className="board-hint">Asking about the {picked} thing{picked === 1 ? '' : 's'} you selected</span><button type="button" className="chip" onClick={() => void sendToNotes()}>Send to notes</button></>
               : null}
             {locks.length > 0 && <button className="chip" onClick={() => void markQuiz()}>Mark my quiz</button>}
           </div>
@@ -783,6 +806,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
                   <span className="plus-row">{[25, 45, 60].map((m) => <button key={m} type="button" role="menuitem" onClick={() => { setPicking(false); setFocus({ planned: m, studied: 0, away: 0 }) }}>{m} min</button>)}</span>
                 </>}
                 <button type="button" role="menuitem" className="plus-toggle plus-learn" onClick={() => { setPicking(false); openLearnTab() }}>Learn<span>Opens in a new tab</span></button>
+                <button type="button" role="menuitem" className="plus-toggle" onClick={() => { setPicking(false); void makeNotes() }}>Make notes from this board<span>New page</span></button>
                 <button type="button" role="menuitemcheckbox" aria-checked={voice} className="plus-toggle" onClick={() => setVoice(!voice)}>Read answers aloud<span>{voice ? 'On' : 'Off'}</span></button>
               </span>
             )}

@@ -23,7 +23,7 @@ export interface Source {
   id: string
   subjectId: string
   title: string
-  kind: 'text' | 'pdf' | 'youtube'
+  kind: 'text' | 'pdf' | 'youtube' | 'page' // text: a board; page: a typed notes page (blocks)
   text: string
   addedAt: number
   chapter?: string
@@ -32,6 +32,7 @@ export interface Source {
   reading?: { done: number; total: number } // a file still being read in the background: pages done of total
   autoTitle?: boolean // named from the first question for now; Blob gives it a proper topic name once, with its first answer
   doc?: string // a ready document (a sample note PDF in public/library) shown as it is, instead of a board
+  blocks?: string // a notes page: its BlockNote document as JSON; text holds the same as Markdown, for Learn, search and Blob
   original?: string // MIME type of the original file, kept in IndexedDB (lib/files.ts) for View original
 }
 

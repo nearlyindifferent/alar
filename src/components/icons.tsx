@@ -17,6 +17,14 @@ export const Close = ({ size = 16 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" {...P} aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
 )
 
+/** A notes page in the panel and tabs: the same frame as a board's file glyph, with lines of writing instead of a folded corner. */
+export const PageGlyph = ({ height = 18 }: { height?: number }) => (
+  <svg className="file-glyph" aria-hidden width={height * 0.75} height={height} viewBox="0 0 24 32" fill="#fff" stroke="#000" strokeWidth="2.65" strokeLinejoin="round" strokeLinecap="round">
+    <rect x="2.25" y="2.2" width="19.5" height="27.6" rx="6.5" />
+    <path d="M7.5 11.5h9M7.5 16.5h9M7.5 21.5h5" fill="none" />
+  </svg>
+)
+
 /** A chapter's symbol in its colour; nothing when the chapter has no look yet. */
 const SYMBOL_PATHS: Record<string, ReactNode> = {
   dot: <circle cx="12" cy="12" r="5.5" fill="currentColor" stroke="none" />,

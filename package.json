@@ -14,6 +14,9 @@
     "start": "node server/brain.mjs"
   },
   "dependencies": {
+    "@blocknote/ariakit": "^0.58.0",
+    "@blocknote/core": "^0.58.0",
+    "@blocknote/react": "^0.58.0",
     "@excalidraw/excalidraw": "^0.18.1",
     "chrono-node": "^2.10.3",
     "katex": "^0.19.1",
