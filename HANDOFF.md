@@ -19,12 +19,20 @@ Alar: AI study web app for the GlenTech Summit I AI Hackathon. Deadline Sat 19 D
 ## Done this week (all on master)
 Dark mode; board fixes; mic dictation with waveform; voice call on the board with Blob drawing; delete notes with undo; chapter edit; AI chapter sorting without duplicates; At a glance widgets (charts in Blob's colour); drawing fill + step-by-step picture stories; security pass (report: briefs/S1-security-report.md); My subjects spacing (1/12 gutters, 1200px max); bigger corner Blob with hat headroom; faint backdrop cells (src/anim/SubjectsBackdrop.tsx); simplified subject sidebar (src/screens/SubjectPage.tsx, src/styles/sources.css).
 
+## State on 19 Dec (early morning)
+Everything below is on master and pushed (last: README for judges). Checks: tsc clean, 162 tests pass, prod build passes.
+New since 18 Dec: notes pages (BlockNote), Board style Clean/Sketch, settings by asking Blob, browser Back steps back inside the app, living player card backgrounds (src/anim/cardMotion.tsx CardAmbient), dark-mode Learn colours, phone tab row fix, Codex motion pass A34 (notes arrive written, Send to notes flies, call Blob lands above the ask bar).
+Submission folder (outside the repo): Desktop/ARIS submission: ARIS_Info_AIH.pdf (one-page write-up, answer 5 has a [teammate name] placeholder), ARIS_demo_script.md (5-minute video script).
+Git history was scanned for keys on 19 Dec: clean.
+
 ## Still to do (in this order)
-1. Done 18 Dec: G19 built directly (Use sample subjects on the notes step of onboarding, src/lib/sampleStudent.ts; Learn starts empty with Start learning, src/lib/learnNotes.ts). Remove the unused ../alar-G19 worktree.
-2. **Deploy** once (ask first), then check the live site loads and `/api/live` without the pitch code returns 403.
-3. Ask Areeb to try on the live site: a plant diagram, a fraction step story, a graph, voice with the pitch code.
-4. Optional: the corner Blob overlaps the bottom-right widget on 1366 and 1440 screens; offer extra right margin.
-5. Later: backup video and pitch.
+1. Ask Areeb: deploy to Vercel (live site is still on 6afd1ba), then check it loads and /api/live without the pitch code returns 403.
+2. Ask Areeb: make the GitHub repo public (needed for the form).
+3. Fill the teammate's name in answer 5 of the write-up and re-render the PDF (scratchpad topdf.cjs pattern: playwright page.pdf, A4, 2 cm margins).
+4. One live AI test on the deployed site (board drawing, handwriting check, a call with the pitch code).
+5. Record the demo video from the script; submit the Google Form (forms.gle/tEHQ88nYEkAUZk8C9) before 23:59 Dhaka, 19 Dec.
+
+Dev server note: a worktree that shares node_modules through a junction also shares Vite's dep cache, and two servers rewriting it crash the board with an invalid hook call. Run the main server with its own cache: npx vite --config node_modules/.alar-main.vite.config.mjs --port 5180 --strictPort --bypass-lock (that file sets cacheDir node_modules/.vite-main).
 
 ## Design rule added 18 Dec
 Two colours only: the page colour (white, or near-black in dark mode) and the exact Blob or subject colour. No tints or color-mix shades.
