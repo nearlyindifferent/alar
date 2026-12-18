@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
+import { ReadingIllustration } from '../anim/illustrations'
 import { ArrowRight, Check } from '../components/icons'
 import { Rich } from '../components/Rich'
 import { emphasiseKeywords, LEVEL_COUNT, startsHard, type JourneyLevel } from '../lib/journey'
@@ -122,6 +123,7 @@ export function ReadingCard({ level, subjectId, onPlay }: {
           Ask Blob
         </button>
       </div>
+      <ReadingIllustration text={text} />
       <div className="journey-reading-body">
         {level.reading.map((line, i) => (
           <Rich key={i} text={emphasiseKeywords(line, level.questions)} subjectId={subjectId} />
