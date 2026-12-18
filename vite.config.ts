@@ -9,5 +9,5 @@ export default defineConfig({
   server: { proxy: { '/api': 'http://127.0.0.1:8791' } },
   // attic/ holds code taken out of the app, kept until Areeb deletes it.
   // src/audit/ holds Neon's proof tests, which fail until each bug is fixed. Run them with: AUDIT=1 npx vitest run src/audit
-  test: { exclude: [...configDefaults.exclude, 'attic/**', ...(process.env.AUDIT ? [] : ['src/audit/**'])] },
+  test: { exclude: [...configDefaults.exclude, 'attic/**', '.claude/**', ...(process.env.AUDIT ? [] : ['src/audit/**'])] },
 })
