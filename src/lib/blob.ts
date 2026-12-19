@@ -342,6 +342,7 @@ picture: a generated illustration, which is costly. Leave it null unless the stu
         typeof x?.name === 'string' && x.args && typeof x.args === 'object' && !Array.isArray(x.args)).slice(0, 6) : []
       if (actions.length && !j.ask && typeof j.text !== 'string') return { ...title, text: '', actions, brain: r.brain }
       if (typeof j.text === 'string') {
+        j.text = j.text.replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, '') // no [1] citation marks on the board, even when the model adds them
         const graph = cleanGraph(j.graph)
         const drawing = (graph ? graphDrawing(graph) : undefined) ?? (typeof j.svg === 'string' ? svgDrawing(j.svg) : undefined) ?? cleanDrawing(j.drawing) ?? (Array.isArray(j.steps) ? cleanDrawing({ steps: j.steps }) : undefined)
         const picture = typeof j.picture === 'string' && j.picture.trim() ? j.picture.trim().slice(0, 300) : undefined
@@ -352,7 +353,7 @@ picture: a generated illustration, which is costly. Leave it null unless the stu
         const a = j.ask as { question?: unknown; options?: unknown } | null | undefined
         const ask = a && typeof a.question === 'string' && Array.isArray(a.options) && a.options.length >= 2
           ? { question: a.question.slice(0, 160), options: a.options.filter((o): o is string => typeof o === 'string' && !!o.trim()).slice(0, 4).map((o) => o.slice(0, 60)) } : undefined
-        if (ask && ask.options.length >= 2) return { ...title, text: j.text, ask, brain: r.brain }
+        if (ask && ask.options.length >= 2) return { ...title, text: j.text as string, ask, brain: r.brain }
         const base = { ...title, text: j.text + refused, ...(actions.length ? { actions } : {}), brain: r.brain }
         if (model3d) return { ...base, ...(made ? { text: made.text } : {}), model3d }
         if (card) return { ...base, card: card.kind === 'quiz' ? { kind: 'quiz', questions: card.questions.map(shuffled) } : card }
