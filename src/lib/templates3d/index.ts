@@ -1,3 +1,5 @@
+import { biologyBuilders, bioRequest } from './biology'
+import { chem2Builders, chem2Request } from './chem2'
 import { chemistryRequest, lattice, molecule } from './chemistry'
 import { solid, solidRequest } from './maths'
 import type { Example, Request3d } from './parts'
@@ -9,6 +11,7 @@ const builders: Record<string, (input: Request3d) => Example> = {
   molecule, nacl: lattice, diamond: lattice, graphite: lattice, metal: lattice, shells,
   solid, angle_with_plane: solid, field, atom, wave, cell, dna,
   motor, refraction, transformer, solar, charges, composite, net, symmetry,
+  ...biologyBuilders, ...chem2Builders,
 }
 export const templates = Object.keys(builders)
 
@@ -26,5 +29,5 @@ export function expandTemplate(raw: unknown): Example | { error: string } {
 
 /** Plain-language asks that map straight onto a template, for use with no AI. */
 export function templateRequest(question: string): Request3d | undefined {
-  return physics2Request(question) ?? maths2Request(question) ?? scienceRequest(question) ?? chemistryRequest(question) ?? solidRequest(question)
+  return bioRequest(question) ?? chem2Request(question) ?? physics2Request(question) ?? maths2Request(question) ?? scienceRequest(question) ?? chemistryRequest(question) ?? solidRequest(question)
 }
