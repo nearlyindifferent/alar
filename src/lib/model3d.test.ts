@@ -115,7 +115,7 @@ describe('offline models', () => {
     expect(offline3d('Plot z=x^2+y^2')?.model3d.surfaces?.[0].z).toBe('x^2 + y^2')
     expect(offline3d('Plot z = sin(x) * cos(y)')?.model3d.surfaces?.[0].z).toBe('sin(x) cos(y)')
     expect(offline3d('Plot z = x^2 + y^2 + 1')).toBeUndefined()
-    expect(offline3d('double helix')?.model3d.parts).toHaveLength(20)
+    expect(offline3d('double helix')?.model3d.parts).toHaveLength(40)
   })
   it.each([['H₂O', 2, 104.5], ['methane', 4, 109.47]] as const)('builds %s with the right angles', (name, count, angle) => {
     const model = offline3d(name + ' in 3D')!.model3d
@@ -131,7 +131,7 @@ describe('offline models', () => {
   it('has two backbones and ten paired rungs, with no substitute for unknown subjects', () => {
     const dna = offline3d('DNA hologram')!.model3d
     expect(cleanModel3d(dna)).toEqual(dna)
-    expect(dna.parts).toHaveLength(20)
+    expect(dna.parts).toHaveLength(40)
     expect(dna.links).toHaveLength(38)
     expect(offline3d('3D model of Jupiter')).toBeUndefined()
   })
