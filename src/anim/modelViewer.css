@@ -144,4 +144,7 @@ html[data-calm] .model-spin { display: none; }
 .model-card .model-label { font-size: 14px; line-height: 18px; padding: 2px 8px; }
 /* Excalidraw turns pointer events off on a card until it is activated; the full screen button always works. */
 .model-card header button { pointer-events: auto; }
+/* Locked: the card stays put and turns under the pointer. Unlocked: the board drags it with its answer. */
+.model-card[data-locked] .model-stage { pointer-events: auto; }
+.model-card header button[aria-pressed="false"] { background: var(--line); }
 .model-stage .model-label { z-index: 1; }

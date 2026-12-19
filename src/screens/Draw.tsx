@@ -311,6 +311,20 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     })
   }
 
+  /** Lock or unlock a 3D card together with the answer it belongs to. */
+  const toggleCard = (id: string) => {
+    const a = api.current
+    const board = a?.getSceneElements() ?? []
+    const card = board.find(e => e.id === id)
+    if (!a || !card) return
+    const group = card.groupIds.at(-1)
+    a.updateScene({
+      elements: board.map(e => e.id === id || (group && e.groupIds.includes(group)) ? newElementWith(e, { locked: !card.locked }) : e),
+      appState: { selectedElementIds: {}, selectedGroupIds: {}, editingGroupId: null, activeEmbeddable: null },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    })
+  }
+
   // Talking to Blob: speak, the words appear in the box, then Blob answers on the board and out loud.
   const [micError, setMicError] = useState('')
   const [calling, setCalling] = useState(!!firstCall || rehearsing) // talking with Blob out loud, on this board
@@ -430,9 +444,12 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       if (reply.model3d) {
         const [minX, , , maxY] = getCommonBounds(ans.length ? ans : you)
         // The converter has no embeddable type: build a rectangle, then turn it into one (same fields).
+        // Grouped with its answer and locked like it: unlock to move both together.
+        const group = crypto.randomUUID(), mine = new Set(ans.map(e => e.id))
         const card = newElementWith(convertToExcalidrawElements([{ type: 'rectangle', x: minX, y: maxY + 28, width: 440, height: 360,
-          strokeColor: 'transparent', backgroundColor: 'transparent', roundness: null }] as never)[0], { type: 'embeddable', link: MODEL_LINK, customData: { model3d: reply.model3d } } as never)
-        a.updateScene({ elements: [...a.getSceneElements(), card], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
+          strokeColor: 'transparent', backgroundColor: 'transparent', roundness: null }] as never)[0],
+          { type: 'embeddable', link: MODEL_LINK, customData: { model3d: reply.model3d }, groupIds: [group], locked: true } as never)
+        a.updateScene({ elements: [...a.getSceneElements().map(e => mine.has(e.id) ? newElementWith(e, { groupIds: [...e.groupIds, group] }) : e), card], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
         reveal(a, [card])
       }
     } finally {
@@ -719,7 +736,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         onScrollChange={(x, y, zoom) => placePaper(x, y, zoom.value)}
         validateEmbeddable={(link: string) => link === MODEL_LINK || undefined}
         renderEmbeddable={(el) => el.link === MODEL_LINK && el.customData?.model3d
-          ? <Suspense fallback={null}><BoardModel model={el.customData.model3d as Model3d} onOpen={() => { setModel(el.customData!.model3d as Model3d); setShowModel(true) }} /></Suspense>
+          ? <Suspense fallback={null}><BoardModel model={el.customData.model3d as Model3d} locked={el.locked} onLock={() => toggleCard(el.id)} onOpen={() => { setModel(el.customData!.model3d as Model3d); setShowModel(true) }} /></Suspense>
           : null}
         UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false }, tools: { image: false } }}
         onChange={(elements, appState, files) => {
