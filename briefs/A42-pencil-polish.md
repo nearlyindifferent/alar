@@ -1,0 +1,21 @@
+# A42: Pencil polish (a hand on the ball, sound that follows each stroke, labels that never cross lines, 3D in the board's style)
+
+Areeb loves the board's handwriting and drawings ("crazy good"). Four fixes, all today, so keep it tight: about an hour, then stop and report.
+
+## Rules
+Flat, no shadows, gradients, glow or blur. House spring `cubic-bezier(0.2, 1.15, 0.3, 1)`, `move()`/`still()` from `src/anim/startMotion.ts`. Respect reduced motion and calm. No emoji, no em dashes in UI text. No live AI calls (mock `/api/blob` like `scratchpad`-style Playwright checks do). Removed code goes to `attic/snippets/A42-*.txt`. Do not commit. Dev server on port 5203 with its own cache (`node_modules/.alar-A42.vite.config.mjs` exists).
+
+## 1. A hand on the ball
+When Blob writes, his arm stretches out and ends in a round ball that holds the pencil (`src/anim/boardPencil.ts`, `pencilHand`, the `drop` circle). Give that ball a small, cute hand: little flat fingers curled around the pencil (same blue as Blob, ink outline like the pencil's), clearly gripping it. When the hand arrives it pops in (scale from 0 with the house spring, a tiny overshoot), and when Blob finishes it pops out with the sparks. It must stay sharp and the same size at any zoom, like the pencil already does, and look right in light and dark mode and on the paper style.
+
+## 2. Pencil sound that follows the strokes
+Today `scribble()` in `src/lib/sound.ts` plays one of four short real recordings (`public/sounds/pencil-1..4.mp3`) when each stroke starts. Areeb says it sounds a bit like chalk, and real writing is stroke by stroke: when you write "MA" you hear the M's strokes, a tiny gap, then the A's. Make the sound follow the actual strokes Blob draws: start when the pencil touches down, last as long as that stroke (loop or trim a clip with a short fade so a long line scratches longer and a dot is a tick), stop when the pencil lifts, a slight gap between letters and words. Make it warmer and softer, more graphite than chalk: Web Audio with a low-pass (around 3 to 4 kHz), a little high-pass to remove rumble, gentle volume, small random pitch and level changes per stroke. One `AudioContext`, created after the first user gesture, never more than two strokes sounding at once, silent when sound is off (`soundOn()`), the tab is hidden, or reduced motion is on. Keep the existing credits.
+
+## 3. Labels never cross lines
+On a board drawing, a label was written right on top of the line it names (the word "hypotenuse" sat across the triangle's hypotenuse). Fix it where drawings become board elements (`src/lib/sketch.ts`, `drawingSkeleton`, and the SVG path `svgDrawing`): after laying out, measure each text label's box and, if it crosses or touches any line, arrow or shape outline, move it a little away, perpendicular to that line and to the outside of the shape, until it is clear by a small margin, without moving onto another label or off the drawing. Leader lines still point at what they name. Unit tests in `src/lib/sketch.test.ts` (a right triangle with "hypotenuse", "height", "base" labels placed on its sides must end up clear of all three sides; labels already clear must not move).
+
+## 4. 3D in the board's style
+The 3D viewer (`src/anim/ModelViewer.tsx`, `modelScene.ts`, `mathScene.ts`, `modelViewer.css`) should feel like part of the same board: axis letters, tick numbers and labels in the board's handwriting font (Excalifont, as Blob's board writing uses in the Sketch and Paper styles; use the app's clean font only when the board style is Clean), the title in the same handwriting, and lines with the same ink colours as the board. Keep it readable and flat.
+
+## Check
+Chrome via Playwright at 1440x900 and 390x844 with a mocked board answer: the hand popping in and out mid-writing (frames in `scratchpad/A42-hand-*.png`), a right triangle with labels (`scratchpad/A42-labels.png`), the 3D saddle and helix offline examples (ask "show me a saddle in 3D"). Log when stroke sounds start and stop against the pencil's touch-downs and lifts to prove they line up. Run `npx tsc -b` and `npx vitest run --maxWorkers=2`. Write what you did, what you checked and what you could not do to `scratchpad/A42-result.txt`. Stop the dev server.
