@@ -1,0 +1,2 @@
+// Removed from src/screens/Draw.tsx board chips (A42b): 3D models now live on the board as cards.
+{model && <button className="chip model-chip" onClick={() => setShowModel(true)}>Open 3D model</button>}

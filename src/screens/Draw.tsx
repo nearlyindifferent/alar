@@ -42,6 +42,8 @@ import type { Source } from '../lib/types'
 import type { Model3d } from '../lib/model3d'
 
 const ModelViewer = lazy(() => import('../anim/ModelViewer'))
+const BoardModel = lazy(() => import('../anim/BoardModel'))
+const MODEL_LINK = 'alar:3d'
 
 type El = { id: string; type: string; text?: string; x: number; y: number; width: number; height: number; isDeleted?: boolean }
 
@@ -424,7 +426,14 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       if (reply.picture) void paint(a, reply.picture, ans) // reserves its space now, so the next answer goes around it
       await motion.write(ans)
       if (reply.card?.kind === 'flashcards') setStudy(reply.card)
-      if (reply.model3d) { setModel(reply.model3d); setShowModel(true) }
+      // The model lands on the board as a card under the answer: saved with the board, turnable in place.
+      if (reply.model3d) {
+        const [minX, , , maxY] = getCommonBounds(ans.length ? ans : you)
+        const card = newElementWith(convertToExcalidrawElements([{ type: 'embeddable', x: minX, y: maxY + 28, width: 440, height: 360,
+          link: MODEL_LINK, strokeColor: 'transparent', backgroundColor: 'transparent' }] as never)[0], { customData: { model3d: reply.model3d } })
+        a.updateScene({ elements: [...a.getSceneElements(), card], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
+        reveal(a, [card])
+      }
     } finally {
       motion.finish()
       running.current = false
@@ -707,6 +716,10 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
         initialData={initial}
         theme={dark ? 'dark' : 'light'}
         onScrollChange={(x, y, zoom) => placePaper(x, y, zoom.value)}
+        validateEmbeddable={(link: string) => link === MODEL_LINK || undefined}
+        renderEmbeddable={(el) => el.link === MODEL_LINK && el.customData?.model3d
+          ? <Suspense fallback={null}><BoardModel model={el.customData.model3d as Model3d} onOpen={() => { setModel(el.customData!.model3d as Model3d); setShowModel(true) }} /></Suspense>
+          : null}
         UIOptions={{ canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false }, tools: { image: false } }}
         onChange={(elements, appState, files) => {
           if (appState.isLoading) return
@@ -850,13 +863,12 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
             <p>Ask {blobName}, or click anywhere on the board to write.</p>
           </div>
         )}
-        {!busy && !arriving && !study && !showModel && (model || sent || (!empty && (picked > 0 || locks.length > 0))) && (
+        {!busy && !arriving && !study && !showModel && (sent || (!empty && (picked > 0 || locks.length > 0))) && (
           <div className="board-chips">
             {sent ? <span key={sent} className="board-hint" role="status">{sent}</span>
               : picked > 0
               ? <><span className="board-hint">Asking about the {picked} thing{picked === 1 ? '' : 's'} you selected</span><button type="button" className="chip" onClick={() => void sendToNotes()}>Send to notes</button></>
               : null}
-            {model && <button className="chip model-chip" onClick={() => setShowModel(true)}>Open 3D model</button>}
             {locks.length > 0 && <button className="chip" onClick={() => void markQuiz()}>Mark my quiz</button>}
           </div>
         )}
