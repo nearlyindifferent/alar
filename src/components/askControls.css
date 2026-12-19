@@ -31,10 +31,22 @@
   transform-origin: left center;
 }
 .ask-wheel > span:first-child:not(:last-child) { opacity: 0; }
-.ask-wheel > span:last-child { pointer-events: auto; cursor: pointer; }
-@media (hover: hover) {
-  .ask-wheel > span:last-child:hover { color: var(--accent-strong); }
+.ask-wheel > .ask-now { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.ask-now > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ask-now:has(.ask-tab) { cursor: pointer; }
+.ask-tab {
+  flex: none;
+  padding: 0 7px;
+  border: 1.5px solid var(--line);
+  border-radius: 7px;
+  font: 600 12px/20px var(--font);
+  color: var(--ink-2);
+  background: var(--paper);
 }
+@media (hover: hover) {
+  .ask-now:has(.ask-tab):hover { color: var(--accent-strong); }
+}
+@media (hover: none) { .ask-tab { display: none; } }
 
 /* Leave the intro in flow so the timer can cover it without moving the field. */
 .subject-home:has(.focus-timer) > h1,

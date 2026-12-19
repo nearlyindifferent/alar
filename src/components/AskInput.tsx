@@ -50,6 +50,8 @@ export function AskInput({ subject, blob, board = false, suggest, value, onValue
   const visible = suggest && !value
   const items = ideas(subject, blob, board, short)
   const current = items[step % items.length]
+  // Tips and questions are only hints; Tab takes real asks only.
+  const takeable = visible && !/^Tip:|\?$/.test(current)
 
   useLayoutEffect(() => {
     const el = field.current!
@@ -84,19 +86,20 @@ export function AskInput({ subject, blob, board = false, suggest, value, onValue
   return (
     <span className="ask-field">
       <input {...input} ref={field} value={value} onChange={e => onValue(e.target.value)}
-        aria-description={visible ? `Tab to use: ${current}` : undefined}
+        aria-description={takeable ? `Tab to use: ${current}` : undefined}
         onKeyDown={e => {
-          if (visible && e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.nativeEvent.isComposing) {
+          if (takeable && e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.nativeEvent.isComposing) {
             e.preventDefault()
             onValue(current)
           } else onKeyDown?.(e)
         }} />
       {visible && <span className="ask-wheel" ref={wheel} aria-hidden="true">
         {step > 0 && <span>{items[(step - 1) % items.length]}</span>}
-        <span onMouseDown={e => e.preventDefault()} onClick={() => {
+        <span className="ask-now" onMouseDown={e => e.preventDefault()} onClick={() => {
+          if (!takeable) return
           field.current?.focus({ preventScroll: true })
           onValue(current)
-        }}>{current}</span>
+        }}><span>{current}</span>{takeable && <kbd className="ask-tab">Tab</kbd>}</span>
       </span>}
     </span>
   )
