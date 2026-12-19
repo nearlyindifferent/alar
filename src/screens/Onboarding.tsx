@@ -22,9 +22,7 @@ import type { Subject, ThemeName } from '../lib/types'
 import '../styles/onboarding.css'
 
 const SUBJECTS = sampleState(0).subjects
-const steps = ['hello', 'you', 'subjects', 'exam', 'name', 'look', 'notes', 'ready'] as const
-const COMMON_SUBJECTS = ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'English', 'Computer Science', 'Economics', 'Business', 'Accounting', 'Geography', 'History', 'Bengali']
-const SUBJECT_COLOURS: ThemeName[] = ['blue', 'violet', 'teal', 'green', 'orange', 'red', 'pink', 'brown', 'graphite']
+const steps = ['hello', 'you', 'exam', 'name', 'look', 'subject', 'notes', 'ready'] as const
 const LEVELS = ['Grade 6 to 8', 'O Level / IGCSE', 'A Level'] as const
 const EXAMS = [['week', 'This week'], ['fortnight', 'In 1 to 2 weeks'], ['month', 'This month'], ['unsure', 'Not sure yet']] as const
 const EXAM_DAYS = { week: 5, fortnight: 12, month: 26 } as const
@@ -91,13 +89,10 @@ export function Onboarding() {
   const [filingNow, setFilingNow] = useState(false)
   const [error, setError] = useState(false)
   const [paste, setPaste] = useState('')
-  const [picks, setPicks] = useState<string[]>([]) // the subjects they study, in the order they picked them
-  const [extra, setExtra] = useState('') // a subject that is not in the list
+  const [subName, setSubName] = useState('')
+  const [subColor, setSubColor] = useState<ThemeName>('blue')
   const blobName = name.trim() || 'Blob'
-  const mineAll: Subject[] = (picks.length ? picks : ['My subject']).map((name, i) => ({ id: i === 0 ? 'first' : 'pick-' + i, name, color: SUBJECT_COLOURS[i % SUBJECT_COLOURS.length], mode: 'notes', chapters: [] }))
-  const mine = mineAll[0]
-  const togglePick = (name: string) => { cue('pick'); setPicks((p) => (p.includes(name) ? p.filter((x) => x !== name) : [...p, name])) }
-  const addExtra = () => { const n = extra.trim().slice(0, 30); if (n && !picks.includes(n)) { cue('pick'); setPicks((p) => [...p, n]) } setExtra('') }
+  const mine: Subject = { id: 'first', name: subName.trim() || 'My subject', color: subColor, mode: 'notes', chapters: [] }
   const saved = { ...settings, blobName, theme, look, studentName: student.trim() || settings.studentName, level, nextExam: exam }
   const go = (next: Step, direction = 1) => {
     if (!root.current) return
@@ -107,12 +102,12 @@ export function Onboarding() {
       setError(false)
     }, direction)
   }
-  const filing = useFiling([...SUBJECTS, ...mineAll], () => go('ready'))
+  const filing = useFiling([...SUBJECTS, mine], () => go('ready'))
   const addFile = (f: Awaited<ReturnType<typeof readFile>>, file?: File) => {
     setFilingNow(true)
     const id = uid()
     setState(() => ({
-      ...emptyState(Date.now()), settings: saved, subjects: mineAll,
+      ...emptyState(Date.now()), settings: saved, subjects: [mine],
       sources: [{ id, subjectId: mine.id, title: f.title, kind: f.kind, text: f.text, addedAt: Date.now() }],
     }))
     if (file) void keepFile(id, file).then(() => updateNote(id, { original: file.type || 'application/pdf' })).catch(() => {})
@@ -125,7 +120,7 @@ export function Onboarding() {
     cue('tap')
     filing.remember(event.currentTarget)
     setFilingNow(true)
-    setState(() => withSamples(sampleState(Date.now()), saved, mineAll))
+    setState(() => withSamples(sampleState(Date.now()), saved, mine))
     filing.fileInto(['math', 'phy', 'chem', 'bio']) // the same filing animation as a dropped file, then on to the last page
   }
   const take = async (f?: File) => {
@@ -141,10 +136,10 @@ export function Onboarding() {
   }
   const skip = () => {
     cue('tap')
-    setState(() => ({ ...emptyState(Date.now()), settings: saved, subjects: mineAll }))
+    setState(() => ({ ...emptyState(Date.now()), settings: saved, subjects: [mine] }))
     go('ready')
   }
-  const disabled = busy || filingNow || (step === 'subjects' && !picks.length) || (step === 'you' && !student.trim()) || (step === 'paste' && !paste.trim())
+  const disabled = busy || filingNow || (step === 'subject' && !subName.trim()) || (step === 'you' && !student.trim()) || (step === 'paste' && !paste.trim())
   function next() {
     if (disabled || opening || step === 'notes') return
     cue(step === 'ready' ? 'done' : 'tap')
@@ -228,19 +223,14 @@ export function Onboarding() {
             </div>
           </>}
 
-          {step === 'subjects' && <>
-            <h1 tabIndex={-1}>Which subjects do you study?</h1>
-            <p className="onb-ask">Pick as many as you like. Each one becomes a folder.</p>
-            <div className="onb-levels onb-subjects" role="group" aria-label="Your subjects">
-              {[...COMMON_SUBJECTS, ...picks.filter((p) => !COMMON_SUBJECTS.includes(p))].map((name) => (
-                <button key={name} type="button" aria-pressed={picks.includes(name)} className={picks.includes(name) ? 'on' : ''} onClick={() => togglePick(name)}>{name}</button>
-              ))}
+          {step === 'subject' && <>
+            <h1 tabIndex={-1}>Make your first subject.</h1>
+            <div className="onb-subject-name">
+              <span className="onb-folder" style={{ color: accent(subColor) }}><FileGlyph kind="folder" /></span>
+              <input className="onb-name" value={subName} onChange={e => setSubName(e.target.value)}
+                maxLength={30} autoComplete="off" placeholder="e.g. Physics" aria-label="Subject name" />
             </div>
-            <div className="onb-extra">
-              <input value={extra} onChange={(e) => setExtra(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addExtra() } }}
-                maxLength={30} placeholder="Another subject" aria-label="Another subject" />
-              <button type="button" onClick={addExtra} disabled={!extra.trim()}>Add</button>
-            </div>
+            <BlobPalette withBlack theme={subColor} onPick={t => { cue('pick'); setSubColor(t) }} />
           </>}
 
           {step === 'notes' && <>
