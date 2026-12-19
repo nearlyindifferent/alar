@@ -19,7 +19,7 @@ if (new URLSearchParams(location.search).has('reset')) { localStorage.removeItem
 
 const Gallery = import.meta.env.DEV && new URLSearchParams(location.search).has('illustrations')
   ? lazy(() => import('./anim/illustrations/Gallery')) : null
-
+import { LevelUp } from './anim/LevelUp'
 export default function App() {
   if (Gallery) return <Suspense><Gallery /></Suspense>
   return <StudyApp />
@@ -93,5 +93,5 @@ function StudyApp() {
     )
   }
 
-  return onboarded ? <Home /> : <Onboarding />
+  return onboarded ? <><Home /><LevelUp /></> : <Onboarding />
 }

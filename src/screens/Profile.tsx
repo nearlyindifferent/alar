@@ -15,7 +15,8 @@ import {
   subscribeParentLink,
   unlinkParent,
 } from '../lib/parentLink'
-import { cardTier, hasPlayed, overallFromRating, profileStats, tierLabel, tierRank, type CardTier } from '../lib/profile'
+import { hasPlayed, tierLabel, tierRank, type CardTier } from '../lib/profile'
+import { levelInfo, tierStart } from '../lib/level'
 import { getState, setState, useAlar } from '../lib/store'
 import { accent } from '../lib/theme'
 import type { AppState, CardStyle, Subject } from '../lib/types'
@@ -737,7 +738,6 @@ function SpecialParticles({
 }
 
 const tiers: CardTier[] = ['bronze', 'silver', 'gold', 'special']
-const FLOOR: Record<CardTier, number> = { bronze: 1, silver: 65, gold: 75, special: 85 }
 
 function TierEmblem({ tier }: { tier: CardTier }) {
   return (
@@ -803,10 +803,9 @@ export function Profile() {
   const [tierUpSeq, setTierUpSeq] = useState(0)
 
   const rating = typeof s.rating === 'number' && Number.isFinite(s.rating) ? s.rating : DEFAULT_RATING
-  const overall = overallFromRating(rating)
-  const tier = cardTier(overall)
+  const lv = levelInfo(s.xp)
+  const tier = lv.tier // tiers now come from the student's level
   const isSpecial = false // Special keeps its colours but sits like every other card (Areeb: the breakout covered the card)
-  const stats = profileStats(s)
   const fresh = !hasPlayed(s) // nothing done yet: dashes, not a fake 50
   const { cardRef, particleRefs, haloRefs, onPointerMove, onPointerLeave } = useSpecialStage(isSpecial, tierUpSeq)
   const card = earnedCards(s).has(s.settings.card ?? 'tier') ? s.settings.card ?? 'tier' : 'tier'
@@ -848,7 +847,7 @@ export function Profile() {
           <section
             ref={cardRef}
             className={`player-card tier-${tier === 'special' ? 'top' : tier} ${tierUp ? 'tier-up' : ''}`}
-            aria-label={`${blobName} player card, overall ${overall}, ${tierLabel(tier)} tier`}
+            aria-label={`${blobName} player card, level ${lv.level}, ${tierLabel(tier)} tier`}
             onPointerMove={isSpecial ? onPointerMove : undefined}
             onPointerLeave={isSpecial ? onPointerLeave : undefined}
           >
@@ -861,7 +860,8 @@ export function Profile() {
             )}
             <div className="player-card-stage">
               <CardPattern face={face} />
-              {fresh ? <strong className="player-card-ovr" aria-hidden>–</strong> : <Overall key={overall} value={overall} />}
+              <Overall key={lv.level} value={lv.level} />
+              <small className="player-card-lvl" aria-hidden>LVL</small>
               <div className="player-card-tier">
                 <div key={`crest-${tier}-${tierUpSeq}`} className="player-card-crest">
                   <svg viewBox="0 0 100 62" fill="currentColor" aria-hidden>
@@ -877,14 +877,10 @@ export function Profile() {
               <PosterBlob name={blobName} tierUp={tierUp} />
               {tierUp && <span key={tierUpSeq} className="player-card-event" role="status">Tier up · {tierLabel(tier)}</span>}
             </div>
-            <ul className="player-card-stats" aria-label="Player stats">
-              {stats.map(st => (
-                <li key={st.code} title={st.detail}>
-                  <b>{fresh ? '–' : st.value}</b>
-                  <span>{st.code}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="player-card-xp" aria-label={`${lv.into} of ${lv.need} XP to level ${lv.level + 1}`}>
+              <b>{lv.into} / {lv.need} XP</b>
+              <span aria-hidden><i style={{ width: `${Math.max(3, (lv.into / lv.need) * 100)}%` }} /></span>
+            </div>
           </section>
         </div>
 
@@ -892,9 +888,9 @@ export function Profile() {
           <span className="label">Profile</span>
           <NameEdit name={studentName} />
           <p className="profile-sub">
-            Studying with <b>{blobName}</b>. {fresh ? 'Play your first Learn level to start your rating.' : 'Play Learn levels to raise your overall rating.'}
+            Studying with <b>{blobName}</b>. {fresh ? 'Earn XP by playing Learn, finishing work and focusing to level up.' : 'Every bit of work earns XP. Level up to reach the next tier.'}
           </p>
-          {!fresh && <NextTier tier={tier} overall={overall} />}
+          <NextTier tier={tier} level={lv.level} />
           <CardPicker value={card} />
           <button className="cap blue profile-customise-btn" onClick={() => setCustom(true)}>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -911,8 +907,8 @@ export function Profile() {
 
       <dl className="stats profile-stats">
         <div>
-          <dt>XP</dt>
-          <dd>{s.xp ?? 0}</dd>
+          <dt>Level</dt>
+          <dd>{lv.level} <em className="profile-delta">{s.xp ?? 0} XP</em></dd>
         </div>
         <div>
           <dt>Rating</dt>
@@ -968,7 +964,7 @@ function earnedCards(s: AppState): Set<CardStyle> {
   const won = new Set<CardStyle>(['tier'])
   const played = new Set(Object.values(s.journeys ?? {}).filter((j) => j.levels.some((l) => l.done)).map((j) => s.subjects.find((x) => x.id === j.subjectId)?.name ?? ''))
   for (const [card, name] of SUBJECT_CARD) if ([...played].some((n) => name.test(n))) won.add(card)
-  if (tierRank(cardTier(overallFromRating(s.rating))) >= tierRank('silver')) won.add('ink')
+  if (tierRank(levelInfo(s.xp).tier) >= tierRank('silver')) won.add('ink')
   return won
 }
 
@@ -992,13 +988,13 @@ function CardPicker({ value }: { value: CardStyle }) {
 }
 
 /** Tiers unlock by playing, so only the next one is shown, with how far away it is. */
-function NextTier({ tier, overall }: { tier: CardTier; overall: number }) {
+function NextTier({ tier, level }: { tier: CardTier; level: number }) {
   const next = tiers[tierRank(tier) + 1]
-  if (!next) return <p className="next-tier"><b>Top tier.</b> Keep playing to stay there.</p>
-  const from = FLOOR[tier], to = FLOOR[next]
+  if (!next) return <p className="next-tier"><b>Top tier.</b> Keep levelling up.</p>
+  const from = tierStart[tier], to = tierStart[next], overall = level
   return (
     <div className="next-tier">
-      <p><b>Next: {tierLabel(next)}</b> at {to} overall. {to - overall} to go.</p>
+      <p><b>Next: {tierLabel(next)}</b> at level {to}. {to - overall} to go.</p>
       <span className="next-tier-bar" aria-hidden><i style={{ width: `${Math.max(4, Math.min(100, ((overall - from) / (to - from)) * 100))}%` }} /></span>
     </div>
   )

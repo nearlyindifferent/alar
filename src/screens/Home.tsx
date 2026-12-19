@@ -37,7 +37,8 @@ import { Subjects } from './Subjects'
 import { Journey } from './Journey'
 import { Work } from './Work'
 import { Profile } from './Profile'
-import { cardTier, hasPlayed, overallFromRating } from '../lib/profile'
+import { hasPlayed } from '../lib/profile'
+import { levelInfo } from '../lib/level'
 import '../styles/game.css'
 import '../styles/shell.css'
 
@@ -200,8 +201,7 @@ export function Home() {
     slidePanel(() => setSide(false))
     if (insideSide) requestAnimationFrame(() => showBtnRef.current?.focus({ preventScroll: true }))
   }
-  const overall = overallFromRating(s.rating)
-  const tier = cardTier(overall)
+  const { level: overall, tier } = levelInfo(s.xp) // the corner badge shows the level
   const showProfile = page === 'profile' || profileClosing
   // Keep the grid and its scroll position underneath the workspace for the return trip.
   const grid = (

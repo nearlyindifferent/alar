@@ -413,3 +413,27 @@
 .card-physics span { background: #c9b6ff; }
 
 .card-next { flex-basis: 100%; color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+
+/* Level replaces the six stats: the big number is the level, the strip is the XP to the next one. */
+.player-card-lvl {
+  position: absolute;
+  top: 44cqw;
+  left: 5cqw;
+  font-size: 6cqw;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+.tier-special .player-card-lvl, .player-card-stage:has([data-headwear=true]) .player-card-lvl { top: 3cqw; }
+.player-card-xp {
+  display: grid;
+  gap: 2.4cqw;
+  margin: 0;
+  padding: 4.2cqw 6cqw 4.8cqw;
+  color: var(--field);
+  background: var(--strip);
+  font-size: 5cqw;
+}
+.tier-special .player-card-xp { position: relative; border-radius: 0 0 22px 22px; }
+.player-card-xp b { font-variant-numeric: tabular-nums; }
+.player-card-xp span { height: 2.6cqw; border-radius: 99px; background: color-mix(in srgb, currentColor 22%, transparent); overflow: hidden; }
+.player-card-xp i { display: block; height: 100%; border-radius: inherit; background: currentColor; }
