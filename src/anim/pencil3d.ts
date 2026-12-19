@@ -61,7 +61,7 @@ export function sketchLines(T: Three, edges: BufferGeometry, amount: number, see
 export function washMaterial(T: Three): ShaderMaterial {
   return new T.ShaderMaterial({
     polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
-    uniforms: { wash: { value: new T.Color() }, ink: { value: new T.Color() }, px: { value: 1 } },
+    uniforms: { wash: { value: new T.Color() }, ink: { value: new T.Color() }, paper: { value: new T.Color() }, show: { value: 1 }, px: { value: 1 } },
     vertexShader: `
       varying vec3 vn;
       void main() {
@@ -69,7 +69,7 @@ export function washMaterial(T: Three): ShaderMaterial {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
-      uniform vec3 wash; uniform vec3 ink; uniform float px;
+      uniform vec3 wash; uniform vec3 ink; uniform vec3 paper; uniform float show; uniform float px;
       varying vec3 vn;
       float stroke(float t, float width) { return 1.0 - smoothstep(width, width + .12, abs(fract(t) - .5) * 2.0); }
       void main() {
@@ -79,8 +79,11 @@ export function washMaterial(T: Three): ShaderMaterial {
         float hatch = 0.0;
         if (d < -.05) hatch = stroke((f.x + f.y + jitter) / 6.0, .22);
         if (d < -.5) hatch = max(hatch, stroke((f.x - f.y + jitter) / 6.0, .22));
-        gl_FragColor = vec4(mix(wash, ink, hatch * .5), 1.0);
+        gl_FragColor = vec4(mix(paper, mix(wash, ink, hatch * .5), show), 1.0);
         #include <colorspace_fragment>
       }`,
   })
 }
+
+/** A line pass that a pencil reveals front to back: only the first part of its segments is drawn. */
+export const drawn = (geo: BufferGeometry, t: number) => geo.setDrawRange(0, Math.ceil(geo.getAttribute('position').count * t) & ~1)

@@ -4,7 +4,7 @@ import { smooth, spring } from './Gooey'
 import { reduced } from './motion'
 import { mathScene } from './mathScene'
 import { PENCIL } from './boardHand'
-import { fuzz, sketchLines, washMaterial } from './pencil3d'
+import { drawn, fuzz, sketchLines, washMaterial } from './pencil3d'
 
 type Three = typeof import('three')
 type Part = Model3d['parts'][number]
@@ -29,12 +29,13 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
   const pivot = new T.Group(), group = new T.Group()
   scene.add(pivot)
   pivot.add(group)
-  const outline = new T.MeshBasicMaterial({ side: T.BackSide })
+  const outline = new T.MeshBasicMaterial({ side: T.BackSide, transparent: true })
   // Pencil: a firm pass, a fainter second pass, and dashed construction lines for the far edges.
   const edges = new T.LineBasicMaterial({ transparent: true, opacity: .9, depthWrite: false })
   const second = new T.LineBasicMaterial({ transparent: true, opacity: .38, depthWrite: false })
   const far = new T.LineDashedMaterial({ transparent: true, opacity: .5, depthFunc: T.GreaterDepth, depthWrite: false })
   const materials = new Map<string, ShaderMaterial>()
+  const passes: BufferGeometry[] = []
   const edgeParts: { mesh: Mesh; lines: BufferGeometry }[] = []
   const geometries = new Set<BufferGeometry>()
   const pieces: { mesh: Mesh; grow: ReturnType<typeof spring>; delay: number }[] = []
@@ -141,6 +142,7 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
     dashed.renderOrder = 2
     geometries.add(a)
     geometries.add(b)
+    passes.push(a, b)
     mesh.add(new T.LineSegments(a, edges), new T.LineSegments(b, second), dashed)
   }
   far.dashSize = far.gapSize = radius * .035
@@ -213,6 +215,15 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
   }
 
   const pointers = new Map<number, { x: number; y: number }>()
+  // The pencil draws the lines in over .9s; the wash fades in just behind.
+  const sweep = (t: number) => {
+    const line = smooth(t), wash = smooth((t - .25) / .75)
+    passes.forEach(g => drawn(g, line))
+    plot?.reveal(line)
+    outline.opacity = Math.min(1, line * 1.5)
+    edges.opacity = .9 * line; second.opacity = .38 * line; far.opacity = .5 * line
+    materials.forEach(m => { m.uniforms.show.value = wash })
+  }
   let calm = reduced(), paused = false, frame = 0, previous = 0, elapsed = 0, built = false
   let vx = 0, vy = 0, released = 0, lastMove = 0
   const spin = spring()
@@ -245,6 +256,7 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
     elapsed += dt
     if (!built) {
       built = calm || elapsed >= 1.12
+      sweep(built ? 1 : elapsed / .9 > 1 ? 1 : elapsed / .9)
       // Use the same time as the springs so a slow first WebGL frame cannot skip the ring.
       const progress = smooth(elapsed / .58)
       const scale = .09 + .91 * progress
@@ -348,7 +360,8 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
     const sheet = new T.Color(getComputedStyle(stage).getPropertyValue('--paper').trim() || (dark ? '#121212' : '#ffffff'))
     materials.forEach((m, name) => {
       m.uniforms.ink.value.copy(outline.color)
-      m.uniforms.wash.value.set(colors3d[name as keyof typeof colors3d]).lerp(sheet, dark ? .62 : .72)
+      m.uniforms.paper.value.copy(sheet)
+      m.uniforms.wash.value.set(colors3d[name as keyof typeof colors3d]).lerp(sheet, dark ? .8 : .72)
     })
     plot?.preferences(dark)
     wake()
