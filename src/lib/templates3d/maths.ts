@@ -119,7 +119,8 @@ export function solid(input: Request3d): Example {
 }
 
 export function solidRequest(q: string): Request3d | undefined {
-  const phrase = q.toLowerCase().replace(/[- ]based /g, ' ').replace(/[- ]base /g, ' ')
+  const cube = /\bcube\b/i.test(q) && !/\bcuboid\b/i.test(q)
+  const phrase = q.toLowerCase().replace(/[- ]based /g, ' ').replace(/[- ]base /g, ' ').replace(/\bcube\b/g, 'cuboid')
   const shape = /\b(angle|diagonal)\b/.test(phrase) && /\b(cuboid|plane|base)\b/.test(phrase)
     ? 'angle_with_plane'
     : (Object.keys(shapes) as Shape[]).find(s => new RegExp('\\b' + s.replaceAll('_', '[ _-]') + '\\b').test(phrase))
@@ -130,6 +131,10 @@ export function solidRequest(q: string): Request3d | undefined {
   const aliases: Record<string, string> = { radius: 'r', diameter: 'd', length: 'l', width: 'w', depth: 'w', height: 'h', side: 'a', base: 'a' }
   const matches = [...phrase.matchAll(/\b(radius|diameter|length|width|depth|height|side|base|[rlwha])\s*(?:of|is|=|:)?\s*([+-]?(?:\d+\.?\d*|\.\d+))/g)]
   const numbers = phrase.replace(/\b3[ -]?d\b/g, '').match(/[+-]?(?:\d+\.?\d*|\.\d+)/g) ?? []
+  if (cube && shape === 'cuboid') {
+    const side = numbers.length === 1 ? Number(numbers[0]) : 4
+    return { ...request, l: side, w: side, h: side }
+  }
   if (!numbers.length && !/\b(radius|diameter|length|width|height|side)\b/.test(phrase)) {
     for (const k of keys) request[k] = defaults[k]
   } else if (!matches.length && numbers.length === keys.length && /\d\s*(?:x|×|by)\s*\d/.test(phrase)) {

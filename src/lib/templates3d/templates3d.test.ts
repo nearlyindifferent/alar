@@ -124,6 +124,7 @@ describe('offline asks', () => {
     ['DNA in 3D', 'DNA'],
     ['3D model of a sodium atom', 'Sodium'],
     ['transverse wave in 3D', 'Transverse'],
+    ['a cube with side 4 in 3D', 'Cuboid'],
   ])('%s', (q, title) => {
     expect(offline3d(q)?.model3d.title).toContain(title)
   })
