@@ -1,0 +1,43 @@
+.action-pills {
+  position: fixed;
+  z-index: 50;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  max-height: min(26vh, 150px);
+  overflow: auto;
+  pointer-events: none;
+  scrollbar-width: thin;
+}
+.action-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  animation: action-in .36s cubic-bezier(0.2, 1.15, 0.3, 1);
+}
+.action-pill button {
+  flex: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  color: var(--blob-accent, var(--accent));
+  font-weight: 650;
+  padding: 4px;
+  margin: -4px;
+}
+.action-pill button:hover { text-decoration: underline; }
+@keyframes action-in { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+html[data-calm] .action-pill { animation: none; }
+@media (prefers-reduced-motion: reduce) { .action-pill { animation: none; } }

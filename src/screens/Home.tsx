@@ -1,5 +1,6 @@
 import { AskInput } from '../components/AskInput'
-import { FocusTimer } from '../components/FocusTimer'
+import { FocusTimer, useFocusCommands } from '../components/FocusTimer'
+import { ActionPills } from '../components/ActionPills'
 import { useAskPopup } from '../anim/askPopup'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LiquidBlob } from '../anim/LiquidBlob'
@@ -18,11 +19,11 @@ import { addNote, addSource, updateNote } from '../lib/subjects'
 import { keepFile, openFile } from '../lib/files'
 import { mergeNotes } from '../lib/combine'
 import { pitchCommand } from '../lib/live'
-import { settingsCommand } from '../lib/settingsCommand'
+import { agentCommand, runTool } from '../lib/agent'
 import { dragKey } from '../lib/nav'
 import type { Source } from '../lib/types'
 import { readFile } from '../lib/readFile'
-import { canListen } from '../lib/voice'
+import { canListen, say } from '../lib/voice'
 import { useDictation, Waveform } from '../components/Dictation'
 import { makeQuiz } from '../lib/blob'
 import { Rich } from '../components/Rich'
@@ -70,17 +71,16 @@ export function Home() {
   // The Plan panel on the right: stays as the student left it; Blob opens it when a plan is approved.
   const [planOpen, setPlanOpenState] = useState(() => localStorage.getItem('alar.plan.open') === '1' && innerWidth > 1100)
   const setPlanOpen = (v: boolean) => { setPlanOpenState(v); if (innerWidth > 1100) localStorage.setItem('alar.plan.open', v ? '1' : '0') }
-  useEffect(() => { const on = () => setPlanOpenState(true); addEventListener('alar:plan', on); return () => removeEventListener('alar:plan', on) }, [])
   const [page, setPage] = useState<'subjects' | 'work' | 'profile'>('subjects')
   const [lastMainPage, setLastMainPage] = useState<'subjects' | 'work'>('subjects')
   const [profileClosing, setProfileClosing] = useState(false)
   const [learn, setLearn] = useState(false) // false: Blob waits in the middle; true: the Learn path
   // Learn opens as its own tab when a board or the start page asks for it (+ menu or @Learn)
-  const learnIn = useRef<(id: string) => void>(() => {})
+  const learnIn = useRef<(id: string, chapter?: string) => void>(() => {})
   useEffect(() => {
     const start = (e: Event) => {
-      const id = (e as CustomEvent<{ subjectId?: string }>).detail?.subjectId
-      if (id) return learnIn.current(id) // from My subjects (a weak spot): open that subject straight into Learn
+      const target = (e as CustomEvent<{ subjectId?: string; chapter?: string }>).detail
+      if (target?.subjectId) return learnIn.current(target.subjectId, target.chapter)
       openLearn(() => { setOpen(null); setPair(null); setPlaying(null); setLearn(true) })
     }
     window.addEventListener('alar:learn', start)
@@ -124,7 +124,10 @@ export function Home() {
   useEffect(() => { // a source link in Blob's answer opens that source
     const on = (e: Event) => {
       const n = getState().sources.find((x) => x.id === (e as CustomEvent<string>).detail) // read fresh: a page made a moment ago is not in this render yet
-      if (n) { setSubId(n.subjectId); setTabs((t) => (t.includes(n.id) ? t : [...t, n.id])); setOpen(n.id) }
+      if (n) {
+        setPair(null); setPlaying(null); setSubId(n.subjectId); setTabs((t) => (t.includes(n.id) ? t : [...t, n.id])); setOpen(n.id)
+        if (innerWidth <= 700) setSide(false)
+      }
     }
     addEventListener('alar:open', on)
     return () => removeEventListener('alar:open', on)
@@ -162,7 +165,29 @@ export function Home() {
     const openSide = innerWidth > 700
     setSubId(id); setTabs([]); setOpen(null); setLearn(true); setPlaying(chapter ? { chapter } : null); setSide(openSide); setSideMounted(openSide)
   })
-  learnIn.current = (id) => enterLearn(id)
+  learnIn.current = (id, chapter) => { setPair(null); enterLearn(id, chapter) }
+  useEffect(() => {
+    const go = (event: Event) => {
+      const target = (event as CustomEvent<{ page?: 'subjects' | 'work' | 'profile'; subjectId?: string }>).detail
+      if (!target) return
+      const plan = event.type === 'alar:plan'
+      if (plan) {
+        setPlanOpenState(true)
+        if (!target.subjectId || target.subjectId === subId) return
+      }
+      setPair(null); setPlaying(null); setLearn(false); setOpen(null); setFirstAsk(null)
+      if (target.subjectId) {
+        if (target.subjectId !== subId) setTabs([])
+        setSubId(target.subjectId); setSide(innerWidth > 700); setSideMounted(innerWidth > 700)
+      } else if (target.page) {
+        setSubId(null); setPage(target.page)
+        if (target.page !== 'profile') setLastMainPage(target.page)
+      }
+    }
+    addEventListener('alar:go', go)
+    addEventListener('alar:plan', go)
+    return () => { removeEventListener('alar:go', go); removeEventListener('alar:plan', go) }
+  }, [subId])
   // A voice call folds the panel away, but its Show panel button stays so the student can still go back.
   useEffect(() => {
     const mo = new MutationObserver(() => { if ('call' in document.documentElement.dataset) setSide(false) })
@@ -256,7 +281,7 @@ export function Home() {
     </div>
   )
   stepBack.current = () => { if (page === 'profile') changeProfile(false); else if (page === 'work') goPage('subjects') }
-  if (!sub) return grid
+  if (!sub) return <><ActionPills />{grid}</>
 
   const note = s.sources.find((x) => x.id === open && x.subjectId === sub.id)
   const subTabs = tabs.filter((id) => s.sources.some((x) => x.id === id && x.subjectId === sub.id))
@@ -454,12 +479,13 @@ export function Home() {
       )}
     </div>
   )
-  return <>{grid}{workspace}</>
+  return <><ActionPills />{grid}{workspace}</>
 }
 
 /** Opening a subject: Blob waits in the middle. Asking starts a new board with Blob's answer written on it. */
 /** The same ask bar as a board: talk to Blob, start focus, read answers aloud. Anything started here opens a new board. */
-function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: string; onAsk: (t: string, spoken?: boolean, focus?: number, call?: boolean) => void; onCustomise: () => void }) {
+function SubjectHome({ name, subjectId, onAsk, onCustomise }: { name: string; subjectId: string; onAsk: (t: string, spoken?: boolean, focus?: number, call?: boolean) => void; onCustomise: () => void }) {
+  useFocusCommands(undefined, false, minutes => onAsk('', false, minutes))
   const blobName = useAlar((s) => s.settings.blobName)
   const [text, setText] = useState('')
   const [atItem, setAtItem] = useState<AtItem | null>(null) // an @ action chosen for the next question
@@ -479,6 +505,14 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
   const toggleVoice = () => ((v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, voice: v } })))(!voice)
   const dict = useDictation(type, setMicError) // the mic: words go in the box; nothing is sent on a pause
   const plusMenu = useAskPopup<HTMLSpanElement>(picking && !dict.on)
+  const submit = (input: string, spoken = false) => {
+    const action = !atItem && agentCommand(input)
+    if (action) {
+      const result = runTool(action.name, action.args, { subjectId })
+      if (spoken || getState().settings.voice) say(result, () => {}, () => {}, 'local')
+    } else onAsk(atPrompt(atItem, input), spoken)
+    setNote(''); setText(''); setAtItem(null)
+  }
   return (
     <div className="subject-home" ref={home} data-docked={docked || undefined}>
       <div className="subject-brand" aria-hidden><AnimatedLogo size={22} play="still" /><span>alar</span></div>
@@ -488,13 +522,11 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
       <h1>What shall we study in {name}?</h1>
       <form className="composer" onSubmit={(e) => {
         e.preventDefault()
-        if (dict.on) return dict.send((t) => onAsk(t, true))
+        if (dict.on) return dict.send((t) => submit(t, true))
         if (!text.trim() && !atItem) return
         const pitch = pitchCommand(text)
         if (pitch) { setNote(pitch); setText(''); return }
-        const setting = settingsCommand(text)
-        if (setting) { setNote(setting.say); setText(''); return }
-        onAsk(atPrompt(atItem, text)); setText(''); setAtItem(null)
+        submit(text)
       }}>
         <span className="focus-pick plus-pick">
           <button type="button" className={`board-voice ${dict.on ? 'dict-cancel' : picking ? 'on' : ''}`}
@@ -524,7 +556,7 @@ function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: st
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3" /></svg>
           </button>
         )}
-        {dict.on ? <button type="button" className="round-send" onClick={() => dict.send((t) => onAsk(t, true))} aria-label="Send"><ArrowUp /></button>
+        {dict.on ? <button type="button" className="round-send" onClick={() => dict.send((t) => submit(t, true))} aria-label="Send"><ArrowUp /></button>
           : text.trim() || atItem
           ? <button className="round-send" aria-label="Send"><ArrowUp /></button>
           : <button type="button" className="round-send voice-call" onClick={() => onAsk('', false, undefined, true)} aria-label={`Talk with ${blobName}`} title={`Talk with ${blobName}`}>

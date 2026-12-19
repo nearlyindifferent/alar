@@ -112,13 +112,20 @@ export async function startLive(context: string, on: (e: LiveEvent) => void, onD
   ws.onmessage = async (e) => {
     const msg = JSON.parse(typeof e.data === 'string' ? e.data : await (e.data as Blob).text())
     if (msg.setupComplete) return void startMic().catch(() => stop('mic'))
-    // Blob wants something on the board: the board's own brain draws it; Blob hears back straight away and keeps talking.
+    // Reply to the whole batch before closing the socket or leaving this board.
     if (msg.toolCall) {
-      const functionResponses = ((msg.toolCall.functionCalls ?? []) as { id: string; name: string; args?: { request?: unknown } }[]).map((fc) => ({
+      const { runTool } = await import('./agent')
+      if (done || !Array.isArray(msg.toolCall.functionCalls)) return
+      const board = (onDraw as (DrawHandler & { agent?: import('./agent').AgentContext }) | undefined)?.agent
+      let ending = false, navigate: (() => void) | undefined
+      const endCall = (after?: () => void) => { ending = true; if (after) navigate = after }
+      const calls: { id: string; name: string; args?: unknown }[] = msg.toolCall.functionCalls
+      const functionResponses = calls.map(fc => ({
         id: fc.id, name: fc.name,
-        response: { result: fc.name === 'draw_on_board' && typeof fc.args?.request === 'string' && onDraw ? onDraw(fc.args.request) : 'You cannot draw right now.' },
+        response: { result: runTool(fc.name, fc.args === undefined ? {} : fc.args, { ...board, onDraw, endCall }) },
       }))
       if (ws.readyState === 1) ws.send(JSON.stringify({ toolResponse: { functionResponses } }))
+      if (ending) { stop('goodbye'); navigate?.() }
       return
     }
     const sc = msg.serverContent
