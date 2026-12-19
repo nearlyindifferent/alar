@@ -3,6 +3,7 @@ import { colors3d, type Model3d, type Range3d } from '../lib/model3d'
 import { sampleCurve, sampleSurface } from '../lib/plot3d'
 import { INKS, TINTS } from '../lib/sketch'
 import { isPaper, PENCIL, YOU_INK } from './boardHand'
+import { sketchLines } from './pencil3d'
 
 type Three = typeof import('three')
 type Color = keyof typeof colors3d
@@ -62,14 +63,22 @@ export function mathScene(T: Three, model: Model3d, stage: HTMLElement) {
     const fill = new T.MeshBasicMaterial({
       side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
     })
-    const grid = new T.LineBasicMaterial()
+    const grid = new T.LineBasicMaterial({ transparent: true, opacity: .9, depthWrite: false })
+    const grid2 = new T.LineBasicMaterial({ transparent: true, opacity: .28, depthWrite: false })
     theme.push(dark => {
       const color = surface.color === 'blue' && isPaper() ? 'black' : surface.color
-      grid.color.set(modelInk(surface.color, dark))
+      // Graphite lines; the colour lives in the wash.
+      grid.color.set(dark ? '#d6d3ce' : PENCIL)
+      grid2.color.copy(grid.color)
       fill.color.set(TINTS[color] ?? TINTS.black)
-      if (dark) fill.color.multiplyScalar(.12)
+      if (dark) fill.color.multiplyScalar(.2)
     })
-    root.add(new T.Mesh(geometry(triangles), fill), new T.LineSegments(geometry(ink), grid))
+    // Grid lines drawn twice by a loose hand, the second pass fainter.
+    const lines = geometry(ink)
+    root.add(new T.Mesh(geometry(triangles), fill),
+      new T.LineSegments(sketchLines(T, lines, span * .003, 1, span * .12), grid),
+      new T.LineSegments(sketchLines(T, lines, span * .004, 3.3, span * .12), grid2))
+    lines.dispose()
   }
 
   for (const curve of model.curves ?? []) {

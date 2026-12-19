@@ -1,8 +1,10 @@
-import type { BufferGeometry, Mesh } from 'three'
+import type { BufferGeometry, Mesh, ShaderMaterial } from 'three'
 import { colors3d, type Model3d } from '../lib/model3d'
 import { smooth, spring } from './Gooey'
 import { reduced } from './motion'
-import { mathScene, modelInk } from './mathScene'
+import { mathScene } from './mathScene'
+import { PENCIL } from './boardHand'
+import { fuzz, sketchLines, washMaterial } from './pencil3d'
 
 type Three = typeof import('three')
 type Part = Model3d['parts'][number]
@@ -28,9 +30,12 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
   scene.add(pivot)
   pivot.add(group)
   const outline = new T.MeshBasicMaterial({ side: T.BackSide })
-  const edges = new T.LineBasicMaterial()
-  const contrast = new T.LineBasicMaterial()
-  const materials = new Map<string, InstanceType<Three['MeshBasicMaterial']>>()
+  // Pencil: a firm pass, a fainter second pass, and dashed construction lines for the far edges.
+  const edges = new T.LineBasicMaterial({ transparent: true, opacity: .9, depthWrite: false })
+  const second = new T.LineBasicMaterial({ transparent: true, opacity: .38, depthWrite: false })
+  const far = new T.LineDashedMaterial({ transparent: true, opacity: .5, depthFunc: T.GreaterDepth, depthWrite: false })
+  const materials = new Map<string, ShaderMaterial>()
+  const edgeParts: { mesh: Mesh; lines: BufferGeometry }[] = []
   const geometries = new Set<BufferGeometry>()
   const pieces: { mesh: Mesh; grow: ReturnType<typeof spring>; delay: number }[] = []
   const labels: { mesh: Mesh; el: HTMLSpanElement; width: number; height: number }[] = []
@@ -40,9 +45,7 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
   function add(geo: BufferGeometry, color: Part['color'], delay: number, shape?: Part['shape']) {
     let material = materials.get(color)
     if (!material) {
-      material = new T.MeshBasicMaterial({
-        color: colors3d[color], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
-      })
+      material = washMaterial(T)
       materials.set(color, material)
     }
     geometries.add(geo)
@@ -53,7 +56,7 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
     if (shape === 'box' || shape === 'cylinder' || shape === 'cone') {
       const lines = new T.EdgesGeometry(geo, 25)
       geometries.add(lines)
-      mesh.add(new T.LineSegments(lines, color === 'black' || color === 'white' ? contrast : edges))
+      edgeParts.push({ mesh, lines })
     }
     return mesh
   }
@@ -99,32 +102,48 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
     }
   })
 
-  // Back faces just outside the solid give smooth objects a continuous ink silhouette.
-  const stroke = radius * .011
+  // Back faces just outside the solid give smooth objects a continuous ink silhouette. The hull is
+  // nudged by a smooth wobble, so the line swells and thins a little like pencil pressure.
+  const stroke = radius * .008, shake = stroke * .75
+  const hull = (geo: BufferGeometry, seed: number) => {
+    const g = fuzz(geo, shake, seed)
+    geometries.add(g)
+    return g
+  }
   pieces.forEach(({ mesh }, i) => {
     const part = model.parts[i]
+    const seed = i * 1.7 + 1
     if (part?.shape === 'torus') {
       const [ring, tube] = part.size
-      const hull = new T.TorusGeometry(ring, tube + stroke, 24, 64)
-      geometries.add(hull)
-      mesh.add(new T.Mesh(hull, outline))
+      mesh.add(new T.Mesh(hull(new T.TorusGeometry(ring, tube + stroke, 24, 64), seed), outline))
     } else if (part?.shape === 'cone') {
       // Scaling a cone about its centre alone leaves almost no ink at its tip.
       const [base, height] = part.size
       const extra = Math.min(4, height / base) * stroke
-      const hull = new T.ConeGeometry(base + stroke, height + extra + stroke, 48)
-      geometries.add(hull)
-      const skin = new T.Mesh(hull, outline)
+      const skin = new T.Mesh(hull(new T.ConeGeometry(base + stroke, height + extra + stroke, 48), seed), outline)
       skin.position.y = (extra - stroke) / 2
       mesh.add(skin)
     } else {
-      const hull = new T.Mesh(mesh.geometry, outline)
+      const skin = new T.Mesh(hull(mesh.geometry, seed), outline)
       mesh.geometry.computeBoundingBox()
       const size = mesh.geometry.boundingBox!.getSize(new T.Vector3())
-      hull.scale.set(1 + 2 * stroke / size.x, 1 + 2 * stroke / size.y, 1 + 2 * stroke / size.z)
-      mesh.add(hull)
+      skin.scale.set(1 + 2 * stroke / size.x, 1 + 2 * stroke / size.y, 1 + 2 * stroke / size.z)
+      mesh.add(skin)
     }
   })
+  // Feature edges: two loose passes with overshoot, plus the hidden ones as faint dashes.
+  const piece = radius * .3
+  for (const [n, { mesh, lines }] of edgeParts.entries()) {
+    const a = sketchLines(T, lines, stroke * 1.2, n * 3.1 + .5, piece)
+    const b = sketchLines(T, lines, stroke * 1.6, n * 3.1 + 2.2, piece)
+    const dashed = new T.LineSegments(lines, far)
+    dashed.computeLineDistances()
+    dashed.renderOrder = 2
+    geometries.add(a)
+    geometries.add(b)
+    mesh.add(new T.LineSegments(a, edges), new T.LineSegments(b, second), dashed)
+  }
+  far.dashSize = far.gapSize = radius * .035
 
   let width = 0, height = 0, pixels = 0, zoom = 1
   function fit() {
@@ -139,6 +158,7 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
     width = Math.max(1, stage.clientWidth)
     height = Math.max(1, stage.clientHeight)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    materials.forEach(m => { m.uniforms.px.value = renderer.getPixelRatio() })
     renderer.setSize(width, height, false)
     fit()
     plot?.measure()
@@ -320,9 +340,16 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
     calm = reduced()
     if (calm) { elapsed = 1.12; vx = vy = 0 }
     const dark = document.documentElement.hasAttribute('data-dark')
-    outline.color.set(modelInk('black', dark))
-    contrast.color.set(modelInk('grey', dark))
+    outline.color.set(dark ? '#d6d3ce' : PENCIL)
     edges.color.copy(outline.color)
+    second.color.copy(outline.color)
+    far.color.copy(outline.color)
+    // Paper showing through: each part is only a light wash of its colour.
+    const sheet = new T.Color(getComputedStyle(stage).getPropertyValue('--paper').trim() || (dark ? '#121212' : '#ffffff'))
+    materials.forEach((m, name) => {
+      m.uniforms.ink.value.copy(outline.color)
+      m.uniforms.wash.value.set(colors3d[name as keyof typeof colors3d]).lerp(sheet, dark ? .62 : .72)
+    })
     plot?.preferences(dark)
     wake()
   }
@@ -354,7 +381,8 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
       geometries.forEach(g => g.dispose())
       materials.forEach(m => m.dispose())
       edges.dispose()
-      contrast.dispose()
+      second.dispose()
+      far.dispose()
       outline.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
