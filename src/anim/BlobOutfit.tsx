@@ -27,6 +27,7 @@ export function BlobOutfit({ look, compact, faceRef, headRef }: OutfitProps) {
             </g>
             <g stroke="white" strokeWidth={compact ? 4.2 : 3.85}>
               {frames.id !== 'visor' && <g transform={`scale(${-side * eyeScale} ${eyeScale})`}><g data-piece="eyes">{eyes.art}</g></g>}
+              {faceRef && frames.id !== 'visor' && <path display="none" />}
             </g>
           </g>
         ))}

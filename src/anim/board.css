@@ -158,7 +158,11 @@ html[data-calm] .call-stage { animation: none; transition: none; }
 .note-head .board-top-blob:hover { transform: none; translate: 0 calc(-50% - 2px); }
 @container (max-width: 730px) { .draw .ink { right: 74px; } }
 @media (max-width: 700px) { .note-head { padding-right: 76px; } .note-head .board-top-blob { right: 12px; } .note-head .board-top-name { display: none; } }
-.call-seat { width: 220px; aspect-ratio: 160 / 102.4; }
+.call-seat { width: 220px; aspect-ratio: 160 / 102.4; pointer-events: auto; touch-action: none; user-select: none; cursor: grab; }
+.call-seat[data-grabbed] { cursor: grabbing; }
+.draw:has(.call-stage) .board-ask.is-empty { transform: translateX(-50%); }
+.note-head .board-top-blob[data-calling] { pointer-events: none; z-index: 7; }
+.call-stage .call-status { white-space: nowrap; user-select: none; }
 .note-board:has(.call-stage) .board-blob { visibility: visible; }
 .note-board:has(.call-stage) .board-blob > svg { transform: none !important; }
 @media (max-width: 700px) { .call-stage { top: 16%; } .call-seat { width: 160px; } }
@@ -181,7 +185,9 @@ html[data-calm] .draw .scroll-back-to-content { animation: none; }
 
 /* A call on a board with writing: Blob sits small just above the ask bar, his status beside him, so the work stays clear */
 .call-stage.is-low { top: auto; bottom: calc(100% + 8px); flex-direction: row; gap: 0; }
-.call-stage.is-low .call-status { margin-left: -24px; }
+.call-stage.is-low .call-status { margin-left: -4px; min-width: 106px; text-align: left; }
+/* At the right wall, keep the line on the free side of the 140px seat. */
+.call-stage.is-low[data-flip] .call-status { translate: calc(-100% - 132px) 0; text-align: right; }
 /* During a call the seat is empty: no name left behind and nothing to click */
 .board-top-blob[data-calling] { cursor: default; }
 .board-top-blob[data-calling] .board-top-name { visibility: hidden; }

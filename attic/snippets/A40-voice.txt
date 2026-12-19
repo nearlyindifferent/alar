@@ -1,0 +1,40 @@
+=== src/anim/LiquidBlob.tsx ===
+type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy' | 'reading' | 'focused' | 'sad' | 'tickled'
+    returningFrom: -1,
+function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean, expressive: boolean, tips: TipStyle) {
+    const weight = smooth(t / (returning ? .52 : .36))
+    velocity: 0, impact: 0, blinkIn: 0,
+  tips: tipsProp, initialThought,
+      motion.current = { ...initialMotion(mood), from, pose: from, changing: true, returningFrom }
+    const p = state.pose = poseAt(state, reduced, expressive, tips)
+    const open = blink(mass.current, dt, reduced) * (1 - squint)
+
+=== src/anim/board.css ===
+.call-seat { width: 220px; aspect-ratio: 160 / 102.4; }
+.call-stage.is-low .call-status { margin-left: -24px; }
+
+=== src/anim/callMotion.ts ===
+import { useLayoutEffect, useRef, type RefObject } from 'react'
+      const flight = move(el, frames, first ? 520 : 310, 0, 'cubic-bezier(.31,.08,.22,1)')
+      move(blob.nextElementSibling!, [{ opacity: 0 }, { opacity: 1 }], 185, 310)
+    let seat = destination(target.getBoundingClientRect())
+      const point = destination(target.getBoundingClientRect())
+        Math.abs(point.x - seat.x) > .5 || Math.abs(point.y - seat.y) > .5) fly(false)
+      seat = point
+    if (bar) observer.observe(bar)
+    return () => observer.disconnect()
+  return stage
+
+=== src/components/BoardCall.tsx ===
+import { useEffect, useRef, useState } from 'react'
+        if (e.state === 'ended' && !stopped) latest.current.onEnd(e.reason === 'time' ? 'Time is up for this conversation.' : e.reason === 'mic' ? 'The microphone stopped.' : 'The call ended.')
+  return { state, lines, left, muted, mute, send }
+
+=== src/screens/Draw.tsx ===
+import { useBoardCall } from '../components/BoardCall'
+  const [calling, setCalling] = useState(!!firstCall) // talking with Blob out loud, on this board
+  const stage = useCallMotion(motion.home, calling, busy, !empty)
+      <span className="board-blob" ref={motion.home}><MotionPaused value={stroking && !busy && !calling}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={81} compact expressive longQuestion={q.length >= 72} /></MotionPaused></span>
+
+=== src/lib/live.ts ===
+export interface LiveCall { stop: () => void; send: (text: string) => void; mute: (off: boolean) => void }

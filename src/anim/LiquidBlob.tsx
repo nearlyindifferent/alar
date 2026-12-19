@@ -9,10 +9,13 @@ import { BlobOutfit } from './BlobOutfit'
 import { mergeDuration, orbits, paintThought, pinchAt, releaseAt } from './thought'
 import { paintTips, tipShapes, type TipStyle } from './tips'
 import type { LearnScene } from './learnScene'
+import { expressionFor, paintEyes, type Expression } from './callExpressions'
 
-type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy' | 'reading' | 'focused' | 'sad' | 'tickled'
+export type Mood = 'idle' | 'listening' | 'thinking' | 'talking' | 'happy' | 'reading' | 'focused' | 'sad' | 'tickled'
+  | Expression | 'hello' | 'goodbye'
 type BlobProps = {
   mood: Mood
+  voice?: { speaking: boolean; level: () => number | undefined }
   size?: number
   compact?: boolean
   followPointer?: boolean
@@ -51,13 +54,14 @@ function idleGesture(t: number, tuck: boolean) {
 function initialMotion(mood: Mood, time = 0) {
   return {
     mood, time, pose: rest(), from: rest(), changing: false,
-    returningFrom: -1,
+    returningFrom: -1, blend: spring(), newPose: false, changingEyes: false,
     jump: .12, curious: 0, tilt: -7,
     next: 1.65, side: 1, tuck: false, count: 0,
   }
 }
 
-function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean, expressive: boolean, tips: TipStyle) {
+function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean, expressive: boolean, tips: TipStyle,
+  dt: number, volume: number | undefined, speaking: boolean) {
   const p = rest()
   const t = state.time
   const breath = sin(1.68 * t + .17 * sin(2.1 * t))
@@ -66,6 +70,95 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean, expre
   p.leftY = 1.3 * sin(t * 2.1)
   p.rightY = 1.5 * sin(t * 1.91 + .3)
   switch (state.mood) {
+    case 'hello':
+    case 'goodbye': {
+      const wave = sin(19 * t)
+      p.tilt = -8 + 3 * wave
+      p.leftY = 12
+      p.rightY = -69 + 31 * wave
+      p.right = 55 + 2 * cos(19 * t)
+      p.strain = .06 * wave
+      p.y -= state.mood === 'hello' ? 7 * Math.abs(sin(5 * t)) : 2
+      p.gazeY = -.18
+      break
+    }
+    case 'excited': {
+      const up = .5 + .5 * sin(10 * t)
+      p.strain = .23 * up - .11
+      p.y -= 10 * up
+      p.tilt = 6 * sin(5 * t)
+      p.leftY = p.rightY = -34 - 36 * up
+      p.left = p.right = 54 + 3 * up
+      break
+    }
+    case 'proud': {
+      const puff = sin(3.5 * t)
+      p.size += .075
+      p.tilt = -5
+      p.gazeY = -.57
+      p.strain = .045 + .04 * puff
+      p.left = p.right = 46
+      p.leftY = p.rightY = 28 - 5 * puff
+      break
+    }
+    case 'curious':
+      p.tilt = 17 + 4 * sin(4 * t)
+      p.gazeX = .29 + .12 * sin(3 * t)
+      p.gazeY = -.12
+      p.x = 5
+      p.strain = .055 + .04 * sin(4 * t)
+      p.leftY = 17
+      p.right = 46
+      p.rightY = -46 + 12 * cos(4 * t)
+      break
+    case 'surprised': {
+      const gasp = (.5 + .5 * cos(5 * t)) ** 3
+      p.strain = .105 + .11 * gasp
+      p.y -= 5 * gasp
+      p.left = p.right = 57 + 2 * gasp
+      p.leftY = p.rightY = -12 - 10 * gasp
+      p.gazeY = -.22
+      break
+    }
+    case 'laughing': {
+      const chuckle = sin(16 * t)
+      p.strain = -.09 + .09 * chuckle
+      p.tilt = 9 * sin(6 * t)
+      p.gazeY = -.36
+      p.y -= 3 * chuckle
+      p.left = p.right = 45
+      p.leftY = p.rightY = 15 + 9 * chuckle
+      break
+    }
+    case 'empathetic': {
+      const nod = (.5 + .5 * sin(3.6 * t)) ** 3
+      p.strain = -.045 - .04 * nod
+      p.y += 2 * nod
+      p.tilt = -9
+      p.gazeY = .09 + .31 * nod
+      p.left = 45
+      p.leftY = 22
+      p.rightY = 10 - 8 * nod
+      break
+    }
+    case 'confused': {
+      const shrug = sin(4.4 * t)
+      p.tilt = -14 + 7 * shrug
+      p.gazeX = -.32 * shrug
+      p.strain = -.07 + .04 * shrug
+      p.leftY = -42 + 22 * shrug
+      p.rightY = -42 - 22 * shrug
+      break
+    }
+    case 'dizzy':
+      p.x = 6 * sin(5 * t)
+      p.y += 3 * cos(5 * t)
+      p.strain = -.05 + .065 * sin(10 * t)
+      p.tilt = 17 * sin(5 * t)
+      p.gazeX = .22 * cos(5 * t)
+      p.leftY = 26 * sin(5 * t - 1)
+      p.rightY = -p.leftY
+      break
     case 'reading': {
       p.reading = 1
       // Scan a line, then flick back to the start of the next one.
@@ -164,6 +257,7 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean, expre
       break
     }
     case 'talking': {
+      if (speaking && volume !== undefined) break
       const beat = 14 * t + .7 * sin(5.6 * t)
       const voice = .65 + .35 * sin(3.8 * t)
       p.strain = reduced ? .05 : voice * (.066 * sin(beat) + .024 * sin(beat * 1.62))
@@ -186,10 +280,23 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean, expre
       break
     }
   }
+  if (volume !== undefined) {
+    if (speaking) {
+      p.strain += .14 * volume - .024
+      p.y -= 3 * volume
+      p.leftY -= 7 * volume
+      p.rightY -= 10 * volume
+    } else {
+      p.size += .065 * volume
+      p.x += 3 * volume
+      p.tilt -= 5 * volume
+      p.rightY -= 12 * volume
+    }
+  }
   if (state.changing && !reduced) {
     // Keep the current pose when interrupted, including halfway through an orbit.
     const returning = state.returningFrom >= 0
-    const weight = smooth(t / (returning ? .52 : .36))
+    const weight = state.newPose && !returning ? state.blend(1, dt, 14, 16) : smooth(t / (returning ? .52 : .36))
     for (const key of Object.keys(p) as (keyof typeof p)[]) {
       p[key] = state.from[key] + (p[key] - state.from[key]) * weight
     }
@@ -207,7 +314,7 @@ function poseAt(state: ReturnType<typeof initialMotion>, reduced: boolean, expre
 function dynamics() {
   return {
     turnX: spring(), turnY: spring(), lean: spring(), width: spring(), height: spring(),
-    velocity: 0, impact: 0, blinkIn: 0,
+    velocity: 0, impact: 0, blinkIn: 0, volume: spring(), mouth: spring(), eye: expressionFor('idle'),
   }
 }
 
@@ -252,7 +359,7 @@ export function BlobPreview({ look }: { look: BlobLook }) {
 
 export function LiquidBlob({
   mood, compact = false, size = compact ? 52 : 120,
-  tips: tipsProp, initialThought,
+  tips: tipsProp, initialThought, voice,
   followPointer = false, lookAt, look, learn, expressive = false, longQuestion = false,
 }: BlobProps) {
   const saved = useAlar(s => s.settings.look)
@@ -263,6 +370,7 @@ export function LiquidBlob({
   const svg = useRef<SVGSVGElement>(null)
   const body = useRef<SVGGElement>(null)
   const face = useRef<SVGGElement>(null)
+  const mouth = useRef<SVGPathElement>(null)
   const head = useRef<SVGGElement>(null)
   const network = useRef<SVGGElement>(null)
   const drops = useRef<SVGGElement>(null)
@@ -334,7 +442,9 @@ export function LiquidBlob({
     if (motion.current.mood !== mood) {
       const from = { ...previous }
       const returningFrom = motion.current.mood === 'thinking' ? motion.current.time - releaseAt : -1
-      motion.current = { ...initialMotion(mood), from, pose: from, changing: true, returningFrom }
+      const changingEyes = mass.current.eye !== expressionFor(mood)
+      const newPose = !!voice || changingEyes || mood === 'goodbye' || motion.current.mood === 'goodbye'
+      motion.current = { ...initialMotion(mood), from, pose: from, changing: true, returningFrom, changingEyes, newPose }
     }
     const state = motion.current
     if (reduced) {
@@ -342,7 +452,9 @@ export function LiquidBlob({
       state.returningFrom = -1
       state.time = startTime
     } else state.time += dt
-    const p = state.pose = poseAt(state, reduced, expressive, tips)
+    const level = reduced ? undefined : voice?.level()
+    const volume = level === undefined ? undefined : mass.current.volume(level, dt, 29, 20)
+    const p = state.pose = poseAt(state, reduced, expressive, tips, dt, volume, !!voice?.speaking)
     if (reduced || paused || mood !== 'idle') gesture.current.clear()
     if (expressive && track && !reduced && mood === 'idle') {
       idle.current += dt
@@ -386,10 +498,23 @@ export function LiquidBlob({
     if (orbiting && !drops.current!.hasAttribute('display')) drops.current!.setAttribute('display', 'none')
     else if (!orbiting) drops.current!.removeAttribute('display')
 
-    const open = blink(mass.current, dt, reduced) * (1 - squint)
+    // Swap drawings at the bottom of a quick blink, then spring the lids open.
+    const switching = state.changingEyes && !reduced
+    if (!switching || state.time >= .08) mass.current.eye = expressionFor(mood)
+    const lids = switching ? smooth(Math.abs(state.time - .08) / (state.time < .08 ? .08 : .14)) : 1
+    const open = blink(mass.current, dt, reduced) * (1 - squint) * lids
     const faceX = faceRadius * cos(pitch) * sin(yaw)
     const faceY = 2 + faceRadius * sin(pitch)
     face.current!.setAttribute('transform', `translate(${faceX} ${faceY - 6 * push}) rotate(${-5 * push})`)
+    const laugh = mood === 'laughing' ? 3.6 + sin(16 * state.time) : 0
+    const gap = voice?.speaking ? reduced ? 2 : volume === undefined ? 2.3 + 1.8 * sin(14 * state.time) : .45 + 4.8 * volume : 0
+    const opening = mass.current.mouth(Math.max(laugh, gap, mood === 'surprised' ? 2.9 : 0), dt, 32, 24, reduced)
+    const lips = mouth.current!
+    if (opening > .05) {
+      const w = Math.min(1, opening * 3) * (mood === 'surprised' ? 3 : 5.6)
+      lips.setAttribute('transform', `translate(${faceX * .78} ${Math.min(22, faceY + 19)})`)
+      lips.setAttribute('d', `M${-w} 0 Q0 ${-opening} ${w} 0 Q0 ${2 * opening} ${-w} 0Z`)
+    } else if (lips.hasAttribute('d')) lips.removeAttribute('d')
     if (fingertip.current && (push || fingertip.current.hasAttribute('transform'))) {
       // The near hand passes in front of the rim as it nudges the glasses up.
       if (push) fingertip.current.setAttribute('transform', `translate(${32 - 12 * push} ${15 - 8 * push}) scale(${push})`)
@@ -409,6 +534,7 @@ export function LiquidBlob({
       const sad = learn ? p.sad : Number(mood === 'sad')
       const droop = sad ? `rotate(${side * 24 * sad}) scale(1 ${1 - sad * (outfit.eyes === 'default' ? 1.65 : .2)})` : ''
       lens.children[1].setAttribute('transform', `scale(1 ${open})${droop}`)
+      paintEyes(lens, mass.current.eye, side, state.time)
 
       if (orbiting || learn) return
       const reach = side < 0 ? p.left : p.right
@@ -433,6 +559,7 @@ export function LiquidBlob({
       <circle r={radius} />
       <g ref={drops}><path d={arm(restReach)} /><path d={arm(restReach)} /></g>
       <BlobOutfit look={outfit} compact={compact} headRef={head} faceRef={face} />
+      <path ref={mouth} fill="#10101b" />
       {expressive && <circle ref={fingertip} r="6" className="blob-tip" />}
       {learn?.foreground}
       {!learn && mood === 'reading' && outfit.extra !== 'book' && (

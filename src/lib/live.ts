@@ -46,7 +46,20 @@ export function toPcm16k(f: Float32Array, rate: number): Int16Array {
 
 const WORKLET = `class M extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0}process(i){const c=i[0][0];if(c){this.b.push(new Float32Array(c));this.n+=c.length;if(this.n>=2048){const o=new Float32Array(this.n);let k=0;for(const x of this.b){o.set(x,k);k+=x.length}this.port.postMessage(o,[o.buffer]);this.b=[];this.n=0}}return true}}registerProcessor('alar-mic',M)`
 
-export interface LiveCall { stop: () => void; send: (text: string) => void; mute: (off: boolean) => void }
+export interface LiveCall {
+  stop: () => void
+  send: (text: string) => void
+  mute: (off: boolean) => void
+  level: (mic?: boolean) => number
+}
+
+// Read the actual playback clock, not the (often much earlier) arrival of
+// a PCM packet. Both outputs use the same speech RMS scale.
+function speechLevel(samples: Float32Array) {
+  let power = 0
+  for (const sample of samples) power += sample * sample
+  return Math.min(1, Math.sqrt(power / samples.length) * 6)
+}
 /** Blob asked to draw on the board; returns what to tell Blob (drawing now, or busy). */
 export type DrawHandler = (request: string) => string
 
@@ -62,6 +75,10 @@ export async function startLive(context: string, on: (e: LiveEvent) => void, onD
   const ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(j.token)}`)
   const inCtx = new AudioContext(), outCtx = new AudioContext({ sampleRate: 24000 })
   const playing = new Set<AudioBufferSourceNode>()
+  const meter = outCtx.createAnalyser()
+  meter.fftSize = 1024
+  const samples = new Float32Array(meter.fftSize)
+  let micLevel = 0
   let nextAt = 0, done = false, timer = 0, left = j.seconds ?? 120, muted = false
 
   const stop = (reason?: string) => {
@@ -84,6 +101,7 @@ export async function startLive(context: string, on: (e: LiveEvent) => void, onD
     const src = outCtx.createBufferSource()
     src.buffer = buf
     src.connect(outCtx.destination)
+    src.connect(meter)
     nextAt = Math.max(nextAt, outCtx.currentTime + 0.04)
     src.start(nextAt)
     nextAt += buf.duration
@@ -100,6 +118,7 @@ export async function startLive(context: string, on: (e: LiveEvent) => void, onD
     node.port.onmessage = (e) => {
       if (done || ws.readyState !== 1) return
       const pcm = toPcm16k(e.data as Float32Array, inCtx.sampleRate)
+      micLevel = muted ? 0 : speechLevel(e.data as Float32Array)
       if (muted) pcm.fill(0) // silence keeps the session open while the mic is off
       ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(new Uint8Array(pcm.buffer)), mimeType: 'audio/pcm;rate=16000' } } }))
     }
@@ -132,6 +151,12 @@ export async function startLive(context: string, on: (e: LiveEvent) => void, onD
   ws.onclose = () => stop(left <= 1 ? 'time' : 'closed')
   return {
     stop: () => stop(),
+    level: (mic = false) => {
+      if (done) return 0
+      if (mic) return muted ? 0 : micLevel
+      meter.getFloatTimeDomainData(samples)
+      return speechLevel(samples)
+    },
     send: (text) => {
       if (done || ws.readyState !== 1 || !text.trim()) return
       on({ kind: 'you', text: text.trim() })
