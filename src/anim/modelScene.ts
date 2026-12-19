@@ -2,7 +2,7 @@ import type { BufferGeometry, Mesh } from 'three'
 import { colors3d, type Model3d } from '../lib/model3d'
 import { smooth, spring } from './Gooey'
 import { reduced } from './motion'
-import { mathScene } from './mathScene'
+import { mathScene, modelInk } from './mathScene'
 
 type Three = typeof import('three')
 type Part = Model3d['parts'][number]
@@ -29,7 +29,7 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
   pivot.add(group)
   const outline = new T.MeshBasicMaterial({ side: T.BackSide })
   const edges = new T.LineBasicMaterial()
-  const contrast = new T.LineBasicMaterial({ color: '#878787' })
+  const contrast = new T.LineBasicMaterial()
   const materials = new Map<string, InstanceType<Three['MeshBasicMaterial']>>()
   const geometries = new Set<BufferGeometry>()
   const pieces: { mesh: Mesh; grow: ReturnType<typeof spring>; delay: number }[] = []
@@ -319,9 +319,11 @@ export function mountModel(T: Three, stage: HTMLElement, model: Model3d) {
   function preferences() {
     calm = reduced()
     if (calm) { elapsed = 1.12; vx = vy = 0 }
-    outline.color.set(document.documentElement.hasAttribute('data-dark') ? '#ececf0' : '#1e1e1e')
+    const dark = document.documentElement.hasAttribute('data-dark')
+    outline.color.set(modelInk('black', dark))
+    contrast.color.set(modelInk('grey', dark))
     edges.color.copy(outline.color)
-    plot?.preferences(document.documentElement.hasAttribute('data-dark'))
+    plot?.preferences(dark)
     wake()
   }
   const theme = new MutationObserver(preferences)

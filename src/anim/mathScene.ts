@@ -1,10 +1,19 @@
 import type { Material, OrthographicCamera, Vector3 } from 'three'
 import { colors3d, type Model3d, type Range3d } from '../lib/model3d'
 import { sampleCurve, sampleSurface } from '../lib/plot3d'
+import { INKS, TINTS } from '../lib/sketch'
+import { isPaper, PENCIL, YOU_INK } from './boardHand'
 
 type Three = typeof import('three')
 type Color = keyof typeof colors3d
 type Rect = { x: number; y: number; w: number; h: number }
+
+export function modelInk(color: Color, dark: boolean) {
+  if (color === 'white' || color === 'black') return dark ? TINTS.black : INKS.black
+  if (color === 'blue' && isPaper()) return dark ? '#c5c2bd' : PENCIL
+  if (color === 'grey') return dark ? colors3d.grey : YOU_INK
+  return (dark ? TINTS : INKS)[color] ?? colors3d[color]
+}
 
 /** All graph coordinates stay in the same right-handed frame. The viewer orients z upwards. */
 export function mathScene(T: Three, model: Model3d, stage: HTMLElement) {
@@ -22,9 +31,9 @@ export function mathScene(T: Three, model: Model3d, stage: HTMLElement) {
     dashSize: span * .012, gapSize: span * .012, depthFunc: T.GreaterDepth, depthWrite: false,
   })
   theme.push(dark => {
-    axis.color.set(dark ? '#f2f2f2' : colors3d.black)
+    axis.color.set(modelInk('black', dark))
     tick.color.copy(axis.color)
-    hidden.color.set(dark ? '#adb5bd' : '#6b6b6b')
+    hidden.color.set(modelInk('grey', dark))
   })
   const symbols: { at: Vector3; el: HTMLSpanElement; kind: string; w: number; h: number }[] = []
   function label(at: Vector3, text: string, kind: 'letter' | 'tick' | 'name') {
@@ -43,10 +52,7 @@ export function mathScene(T: Three, model: Model3d, stage: HTMLElement) {
   }
   function solid(color: Color) {
     const mat = new T.MeshBasicMaterial()
-    theme.push(dark => {
-      mat.color.set(color === 'black' && dark ? '#f2f2f2' : color === 'white' && !dark ? '#1e1e1e' : colors3d[color])
-      if (dark && (color === 'blue' || color === 'purple')) mat.color.lerp(new T.Color(0xffffff), .15)
-    })
+    theme.push(dark => mat.color.set(modelInk(color, dark)))
     return mat
   }
 
@@ -58,10 +64,10 @@ export function mathScene(T: Three, model: Model3d, stage: HTMLElement) {
     })
     const grid = new T.LineBasicMaterial()
     theme.push(dark => {
-      const base = new T.Color(colors3d[surface.color])
-      const neutral = surface.color === 'white' || surface.color === 'black'
-      fill.color.copy(base).lerp(new T.Color(0xffffff), neutral ? .36 : dark ? .14 : .39)
-      grid.color.copy(base).multiplyScalar(neutral ? .045 : .48)
+      const color = surface.color === 'blue' && isPaper() ? 'black' : surface.color
+      grid.color.set(modelInk(surface.color, dark))
+      fill.color.set(TINTS[color] ?? TINTS.black)
+      if (dark) fill.color.multiplyScalar(.12)
     })
     root.add(new T.Mesh(geometry(triangles), fill), new T.LineSegments(geometry(ink), grid))
   }
