@@ -429,8 +429,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       // The model lands on the board as a card under the answer: saved with the board, turnable in place.
       if (reply.model3d) {
         const [minX, , , maxY] = getCommonBounds(ans.length ? ans : you)
-        const card = newElementWith(convertToExcalidrawElements([{ type: 'embeddable', x: minX, y: maxY + 28, width: 440, height: 360,
-          link: MODEL_LINK, strokeColor: 'transparent', backgroundColor: 'transparent' }] as never)[0], { customData: { model3d: reply.model3d } })
+        // The converter has no embeddable type: build a rectangle, then turn it into one (same fields).
+        const card = newElementWith(convertToExcalidrawElements([{ type: 'rectangle', x: minX, y: maxY + 28, width: 440, height: 360,
+          strokeColor: 'transparent', backgroundColor: 'transparent', roundness: null }] as never)[0], { type: 'embeddable', link: MODEL_LINK, customData: { model3d: reply.model3d } } as never)
         a.updateScene({ elements: [...a.getSceneElements(), card], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
         reveal(a, [card])
       }

@@ -142,3 +142,5 @@ html[data-calm] .model-spin { display: none; }
 .model-card h2 { font-size: 19px; }
 .model-card button { width: 34px; height: 34px; }
 .model-card .model-label { font-size: 14px; line-height: 18px; padding: 2px 8px; }
+/* Excalidraw turns pointer events off on a card until it is activated; the full screen button always works. */
+.model-card header button { pointer-events: auto; }
