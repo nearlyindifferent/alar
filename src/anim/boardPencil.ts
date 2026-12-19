@@ -1,7 +1,7 @@
 import { liquidArm, smooth } from './Gooey'
 import { radius, restReach } from './liquidGeometry'
 import { move, still } from './startMotion'
-import { scribble } from '../lib/sound'
+import { scribble, silencePencil } from '../lib/sound'
 import { mergeDuration } from './thought'
 
 export type PencilOrigin = {
@@ -14,6 +14,7 @@ export type PencilOrigin = {
 }
 
 type Point = { x: number; y: number }
+export type Contact = { down: number; up: number }
 type Stroke = { at: (p: number) => DOMPoint; animation: Animation; delay: number; lift: number }
 const ns = 'http://www.w3.org/2000/svg'
 const spring = 'cubic-bezier(0.2, 1.15, 0.3, 1)'
@@ -37,6 +38,12 @@ function pencilArt() {
       <path d="M19 -4H23V4H19Z" fill="white" stroke="#202137" stroke-width="1.5"/>
     </g>
     <circle r="8" />
+    <g class="board-grip" stroke="#202137" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-7 -1Q-11 7 -3 9Q5 11 8 5Q10 0 7 -5Q5 -9 1 -7Q-3 -10 -6 -6Z"/>
+      <path d="M-7 2C-10 -5 -6 -10 -2 -7Q1 -10 4 -7C9 -9 11 -1 7 2Q4 4 3 1Q0 4 -2 1Q-5 4 -7 2Z"/>
+      <path d="M-2 -7Q-3 -5 -2 1M4 -7Q3 -5 3 1" fill="none"/>
+      <path d="M-7 6C-11 2 -8 -2 -5 -1L0 1C4 3 1 7 -2 6L-4 5"/>
+    </g>
     <g class="board-sparks"></g>
   </g>`
   return svg
@@ -93,6 +100,7 @@ export function pencilHand(origin: PencilOrigin, writing: number) {
   const pen = pencilArt()
   const pencil = pen.querySelector('.board-pencil')!
   const drop = pen.querySelector('circle')!
+  const fingers = pen.querySelector('.board-grip')!
   const sparks = pen.querySelector('.board-sparks')!
   const { scale, animations, settle } = stretch(blob, release, join)
   layer.append(pen)
@@ -104,6 +112,8 @@ export function pencilHand(origin: PencilOrigin, writing: number) {
     drop.animate(fly.toReversed(), { delay: end + spell, duration: back }),
     pencil.animate([{ transform: 'scale(0)' }, round], { delay: start - pop, duration: pop, easing: spring, fill: 'backwards' }),
     pencil.animate([round, { transform: 'scale(1.1,.85)' }, { transform: 'scale(0)' }], { delay: end, duration: 105, fill: 'forwards' }),
+    move(fingers, [{ transform: 'scale(0)' }, round], pop, start - pop, spring),
+    move(fingers, [round, { transform: 'scale(1.08)' }, { transform: 'scale(0)' }], pop, end, 'ease-in', 'forwards'),
     drop.animate([round, { transform: 'scale(1.3)' }, round], { delay: end, duration: spell }),
   )
   for (const [turn, distance] of [[0, 32], [68, 24], [142, 28], [213, 24], [290, 27]]) {
@@ -117,16 +127,19 @@ export function pencilHand(origin: PencilOrigin, writing: number) {
   }
 
   const strokes: Stroke[] = []
+  const contacts: Contact[] = []
   let index = 0
-  let heard = -1 // the last stroke that made its pencil sound
+  let next = 0, scheduled = 0
+  clock.addEventListener('cancel', () => silencePencil(clock))
   function lift(next: DOMPoint, span: number) {
     const prev = strokes.at(-1)?.at(1)
     if (!prev) return 0
     const distance = Math.hypot(next.x - prev.x, next.y - prev.y)
-    return distance < 6 ? 0 : Math.min(46, span * .14, distance * .6)
+    return Math.min(46, span * .18, Math.max(9, distance * .6))
   }
-  function follow(at: Stroke['at'], animation: Animation, delay: number, lift: number) {
+  function follow(at: Stroke['at'], animation: Animation, delay: number, lift: number, touches: Contact[]) {
     strokes.push({ at, animation, delay, lift })
+    for (const { down, up } of touches) contacts.push({ down: delay + lift + down, up: delay + lift + up })
   }
 
   // Screen-space sibling of the filtered page. Only the point is multiplied by
@@ -140,7 +153,15 @@ export function pencilHand(origin: PencilOrigin, writing: number) {
     const elapsed = t - stroke.delay
     const p = stroke.animation.effect!.getComputedTiming().progress ?? (elapsed < 0 ? 0 : 1)
     const point = stroke.at(p)
-    if (index !== heard && elapsed >= stroke.lift && p < 1 && !still()) { heard = index; scribble() }
+    // Queue just ahead of the next paint so even a tick shorter than one
+    // frame can sound. Late frames never replay contacts that already ended.
+    if (!still() && clock.playState === 'running') {
+      while (scheduled < contacts.length && contacts[scheduled].down <= t + 80) {
+        const { down, up } = contacts[scheduled++]
+        if (up > t) scribble(clock, down, up)
+      }
+    }
+    while (next < contacts.length && contacts[next].up <= t) next++
     let lift = 0
     if (elapsed < stroke.lift && index) {
       const u = smooth(elapsed / stroke.lift)
@@ -148,6 +169,9 @@ export function pencilHand(origin: PencilOrigin, writing: number) {
       point.x += (prev.x - point.x) * (1 - u)
       point.y += (prev.y - point.y) * (1 - u)
       lift = 9 * Math.sin(Math.PI * u)
+    } else if (next && next < contacts.length && t < contacts[next].down) {
+      const up = contacts[next - 1].up, gap = contacts[next].down - up
+      lift = Math.min(3, gap * .11) * Math.sin(Math.PI * (t - up) / gap)
     }
     let tx = x + (point.x - origin.x) * zoom
     let ty = y + (point.y - origin.y) * zoom - lift

@@ -1,4 +1,5 @@
 .model-panel {
+  --model-font: Excalifont, Xiaolai, var(--font);
   position: fixed;
   margin: auto;
   width: 640px;
@@ -13,6 +14,13 @@
   user-select: none;
   -webkit-user-select: none;
 }
+.model-panel[data-clean] { --model-font: Nunito, var(--font); }
+.model-panel h2, .model-label {
+  font-family: var(--model-font);
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.model-panel[data-clean] :is(h2, .model-label) { font-weight: 600; }
 .model-panel[open] { display: flex; flex-direction: column; }
 .model-panel, .model-panel * { transition-property: none; }
 .model-panel::backdrop { background: rgb(255 255 255 / .76); }
@@ -26,9 +34,7 @@ html[data-dark] .model-panel::backdrop { background: rgb(0 0 0 / .72); }
 .model-panel header > svg { flex: none; }
 .model-panel h2 {
   margin: 0 auto 0 0;
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: -.035em;
+  font-size: 23px;
   overflow-wrap: anywhere;
   line-height: 1.18;
 }
@@ -90,10 +96,8 @@ html[data-calm] .model-ring { display: none; }
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 4px 10px;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 600;
-  letter-spacing: -.01em;
+  font-size: 16px;
+  line-height: 21px;
   background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--line);
@@ -104,16 +108,12 @@ html[data-calm] .model-ring { display: none; }
   padding: 0 3px;
   border: 0;
   border-radius: 5px;
-  line-height: 19px;
-  font-size: 17px;
-  font-weight: 600;
-  font-style: italic;
+  line-height: 23px;
+  font-size: 20px;
 }
 .model-label.plot-tick {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  font-style: normal;
+  font-size: 14px;
+  line-height: 18px;
   color: var(--ink);
 }
 html[data-calm] .model-spin { display: none; }
@@ -127,5 +127,5 @@ html[data-calm] .model-spin { display: none; }
   .model-panel header, .model-panel footer { padding: 10px 12px 10px 18px; gap: 6px; }
   .model-panel h2 { font-size: 18px; }
   .model-panel footer { font-size: 13px; }
-  .model-label { font-size: 12px; padding: 3px 8px; }
+  .model-label { font-size: 15px; padding: 3px 8px; }
 }

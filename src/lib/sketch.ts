@@ -1,5 +1,6 @@
 import { handWidth, plainMaths } from '../anim/boardHand'
 import type { Diagram } from './blob'
+import { placeLabels } from './sketchLabels'
 /** Blob drawing by hand: the AI describes a picture in a 0-100 box (x right, y down), and we turn it into
  * hand-drawn board elements. Pictures are for things boxes and arrows cannot show: a graph of y = x^2, a
  * triangle with its angles, a cell, a circuit, a heart. */
@@ -101,8 +102,22 @@ function partsSkeleton(parts: SketchPart[], x: number, y: number, size: number):
     strokeColor: ink(c), strokeWidth: 2, roughness: 1,
     ...(fill ? { backgroundColor: dot ? ink(c) : TINTS[c ?? 'blue'], fillStyle: 'solid' } : {}),
   })
+  const labels = parts.flatMap(p => {
+    if (p.kind !== 'text') return []
+    const text = plainMaths(p.text).replace(/\(\s*,\s*\)/g, '(?, ?)') // never an empty point label
+    const lines = text.split('\n')
+    const w = Math.max(...lines.map(line => typeof document !== 'undefined' && typeof document.createElement === 'function'
+      ? handWidth(line, 16) : line.length * 8.6))
+    const left = X(p.x) - (p.anchor === 'end' ? w : p.anchor === 'middle' ? w / 2 : 0)
+    return [{ x: left, y: Y(p.y) - 10, w, h: 20 * lines.length, text }]
+  })
+  placeLabels(parts, labels, x, y, size)
+  let label = 0
   return parts.map((p) => {
-    if (p.kind === 'text') { const t = plainMaths(p.text).replace(/\(\s*,\s*\)/g, "(?, ?)") /* never an empty point label */; return { type: 'text', x: X(p.x) - (p.anchor ? t.length * (p.anchor === 'end' ? 8.6 : 4.3) : 0), y: Y(p.y) - 10, text: t, fontSize: 16, strokeColor: ink(p.color) } }
+    if (p.kind === 'text') {
+      const { x, y, text } = labels[label++]
+      return { type: 'text', x, y, text, fontSize: 16, strokeColor: ink(p.color) }
+    }
     if (p.kind === 'circle') { const ry = p.ry ?? p.r; return { type: 'ellipse', x: X(p.x - p.r), y: Y(p.y - ry), width: 2 * p.r * s, height: 2 * ry * s, ...base(p.color, p.fill, p.r <= 2.5) } }
     if (p.kind === 'rect') return { type: 'rectangle', x: X(p.x), y: Y(p.y), width: p.w * s, height: p.h * s, ...base(p.color, p.fill) }
     const closed = p.kind !== 'arrow' && p.closed === true

@@ -1,6 +1,55 @@
 import { expect, test } from 'vitest'
 import { cleanDrawing, drawingSkeleton, INKS, svgDrawing, TINTS } from './sketch'
 
+test('triangle labels clear all three sides and stay outside, in the drawing', () => {
+  // The diagonal runs from (80, 40) to (320, 280) relative to the origin.
+  for (const closed of [true, false]) {
+    const elements = drawingSkeleton({ parts: [
+      ...closed ? [{ kind: 'line' as const, closed, points: [[20, 10], [20, 70], [80, 70]] as [number, number][] }]
+        : [
+          { kind: 'line' as const, points: [[20, 10], [20, 70]] as [number, number][] },
+          { kind: 'line' as const, points: [[20, 70], [80, 70]] as [number, number][] },
+          { kind: 'line' as const, points: [[20, 10], [80, 70]] as [number, number][] },
+        ],
+      { kind: 'text', x: 50, y: 40, text: 'hypotenuse', anchor: 'middle' },
+      { kind: 'text', x: 20, y: 40, text: 'height' },
+      { kind: 'text', x: 50, y: 70, text: 'base' },
+      { kind: 'text', x: 53, y: 10, text: 'clear' },
+    ] }, 17, 31, 400)
+    const boxes = elements.filter(e => e.type === 'text').map(e => {
+      const x = Number(e.x) - 17, y = Number(e.y) - 31
+      return { x, y, right: x + String(e.text).length * 8.6, bottom: y + 20 }
+    })
+    for (const { x, y, right, bottom } of boxes) {
+      expect(x >= 0 && y >= 0 && right <= 400 && bottom <= 400).toBe(true)
+      expect(right < 75 || x > 85).toBe(true)
+      expect(bottom < 275 || y > 285).toBe(true)
+      expect(bottom < x - 45 || y > right - 35).toBe(true)
+    }
+    expect(boxes[0].bottom).toBeLessThan(boxes[0].x - 45)
+    expect(boxes[1].right).toBeLessThan(75)
+    expect(boxes[2].y).toBeGreaterThan(285)
+    expect(boxes[3]).toMatchObject({ x: 212, y: 30 })
+  }
+})
+
+test('a displaced label avoids a clear neighbour, an ellipse and a leader without moving its target', () => {
+  const [,, leader, fixed, moved] = drawingSkeleton({ parts: [
+    { kind: 'circle', x: 50, y: 50, r: 20, ry: 12 },
+    { kind: 'rect', x: 20, y: 45, w: 10, h: 10 },
+    { kind: 'arrow', points: [[70, 50], [52, 50]] },
+    { kind: 'text', x: 73, y: 50, text: 'fixed' },
+    { kind: 'text', x: 70, y: 50, text: 'rim' },
+  ] }, 0, 0, 400)
+  expect(leader).toMatchObject({ x: 280, y: 200, points: [[0, 0], [-72, 0]] })
+  expect(fixed).toMatchObject({ x: 292, y: 190 })
+  const x = Number(moved.x), y = Number(moved.y)
+  expect(x + 26 < 287 || x > 340 || y + 20 < 185 || y > 215).toBe(true)
+  expect(x > 285 || y + 20 < 195 || y > 205).toBe(true)
+  const dx = Math.max(0, x - 200, 200 - x - 26), dy = Math.max(0, y - 200, 200 - y - 20)
+  expect((dx / 80) ** 2 + (dy / 48) ** 2).toBeGreaterThan(1)
+})
+
 test('a messy drawing reply is cleaned, never trusted', () => {
   const d = cleanDrawing({ parts: [
     { kind: 'curve', points: [[0, 100], [50, 0], [100, 100]] },

@@ -2,7 +2,9 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { Close } from '../components/icons'
 import type { Model3d } from '../lib/model3d'
 import type { PanelProps } from './StudyPanel'
-import { offset, play, reduced } from './motion'
+import { offset } from './motion'
+import { move, still } from './startMotion'
+import { boardLook, handFont } from './boardHand'
 import { mountModel } from './modelScene'
 import { spring } from './pageMotion'
 import './modelViewer.css'
@@ -34,12 +36,15 @@ export default function ModelViewer({ home, model, onClose }: PanelProps & { mod
     resize.observe(board)
     let disposed = false
     const from = home.current && offset(home.current.getBoundingClientRect(), el.getBoundingClientRect())
-    const arrival = !reduced() && from ? el.animate([
+    const arrival = !still() && from ? move(el, [
       { transform: from + ' scale(.08)', opacity: 0 },
       { transform: 'scale(1.012)', opacity: 1, offset: .75 },
       { transform: 'none' },
-    ], { duration: 490, easing: spring }) : null
-    import('three').then(three => {
+    ], 490, 0, spring) : null
+    // Measure labels only after the relevant pieces of the board font are ready.
+    const text = [model.title, 'xyz0123456789.−', ...model.parts.map(p => p.label),
+      ...model.points?.map(p => p.label) ?? [], ...model.vectors?.map(v => v.label) ?? []].join('')
+    Promise.all([import('three'), handFont(text)]).then(([three]) => {
       if (disposed) return
       scene.current = mountModel(three, stage.current!, model)
     }).catch(() => { if (!disposed) setFailed(true) })
@@ -57,13 +62,13 @@ export default function ModelViewer({ home, model, onClose }: PanelProps & { mod
     if (closing.current) return
     closing.current = true
     const el = panel.current!
-    if (!home.current || reduced()) return onClose()
+    if (!home.current || still()) return onClose()
     const back = offset(home.current.getBoundingClientRect(), el.getBoundingClientRect())
-    play(el, [{ transform: 'none' }, { transform: back + ' scale(.06)', opacity: 0 }], 320, 0, 'forwards').onfinish = onClose
+    move(el, [{ transform: 'none' }, { transform: back + ' scale(.06)', opacity: 0 }], 320, 0, spring, 'forwards').onfinish = onClose
   }
 
   return (
-    <dialog ref={panel} aria-label={model.title} className="model-panel"
+    <dialog ref={panel} aria-label={model.title} className="model-panel" data-clean={boardLook().family === 6 || undefined}
       onCancel={e => { e.preventDefault(); close() }} onKeyUp={e => e.stopPropagation()}
       onKeyDown={e => {
         e.stopPropagation()
