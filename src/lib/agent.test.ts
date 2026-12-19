@@ -221,3 +221,10 @@ test('Live routes every call, responds with matching IDs, and closes before navi
   expect(order).toEqual(['sent', 'sent', 'closed', 'navigated'])
   expect(fetch).toHaveBeenCalledOnce()
 })
+
+test('make notes shortcut: turns "notes of what we discussed" into make_notes, leaves topic asks alone', () => {
+    for (const q of ['Make a note of everything that we have discussed', 'make notes from this board', 'turn this into notes', 'Blob, write notes of what we talked about'])
+      expect(agentCommand(q)?.name).toBe('make_notes')
+    for (const q of ['make notes on photosynthesis', 'make flashcards on the heart', 'find osmosis in my notes'])
+      expect(agentCommand(q)?.name).not.toBe('make_notes')
+})

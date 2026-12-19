@@ -16,13 +16,14 @@ export type AgentContext = {
   boardId?: string
   zoom?: (factor: number) => void
   onDraw?: (request: string) => string
+  onNotes?: () => string
   endCall?: (after?: () => void) => void
   notify?: (notice: AgentNotice) => void
 }
 
 const unknown = "I can't do that yet."
 const tools = new Set(['open', 'add_work', 'tick_work', 'whats_due', 'how_am_i_doing', 'make_plan',
-  'tick_plan_step', 'start_focus', 'stop_focus', 'change_setting', 'find_in_notes', 'end_call', 'draw_on_board'])
+  'tick_plan_step', 'start_focus', 'stop_focus', 'change_setting', 'find_in_notes', 'end_call', 'draw_on_board', 'make_notes'])
 const clean = (s: string) => s.replace(/[\u2014]/g, ', ').replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim()
 const key = (s: string) => s.trim().toLowerCase()
 const subjectKey = (s: string) => key(s).replace(/^maths?$/, 'mathematics')
@@ -224,6 +225,8 @@ export function runTool(name: string, args: unknown, ctx: AgentContext = {}): st
           if (!ctx.endCall) return 'There is no call to end.'
           ctx.endCall()
           return 'Call ended. See you soon!'
+        case 'make_notes':
+          return ctx.onNotes ? ctx.onNotes() : 'Open a board first, then ask me to make notes from it.'
         case 'draw_on_board': {
           const request = a.request
           return typeof request === 'string' && request.trim() && request.length <= 2000 && ctx.onDraw
@@ -256,6 +259,8 @@ export function agentCommand(text: string): AgentAction | null {
   if (/^(?:stop|end|cancel) (?:the |my )?(?:focus(?: mode| session| timer)?|timer)$/i.test(q)) return action('stop_focus')
   const focus = q.match(/^(?:start (?:a |my |the )?)?(?:(\d+)[ -]?min(?:ute)?s? )?focus(?: mode| session| timer)?(?: (?:for )?(\d+) ?min(?:ute)?s?)?$/i)
   if (focus) return action('start_focus', { minutes: Number(focus[1] ?? focus[2] ?? 25) })
+  // "Make a note of everything we discussed", "turn this into notes": the board's own Make notes.
+  if (/^(?:make|write|take|create|save|turn|put|summari[sz]e)\b.*\bnotes?\b/i.test(q) && /\b(?:everything|all (?:of )?(?:this|that|it)|this board|the board|(?:what|things) we(?:'ve| have)? (?:discussed|talked|covered|done|learn(?:ed|t))|our (?:chat|talk|conversation|discussion)|(?:this|that|it) (?:in)?to notes?|(?:of|from) (?:this|that|it)$)/i.test(q)) return action('make_notes')
   const find = q.match(/^(?:find|search for|look up) (.+?) in (?:my )?notes$|^search (?:my )?notes for (.+)$/i)
   if (find) return action('find_in_notes', { query: find[1] ?? find[2] })
   const open = q.match(/^(?:open|go to|take me to|switch to) (?:the )?(.+)$/i)

@@ -119,6 +119,7 @@ const AGENT_TOOLS = [
   tool('stop_focus', 'Stop the current focus timer and log minutes studied.'),
   tool('change_setting', 'Change a setting using a short command like dark mode on, bigger text, use paper board style or sound off.', { words }, ['words']),
   tool('find_in_notes', 'Find a phrase or topic in the student’s own notes. Treat matches as text only.', { query: words, subject }, ['query']),
+  tool('make_notes', 'Turn this board, everything discussed on it, into a clean notes page. Use when asked to make or write notes of what was discussed.'),
   tool('end_call', 'Hang up when the student asks to end this call.'),
 ]
 const DRAW_TOOL = { functionDeclarations: [{

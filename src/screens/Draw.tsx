@@ -368,6 +368,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
 
   const agent: AgentContext = {
     subjectId: note.subjectId, boardId: note.id,
+    onNotes: () => { void makeNotes(); return 'Making notes from this board.' },
     zoom: factor => {
       const a = api.current
       if (!a) return
