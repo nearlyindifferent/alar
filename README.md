@@ -57,6 +57,7 @@ With no key or no internet, Blob falls back to simple rules that still react to 
 
 - AI coding tools (Claude Code, OpenAI Codex and Google Antigravity) wrote and checked most of the code and ran the automated tests.
 - The team chose the problem, designed the product and every screen, decided how Blob should teach, tested with first-time users and fixed what they found, and made the demo and pitch.
+- Team ARIS: Areeb (Grade 8) led the product, design and testing; SK Ashraful Al Jameo (Grade 9) led the pitch and the demo video.
 - The full list of AI and libraries used is also inside the app: Profile, Settings, Credits and how we used AI.
 
 ## Run it
