@@ -22,7 +22,6 @@ import '../styles/onboarding.css'
 
 const SUBJECTS = sampleState(0).subjects
 const steps = ['hello', 'you', 'exam', 'name', 'look', 'subject', 'notes', 'ready'] as const
-const LEVELS = ['Grade 6 to 8', 'O Level / IGCSE', 'A Level'] as const
 const EXAMS = [['week', 'This week'], ['fortnight', 'In 1 to 2 weeks'], ['month', 'This month'], ['unsure', 'Not sure yet']] as const
 const EXAM_DAYS = { week: 5, fortnight: 12, month: 26 } as const
 type Step = typeof steps[number] | 'paste'
@@ -77,7 +76,7 @@ export function Onboarding() {
   const current = steps.indexOf(step === 'paste' ? 'notes' : step)
   const settings = useAlar(s => s.settings)
   const [student, setStudent] = useState(settings.studentName === 'Sample Student' ? '' : settings.studentName)
-  const [level, setLevel] = useState(settings.level ?? 'O Level / IGCSE')
+  const level = settings.level ?? 'O Level / IGCSE' // Alar is for O Level and IGCSE students
   const [exam, setExam] = useState<NonNullable<typeof settings.nextExam>>(settings.nextExam ?? 'unsure')
   const [name, setName] = useState(settings.blobName)
   const [theme, setTheme] = useState(settings.theme)
@@ -178,10 +177,6 @@ export function Onboarding() {
             <h1 tabIndex={-1}>First, what is your name?</h1>
             <input className="onb-name" value={student} onChange={e => setStudent(e.target.value)}
               maxLength={30} autoComplete="given-name" placeholder="Your name" aria-label="Your name" />
-            <p className="onb-ask">What are you studying for?</p>
-            <div className="onb-levels" role="radiogroup" aria-label="Your level">
-              {LEVELS.map(l => <button key={l} type="button" role="radio" aria-checked={level === l} className={level === l ? 'on' : ''} onClick={() => { cue('pick'); setLevel(l) }}>{l}</button>)}
-            </div>
           </>}
 
           {step === 'exam' && <>
