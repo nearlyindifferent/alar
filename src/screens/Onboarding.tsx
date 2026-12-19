@@ -15,7 +15,6 @@ import { emptyState, sampleState } from '../lib/sample'
 import { readFile } from '../lib/readFile'
 import { keepFile } from '../lib/files'
 import { updateNote } from '../lib/subjects'
-import { withSamples } from '../lib/sampleStudent'
 import { accent } from '../lib/theme'
 import { setSoundOn, soundOn } from '../lib/sound'
 import type { Subject, ThemeName } from '../lib/types'
@@ -112,16 +111,6 @@ export function Onboarding() {
     }))
     if (file) void keepFile(id, file).then(() => updateNote(id, { original: file.type || 'application/pdf' })).catch(() => {})
     filing.fileInto(mine.id)
-  }
-  // Use sample subjects: Mathematics, Physics, Chemistry and Biology with their ready PDF notes and a few weeks of
-  // pretend study (tests, marks, study time, shaky ideas), so every widget and report has something to show.
-  const useSamples = (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (busy || filingNow) return
-    cue('tap')
-    filing.remember(event.currentTarget)
-    setFilingNow(true)
-    setState(() => withSamples(sampleState(Date.now()), saved, mine))
-    filing.fileInto(['math', 'phy', 'chem', 'bio']) // the same filing animation as a dropped file, then on to the last page
   }
   const take = async (f?: File) => {
     if (!f || busy || filingNow) return
@@ -248,8 +237,6 @@ export function Onboarding() {
               <span><b>TXT / MD</b>typed notes</span>
               <button type="button" disabled={disabled} onClick={() => { cue('tap'); go('paste') }}><b>Paste</b>copy from anywhere</button>
             </div>
-            <button type="button" disabled={disabled} className="onb-go onb-sample" onClick={useSamples}>Try with sample subjects<Arrow /></button>
-            <p className="onb-fine">Adds Maths, Physics, Chemistry and Biology notes to try. Your own subjects stay.</p>
             <div className="onb-links">
               <button type="button" disabled={disabled} className="onb-link" onClick={skip}>Skip, I will add notes later</button>
             </div>

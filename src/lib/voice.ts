@@ -30,15 +30,23 @@ export function say(text: string, onLine: (line: string) => void, onEnd: () => v
     if (!('speechSynthesis' in window)) return silent()
     speechSynthesis.cancel()
     let started = false
-    setTimeout(() => { if (!started && !stopped) { speechSynthesis.cancel(); silent() } }, 1500) // some browsers never start speaking
-    lines.forEach((l, i) => {
-      const u = new SpeechSynthesisUtterance(l)
-      u.rate = 1.02
-      u.onstart = () => { started = true; onLine(l) }
-      if (i === lines.length - 1) u.onend = () => onEnd()
-      speechSynthesis.speak(u)
-    })
     stop = () => { stopped = true; speechSynthesis.cancel() }
+    // Chrome drops a speak() made right after cancel(), and its online voices can take seconds to start:
+    // wait a beat, prefer a voice on this device, and only give up on sound after 5 seconds of silence.
+    setTimeout(() => {
+      if (stopped) return
+      const voices = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang))
+      const voice = voices.find(v => v.localService && /GB/i.test(v.lang)) ?? voices.find(v => v.localService) ?? voices[0]
+      setTimeout(() => { if (!started && !stopped) { speechSynthesis.cancel(); silent() } }, 5000)
+      lines.forEach((l, i) => {
+        const u = new SpeechSynthesisUtterance(l)
+        if (voice) u.voice = voice
+        u.rate = 1.02
+        u.onstart = () => { started = true; onLine(l) }
+        if (i === lines.length - 1) u.onend = () => onEnd()
+        speechSynthesis.speak(u)
+      })
+    }, 120)
   }
 
   if (kind === 'local') {

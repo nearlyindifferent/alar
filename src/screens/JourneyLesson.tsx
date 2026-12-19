@@ -126,7 +126,7 @@ export function ReadingCard({ level, subjectId, onPlay }: {
     stop.current = say(text, () => {}, () => {
       stop.current = null
       setSpeaking(false)
-    }, 'local')
+    }) // Blob's own voice, like on the board; the browser's voice if that is off
   }
   return (
     <div className="journey-card journey-reading">
