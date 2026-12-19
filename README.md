@@ -14,7 +14,11 @@ Alar is one space built around subjects, with Blob, an AI study buddy, inside ev
 
 - **Subjects as notebooks.** Each subject holds its files (PDF, photos, text), its boards and its notes pages, sorted into chapters. Blob sorts new files into chapters.
 - **Boards.** A board is a whiteboard and a chat at once. The student writes, draws or talks, and Blob answers by writing and drawing on the same board: step by step working, labelled diagrams, picture stories for new ideas, exact graphs for functions, and quizzes it marks on the board. Blob reads the student's handwriting when the question is about their work.
-- **Voice.** Dictate into the ask bar, or call Blob and talk while it draws.
+- **Voice.** Dictate into the ask bar, or call Blob and talk while it draws. On a call Blob shows real emotions picked from what is being said, its body moves with its own voice, and the student can drag, poke and play with it.
+- **Blob does things, not just answers.** In a call or on a board Blob can add homework and exams, tick work off, make a study plan, start a focus timer, open any subject or note, search the notes and change settings, and shows each action as a small pill the student can undo.
+- **3D on the board.** Ask for something in 3D and a model lands on the board as a card the student can turn, zoom and open full screen; it is saved with the board. Common IGCSE models are ready-made and exact (about 25 molecules, giant structures, electron shells, atoms, solids with their volume and surface area, the angle between a line and a plane, magnetic fields, waves, plant, animal and bacterial cells, DNA). The AI only picks the model and its numbers; our code builds it and works out the facts, and refuses anything it does not know instead of guessing. Models are drawn like a pencil sketch to match the board.
+- **Pencil feel.** Blob writes with a pencil held by a small hand, with a real pencil sound that follows each stroke.
+- **Levels.** Every bit of work earns XP. XP fills levels, levels move the student up through Bronze, Silver, Gold and Special, and each level up plays a short full screen celebration, sometimes with a booster.
 - **Notes pages.** A typed, Notion-like page type. Blob writes into a page, a board turns into notes in one click, and a selection on a board can be sent to notes.
 - **Learn.** The student's own notes become a short path of lessons and quizzes (fill in the blank, put in order, flashcards, multiple choice), with a quick warm-up first and Blob reacting to every answer. Right and wrong answers change a rating shown on Blob's player card.
 - **My work.** Homework and exams typed in plain words ("Physics worksheet due Friday"). Blob plans short study sessions before each exam; they show up as Coming up inside the subject.
@@ -46,6 +50,7 @@ With no key or no internet, Blob falls back to simple rules that still react to 
 - It can misread messy handwriting, especially powers and fractions.
 - Its picture of the student is only as good as the answers it has seen.
 - Some Learn questions are made by rules from the notes, so they can be too easy or awkward when the notes are short.
+- Labels on Blob's drawings are kept off the lines they name by code, and ready-made 3D models are checked against fixed data tables, but free-form drawings and models are still AI-made.
 - Every answer shows "AI can make mistakes. Check important answers.", stays editable, and AI-made content is labelled.
 
 ## AI disclosure and teamwork

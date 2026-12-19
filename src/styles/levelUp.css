@@ -7,7 +7,7 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  background: var(--paper);
   color: var(--ink);
   cursor: pointer;
   user-select: none;
@@ -72,7 +72,7 @@
   width: 220px;
   height: 10px;
   border-radius: 99px;
-  background: color-mix(in srgb, var(--lvl-ink) 18%, transparent);
+  border: 2px solid var(--lvl-ink);
   overflow: hidden;
 }
 .lvl-fill { display: block; height: 100%; border-radius: inherit; background: var(--lvl-ink); transform-origin: left; }

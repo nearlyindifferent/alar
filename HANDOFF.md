@@ -1,4 +1,4 @@
-# Handoff: where Alar stands (18 Dec 2026)
+# Handoff: where Alar stands (19 Dec 2026, afternoon)
 
 Read this first in a new Claude Code session. Project memory (loaded automatically from this folder's memory directory) holds the user's standing preferences; this file holds the current state.
 
@@ -24,6 +24,12 @@ Everything below is on master and pushed (last: README for judges). Checks: tsc 
 New since 18 Dec: notes pages (BlockNote), Board style Clean/Sketch, settings by asking Blob, browser Back steps back inside the app, living player card backgrounds (src/anim/cardMotion.tsx CardAmbient), dark-mode Learn colours, phone tab row fix, Codex motion pass A34 (notes arrive written, Send to notes flies, call Blob lands above the ask bar).
 Submission folder (outside the repo): Desktop/ARIS submission: ARIS_Info_AIH.pdf (one-page write-up, answer 5 has a [teammate name] placeholder), ARIS_demo_script.md (5-minute video script).
 Git history was scanned for keys on 19 Dec: clean.
+
+## State on 19 Dec (afternoon)
+All on master and pushed. Checks: tsc clean, 338+ tests pass.
+New: voice mode emotions and play (src/anim/callExpressions.ts, callPlay.ts, blobEmotion.ts; dev-only ?fakecall), Blob's 13 tools (src/lib/agent.ts, ActionPills), 3D maths (mathExpr, plot3d, mathScene), pencil hand and stroke-synced pencil sound (boardPencil.ts, sound.ts, CC BY-SA clips credited), label collision fix (src/lib/sketchLabels.ts), 3D models as cards on the board (src/anim/BoardModel.tsx, Excalidraw embeddable with link alar:3d and customData.model3d), ready-made 3D templates (src/lib/templates3d/*, AI only fills numbers), pencil-drafted 3D look (src/anim/pencil3d.ts), levels and level up celebration (src/lib/level.ts, src/anim/LevelUp.tsx; tiers now come from level).
+Codex hit its usage limit at 15:20 (back about 19:39). A second Claude account session can take worktree jobs via SendMessage.
+PC clock says BST: that is Bangladesh time (UTC+6); deadline is 23:59 on this clock.
 
 ## Still to do (in this order)
 1. Ask Areeb: deploy to Vercel (live site is still on 6afd1ba), then check it loads and /api/live without the pitch code returns 403.

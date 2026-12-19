@@ -435,5 +435,5 @@
 }
 .tier-special .player-card-xp { position: relative; border-radius: 0 0 22px 22px; }
 .player-card-xp b { font-variant-numeric: tabular-nums; }
-.player-card-xp span { height: 2.6cqw; border-radius: 99px; background: color-mix(in srgb, currentColor 22%, transparent); overflow: hidden; }
+.player-card-xp span { height: 2.6cqw; border-radius: 99px; border: 1.5px solid currentColor; overflow: hidden; }
 .player-card-xp i { display: block; height: 100%; border-radius: inherit; background: currentColor; }
