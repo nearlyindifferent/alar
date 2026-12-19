@@ -137,3 +137,45 @@ describe('offline asks', () => {
     expect(cleanModel3d({ template: 'molecule', formula: 'XYZ9' })).toBeUndefined()
   })
 })
+
+describe('more physics and maths', () => {
+  it('motor force follows the left-hand rule', () => {
+    const force = (current: string) => built({ template: 'motor', current }).model3d.links.find(l => l.color === 'green')!.to[1]
+    expect(force('in')).toBeLessThan(0)
+    expect(force('out')).toBeGreaterThan(0)
+  })
+  it('refraction uses Snell with n = 1.5', () => {
+    const r = Math.asin(Math.sin(40 * Math.PI / 180) / 1.5) * 180 / Math.PI
+    expect(built({ template: 'refraction', angle: 40 }).text).toContain(r.toFixed(1))
+    expect(expandTemplate({ template: 'refraction', angle: 95 })).toHaveProperty('error')
+  })
+  it('transformer voltage is worked out', () => {
+    expect(built({ template: 'transformer', np: 100, ns: 400, vp: 230 }).model3d.title).toContain('Step-up transformer · Vs = 920 V')
+    expect(built({ template: 'transformer', np: 500, ns: 50, vp: 230 }).model3d.title).toContain('Step-down')
+    expect(expandTemplate({ template: 'transformer', np: 1.5 })).toHaveProperty('error')
+  })
+  it('has the eight planets in order', () => {
+    const names = labels(built({ template: 'solar' }).model3d)
+    expect(names).toEqual(['Sun', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'])
+  })
+  it('composite volume adds the parts', () => {
+    const t = built({ template: 'composite', kind: 'cone_on_cylinder', r: 3, h: 6, cone_h: 4 }).text
+    expect(t).toContain(String(Number((Math.PI * 9 * 6 + Math.PI * 9 * 4 / 3).toPrecision(5))))
+  })
+  it('counts planes of symmetry', () => {
+    const n = (l: number, w: number, h: number) => built({ template: 'symmetry', l, w, h }).model3d.parts.filter(p => p.shape === 'sphere').length
+    expect(n(6, 4, 3)).toBe(3)
+    expect(n(4, 4, 7)).toBe(5)
+    expect(n(4, 4, 4)).toBe(9)
+  })
+  it('a closed cube net puts the lid on top', () => {
+    const top = built({ template: 'net', open: 0 }).model3d.parts.find(p => p.label === 'Top')!
+    expect(top.at[0]).toBeCloseTo(0)
+    expect(top.at[1]).toBeCloseTo(2.4)
+  })
+  it.each([
+    ["Fleming's left hand rule in 3D", 'Motor'], ['refraction through a glass block at 30° in 3D', 'Refraction'],
+    ['a step-up transformer in 3D', 'transformer'], ['the solar system in 3D', 'Solar'], ['electric field between opposite charges in 3D', 'attract'],
+    ['a cone on top of a cylinder in 3D', 'Cone on a cylinder'], ['net of a cube in 3D', 'Net'], ['planes of symmetry of a cube in 3D', '9 planes'],
+  ])('%s', (q, title) => expect(offline3d(q)?.model3d.title).toContain(title))
+})

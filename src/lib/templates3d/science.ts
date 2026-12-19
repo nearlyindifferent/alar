@@ -27,12 +27,12 @@ export function shellCounts(protons: number) {
 }
 
 /** Rotations in degrees that turn a cone's +y tip towards direction d (Euler XYZ). */
-function towards([x, y, z]: Point): Point {
+export function towards([x, y, z]: Point): Point {
   const len = Math.hypot(x, y, z)
   const [dx, dy, dz] = [x / len, y / len, z / len]
   return [Math.atan2(dz, dy) * 180 / Math.PI, 0, Math.atan2(-dx, Math.hypot(dy, dz)) * 180 / Math.PI]
 }
-function arrowHead(m: Model3d, at: Point, d: Point, color: Color, label = '') {
+export function arrowHead(m: Model3d, at: Point, d: Point, color: Color, label = '') {
   m.parts.push(part('cone', at, [.3, .7], color, label, towards(d)))
 }
 
