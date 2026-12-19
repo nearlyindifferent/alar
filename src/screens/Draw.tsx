@@ -32,7 +32,7 @@ import { answerXp } from '../lib/journey'
 import { canListen, say } from '../lib/voice'
 import { useDictation, Waveform } from '../components/Dictation'
 import { ArrowUp } from '../components/icons'
-import { useBoardCall } from '../components/BoardCall'
+import { rehearsing, useBoardCall } from '../components/BoardCall'
 import { pitchCommand } from '../lib/live'
 import { agentCommand, runTool, type AgentContext } from '../lib/agent'
 import { BlobSettings } from './BlobSettings'
@@ -311,8 +311,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
 
   // Talking to Blob: speak, the words appear in the box, then Blob answers on the board and out loud.
   const [micError, setMicError] = useState('')
-  const [calling, setCalling] = useState(!!firstCall) // talking with Blob out loud, on this board
-  const stage = useCallMotion(motion.home, calling, busy, !empty)
+  const [calling, setCalling] = useState(!!firstCall || rehearsing) // talking with Blob out loud, on this board
   const callingRef = useRef(calling)
   callingRef.current = calling
   const dict = useDictation(setQ, setMicError) // the mic: words go in the box; nothing is sent on a pause
@@ -555,6 +554,9 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   const [atItem, setAtItem] = useState<AtItem | null>(null) // an @ action chosen for the next question
   // Blob's seat goes in the title strip above the board (the board clips anything outside it)
   const [head, setHead] = useState<HTMLElement | null>(null)
+  // Bind after the character moves into its title portal, even if the
+  // board already has writing and its call stage never changes size.
+  const { stage, reaction } = useCallMotion(motion.home, calling && !!head, busy, !empty)
   useEffect(() => { setHead(motion.layer.current?.closest('.note-board')?.querySelector<HTMLElement>('.note-head') ?? null) }, [motion.layer])
   const [ending, setEnding] = useState(false)
   const [focusNote, setFocusNote] = useState('')
@@ -663,7 +665,13 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   )
   const seat = (
     <button type="button" className="board-top-blob" disabled={calling} data-calling={calling || undefined} onClick={(e) => { if (calling) return; openedFrom(e.currentTarget.querySelector('svg')); setCustomising(true) }} aria-label={`Customise ${blobName}`} title={`Customise ${blobName}`}>
-      <span className="board-blob" ref={motion.home}><MotionPaused value={stroking && !busy && !calling}><LiquidBlob mood={calling ? (call.state === 'speaking' ? 'talking' : call.state === 'listening' ? 'listening' : 'thinking') : busy ? 'thinking' : 'idle'} size={81} compact expressive longQuestion={q.length >= 72} /></MotionPaused></span>
+      <span className="board-blob" ref={motion.home}>
+        <MotionPaused value={stroking && !busy && !calling}>
+          <LiquidBlob mood={calling ? reaction ?? call.wave ?? call.mood : busy ? 'thinking' : call.wave ?? 'idle'}
+            voice={calling ? { speaking: call.state === 'speaking', level: call.level } : undefined}
+            size={81} compact expressive longQuestion={q.length >= 72} />
+        </MotionPaused>
+      </span>
       <span className="board-top-name">{blobName}</span>
     </button>
   )

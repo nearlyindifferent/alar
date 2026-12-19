@@ -196,7 +196,7 @@ test('Live routes every call, responds with matching IDs, and closes before navi
     batch(...functionCalls: unknown[]) { return this.onmessage({ data: JSON.stringify({ toolCall: { functionCalls } }) }) }
   }
   vi.stubGlobal('WebSocket', FakeSocket)
-  vi.stubGlobal('AudioContext', class { async close() {} })
+  vi.stubGlobal('AudioContext', class { async close() {} createAnalyser() { return { fftSize: 0, connect() {}, getFloatTimeDomainData() {} } } })
   vi.stubGlobal('sessionStorage', { getItem: () => null })
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } })
   vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ token: 'mock', model: 'mock' })))
