@@ -1,9 +1,9 @@
-import type { Material, OrthographicCamera, Vector3 } from 'three'
+import type { BufferGeometry, Material, OrthographicCamera, Vector3 } from 'three'
 import { colors3d, type Model3d, type Range3d } from '../lib/model3d'
 import { sampleCurve, sampleSurface } from '../lib/plot3d'
 import { INKS, TINTS } from '../lib/sketch'
 import { isPaper, PENCIL, YOU_INK } from './boardHand'
-import { sketchLines } from './pencil3d'
+import { drawn, sketchLines } from './pencil3d'
 
 type Three = typeof import('three')
 type Color = keyof typeof colors3d
@@ -36,6 +36,7 @@ export function mathScene(T: Three, model: Model3d, stage: HTMLElement) {
     tick.color.copy(axis.color)
     hidden.color.set(modelInk('grey', dark))
   })
+  const sweeps: BufferGeometry[] = []
   const symbols: { at: Vector3; el: HTMLSpanElement; kind: string; w: number; h: number }[] = []
   function label(at: Vector3, text: string, kind: 'letter' | 'tick' | 'name') {
     if (!text) return
@@ -71,13 +72,13 @@ export function mathScene(T: Three, model: Model3d, stage: HTMLElement) {
       grid.color.set(dark ? '#d6d3ce' : PENCIL)
       grid2.color.copy(grid.color)
       fill.color.set(TINTS[color] ?? TINTS.black)
-      if (dark) fill.color.multiplyScalar(.2)
+      if (dark) fill.color.multiplyScalar(.14)
     })
     // Grid lines drawn twice by a loose hand, the second pass fainter.
     const lines = geometry(ink)
-    root.add(new T.Mesh(geometry(triangles), fill),
-      new T.LineSegments(sketchLines(T, lines, span * .003, 1, span * .12), grid),
-      new T.LineSegments(sketchLines(T, lines, span * .004, 3.3, span * .12), grid2))
+    const g1 = sketchLines(T, lines, span * .003, 1, span * .12), g2 = sketchLines(T, lines, span * .004, 3.3, span * .12)
+    sweeps.push(g1, g2)
+    root.add(new T.Mesh(geometry(triangles), fill), new T.LineSegments(g1, grid), new T.LineSegments(g2, grid2))
     lines.dispose()
   }
 
@@ -192,6 +193,7 @@ export function mathScene(T: Three, model: Model3d, stage: HTMLElement) {
   }
   return {
     root, project,
+    reveal: (t: number) => sweeps.forEach(g => drawn(g, t)),
     preferences: (dark: boolean) => theme.forEach(set => set(dark)),
     measure() {
       for (const s of symbols) { s.w = s.el.offsetWidth; s.h = s.el.offsetHeight }
