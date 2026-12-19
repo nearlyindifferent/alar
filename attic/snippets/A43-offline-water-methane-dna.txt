@@ -1,0 +1,33 @@
+// Removed from offline3d in src/lib/model3d.ts: replaced by templates3d (molecule, dna).
+  const water = /\b(water|h2o)\b/i.test(q)
+  if (water || /\b(methane|ch4)\b/i.test(q)) {
+    const half = 104.5 * Math.PI / 360
+    const x = 3.6 * Math.sin(half), y = 3.6 * Math.cos(half)
+    // Alternate corners of a cube give the four vertices of a regular tetrahedron.
+    const tips: Point[] = water ? [[-x, y, 0], [x, y, 0]] : [[2, 2, 2], [-2, -2, 2], [-2, 2, -2], [2, -2, -2]]
+    return {
+      text: water ? 'Water (H₂O) is bent. The two O-H bonds meet at about 104.5°.'
+        : 'Methane (CH₄) is tetrahedral. Its four C-H bonds point towards the corners of a tetrahedron, about 109.5° apart.',
+      model3d: {
+        title: water ? 'Water · H₂O' : 'Methane · CH₄',
+        parts: [water ? atom(origin, 1.36, 'red', 'Oxygen') : atom(origin, 1.36, 'black', 'Carbon'),
+          ...tips.map(p => atom(p, .86, 'white', 'Hydrogen'))],
+        links: tips.map(p => bond(origin, p)),
+      },
+    }
+  }
+  if (/\b(dna|double helix)\b/i.test(q)) {
+    const parts: Part[] = [], links: Link[] = []
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5
+      const x = 2.35 * Math.cos(a), z = -2.35 * Math.sin(a), y = (i - 4.5) * 1.25
+      const left: Point = [x, y, z], right: Point = [-x, y, -z]
+      if (i) links.push(bond(parts.at(-2)!.at, left, 'blue'), bond(parts.at(-1)!.at, right, 'purple'))
+      parts.push(atom(left, .38, 'blue', i === 9 ? 'Backbone' : ''), atom(right, .38, 'purple'))
+      const pair = ['AT', 'CG', 'GC', 'AT', 'TA', 'GC', 'CG', 'TA', 'AT', 'GC'][i]
+      const bases: Record<string, Color> = { A: 'green', T: 'red', C: 'orange', G: 'yellow' }
+      links.push(bond(left, [0, y, 0], bases[pair[0]]), bond(right, [0, y, 0], bases[pair[1]]))
+    }
+    return { text: 'DNA twists into a double helix. Each rung is a pair of bases. A pairs with T, and C pairs with G.',
+      model3d: { title: 'DNA double helix', parts, links } }
+  }

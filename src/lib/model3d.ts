@@ -1,4 +1,5 @@
 import { mathExpr } from './mathExpr'
+import { expandTemplate, templateRequest } from './templates3d'
 
 export const colors3d = {
   blue: '#1d3fe0', black: '#1e1e1e', red: '#e03131', green: '#2f9e44', orange: '#f08c00',
@@ -87,7 +88,19 @@ function cleanPlots(input: Partial<Model3d>) {
 
 /** Size is [radius], [width,height,depth], [radius,height] or [ring radius,tube radius]. */
 export function cleanModel3d(raw: unknown): Model3d | undefined {
+  return templateModel(raw)?.model3d ?? rawModel(raw)
+}
+
+/** A ready-made template the AI only filled in. Undefined when it is not a template or the request was refused. */
+export function templateModel(raw: unknown) {
+  if (!raw || typeof raw !== 'object' || !('template' in raw)) return
+  const out = expandTemplate(raw)
+  if (!('error' in out)) return out
+}
+
+function rawModel(raw: unknown): Model3d | undefined {
   try {
+    if (raw && typeof raw === 'object' && 'template' in raw) return
     const input = raw as Partial<Model3d> | null
     if (!input || typeof input !== 'object') return
     const plots = cleanPlots(input)
@@ -119,23 +132,15 @@ export function cleanModel3d(raw: unknown): Model3d | undefined {
   }
 }
 
-function atom(at: Point, radius: number, color: Color, label = ''): Part {
-  return { shape: 'sphere', at, color, label, size: [radius], rotate: [0, 0, 0] }
-}
-function bond(from: Point, to: Point, color: Color = 'grey'): Link {
-  return { from, to, color, radius: .16 }
-}
-
 /** Local teaching examples, only used when a 3D request cannot reach the brain. */
 export function offline3d(question: string): { text: string; model3d: Model3d } | undefined {
   if (!wants3d(question)) return
   const q = question.normalize('NFKC')
-  const origin: Point = [0, 0, 0]
   const formula = question.toLowerCase().replace(/²/g, '^2').replace(/[\s*×]/g, '').replace(/−/g, '-')
   const equation = formula.split('z=')[1]?.replace(/(?:in3d)?[?.!]*$/, '')
   const saddle = equation === undefined ? /\bsaddle\b/i.test(q) : equation === 'x^2-y^2'
   const bowl = equation === undefined ? /\bparaboloid\b/i.test(q) : equation === 'x^2+y^2'
-  const wave = equation === undefined ? /\bwaves?\b/i.test(q) : equation === 'sin(x)cos(y)'
+  const wave = equation === undefined ? /\bwaves?\b/i.test(q) && !/\b(transverse|longitudinal|wavelength|amplitude)\b/i.test(q) : equation === 'sin(x)cos(y)'
   if (saddle || bowl || wave) {
     const z = saddle ? 'x^2 - y^2' : bowl ? 'x^2 + y^2' : 'sin(x) cos(y)'
     const title = saddle ? 'Saddle · z = x² − y²' : bowl ? 'Paraboloid · z = x² + y²' : 'Wave · z = sin(x) cos(y)'
@@ -151,36 +156,7 @@ export function offline3d(question: string): { text: string; model3d: Model3d } 
       model3d: { title: 'Helix · (2 cos t, 2 sin t, t/4)', parts: [], links: [], axes: { range: [-3, 3] },
         curves: [{ x: '2cos(t)', y: '2sin(t)', z: 't/4', t: [-3 * Math.PI, 3 * Math.PI], color: 'blue' }] } }
   }
-  const water = /\b(water|h2o)\b/i.test(q)
-  if (water || /\b(methane|ch4)\b/i.test(q)) {
-    const half = 104.5 * Math.PI / 360
-    const x = 3.6 * Math.sin(half), y = 3.6 * Math.cos(half)
-    // Alternate corners of a cube give the four vertices of a regular tetrahedron.
-    const tips: Point[] = water ? [[-x, y, 0], [x, y, 0]] : [[2, 2, 2], [-2, -2, 2], [-2, 2, -2], [2, -2, -2]]
-    return {
-      text: water ? 'Water (H₂O) is bent. The two O-H bonds meet at about 104.5°.'
-        : 'Methane (CH₄) is tetrahedral. Its four C-H bonds point towards the corners of a tetrahedron, about 109.5° apart.',
-      model3d: {
-        title: water ? 'Water · H₂O' : 'Methane · CH₄',
-        parts: [water ? atom(origin, 1.36, 'red', 'Oxygen') : atom(origin, 1.36, 'black', 'Carbon'),
-          ...tips.map(p => atom(p, .86, 'white', 'Hydrogen'))],
-        links: tips.map(p => bond(origin, p)),
-      },
-    }
-  }
-  if (/\b(dna|double helix)\b/i.test(q)) {
-    const parts: Part[] = [], links: Link[] = []
-    for (let i = 0; i < 10; i++) {
-      const a = i * Math.PI / 5
-      const x = 2.35 * Math.cos(a), z = -2.35 * Math.sin(a), y = (i - 4.5) * 1.25
-      const left: Point = [x, y, z], right: Point = [-x, y, -z]
-      if (i) links.push(bond(parts.at(-2)!.at, left, 'blue'), bond(parts.at(-1)!.at, right, 'purple'))
-      parts.push(atom(left, .38, 'blue', i === 9 ? 'Backbone' : ''), atom(right, .38, 'purple'))
-      const pair = ['AT', 'CG', 'GC', 'AT', 'TA', 'GC', 'CG', 'TA', 'AT', 'GC'][i]
-      const bases: Record<string, Color> = { A: 'green', T: 'red', C: 'orange', G: 'yellow' }
-      links.push(bond(left, [0, y, 0], bases[pair[0]]), bond(right, [0, y, 0], bases[pair[1]]))
-    }
-    return { text: 'DNA twists into a double helix. Each rung is a pair of bases. A pairs with T, and C pairs with G.',
-      model3d: { title: 'DNA double helix', parts, links } }
-  }
+  const request = templateRequest(q)
+  const built = request && expandTemplate(request)
+  if (built && !('error' in built)) return built
 }
