@@ -78,4 +78,4 @@ Checks: `npx tsc -b` and `npx vitest run`.
 
 ## Credits
 
-Excalidraw (MIT) for the board, BlockNote (MPL 2.0) for notes pages, React, Vite, PDF.js, KaTeX, math.js and chrono-node. Fonts: Space Grotesk, Caveat, Nunito and Excalifont (SIL Open Font License). The student in the app is sample data.
+Excalidraw (MIT) for the board, BlockNote (MPL 2.0) for notes pages, React, Vite, PDF.js, KaTeX, math.js and chrono-node. Fonts: Space Grotesk, Caveat, Nunito and Excalifont (SIL Open Font License). three.js (MIT) for 3D. Sounds: Kenney Interface Sounds (CC0) and "Writing Scribbles" by Wandering Door Games (CC BY-SA 4.0, OpenGameArt) for the pencil. The student in the app is sample data.

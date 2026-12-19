@@ -1,0 +1,3 @@
+pencil-1.mp3 to pencil-4.mp3: "Writing Scribbles" by Wandering Door Games (https://wanderingdoorgames.obviousgain.ca/),
+from https://opengameart.org/content/writing-scribbles, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+Changes: trimmed fades, high-pass filtered, loudness normalised, converted to mono MP3. These four files are shared under the same licence.

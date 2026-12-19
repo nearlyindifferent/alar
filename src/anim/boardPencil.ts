@@ -1,6 +1,7 @@
 import { liquidArm, smooth } from './Gooey'
 import { radius, restReach } from './liquidGeometry'
-import { move } from './startMotion'
+import { move, still } from './startMotion'
+import { scribble } from '../lib/sound'
 import { mergeDuration } from './thought'
 
 export type PencilOrigin = {
@@ -117,6 +118,7 @@ export function pencilHand(origin: PencilOrigin, writing: number) {
 
   const strokes: Stroke[] = []
   let index = 0
+  let heard = -1 // the last stroke that made its pencil sound
   function lift(next: DOMPoint, span: number) {
     const prev = strokes.at(-1)?.at(1)
     if (!prev) return 0
@@ -138,6 +140,7 @@ export function pencilHand(origin: PencilOrigin, writing: number) {
     const elapsed = t - stroke.delay
     const p = stroke.animation.effect!.getComputedTiming().progress ?? (elapsed < 0 ? 0 : 1)
     const point = stroke.at(p)
+    if (index !== heard && elapsed >= stroke.lift && p < 1 && !still()) { heard = index; scribble() }
     let lift = 0
     if (elapsed < stroke.lift && index) {
       const u = smooth(elapsed / stroke.lift)

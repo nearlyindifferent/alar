@@ -1252,6 +1252,8 @@ function MoreOptions() {
           <li>BlockNote (MPL 2.0) for notes pages.</li>
           <li>React and React DOM (MIT), Vite (MIT), PDF.js (Apache 2.0) to read PDFs, KaTeX (MIT) for maths, math.js (Apache 2.0) to check sums, chrono-node (MIT) to read dates.</li>
           <li>Space Grotesk and Caveat fonts from Google Fonts (SIL Open Font License).</li>
+          <li>three.js (MIT) for 3D models and graphs.</li>
+          <li>Sounds: Interface Sounds by Kenney (CC0); pencil sounds from "Writing Scribbles" by Wandering Door Games (CC BY-SA 4.0, OpenGameArt).</li>
         </ul>
       </details>
     </section>
