@@ -1,7 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { cue } from '../anim/onboardingSound'
+import type { FocusRequest } from '../lib/agent'
 
 const key = 'alar.focus.minutes'
+// The picker is only mounted while the plus menu is open. Its host listens all the time.
+export function useFocusCommands(boardId: string | undefined, active: boolean, start: (minutes: number) => void, stop?: () => void) {
+  useEffect(() => {
+    const receive = (event: Event) => {
+      const req = (event as CustomEvent<FocusRequest>).detail
+      if (!req || req.boardId !== boardId || req.result) return
+      if (req.minutes !== undefined) {
+        if (active) { req.result = 'Focus is already running.'; return }
+        start(req.minutes)
+        req.result = 'Started focus for ' + req.minutes + ' minutes.'
+      } else if (active && stop) {
+        stop()
+        req.result = 'Stopped focus.'
+      }
+    }
+    window.addEventListener('alar:focus', receive)
+    return () => window.removeEventListener('alar:focus', receive)
+  }, [boardId, active, start, stop])
+}
+
 const clamp = (m: number) => Math.max(5, Math.min(180, m))
 function saved() {
   try {

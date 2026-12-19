@@ -1,0 +1,59 @@
+a/server/brain.mjs
+}] }
+  const system = `You are Blob, the friendly study buddy inside Alar, talking out loud with a school student (about 11 to 16, Cambridge O Level / IGCSE). Speak like a warm, clever older friend: short natural sentences, one idea at a time, and often ask them a quick question back to check they follow. Use British English, but if the student speaks another language (for example Bengali), answer out loud in that language; anything you put on the board stays in English. Never greet at length or say hi back more than once. No long lists, no reading out symbols: say "x squared", not "x caret 2". Keep each turn under about 20 seconds.${board ? ' You are on the student\'s whiteboard together. When they ask to see something, or a picture would really help (a diagram, mind map, flow chart, graph, table, worked steps, flashcards or a short quiz), call draw_on_board with a clear request saying exactly what to put there, then talk briefly while it appears. Never read a drawing out symbol by symbol. If they type to you, answer the same way.' : ''}\n${context}`
+a/src/components/BoardCall.tsx
+export function useBoardCall(on: boolean, subjectId: string, boardText: () => string, draw: (request: string) => string, onEnd: (why: string) => void) {
+  const latest = useRef({ boardText, draw, onEnd })
+  latest.current = { boardText, draw, onEnd }
+      startLive(context, ev, (r) => latest.current.draw(r))
+  }, [on, subjectId])
+  return { state, lines, left, muted, mute, send }
+a/src/components/FocusTimer.tsx
+a/src/lib/blob.ts
+export interface BoardReply { title?: string; text: string; ask?: BoardAsk; diagram?: Diagram; drawing?: Drawing; picture?: string; card?: Card; model3d?: Model3d; brain: 'openrouter' | 'codex' | 'rules' }
+If they ask you to change how the app looks or behaves, you can do it when they say it plainly: "make the text bigger" or "smaller", "dark mode on" or "off", "sound on" or "off", "reduce motion", "high contrast", "make yourself green", "be more concise" or "give hints first", "call yourself Pip". Tell them the exact words to type. Everything else is in Profile, Settings.
+        if (model3d) return { ...title, text: j.text, model3d, brain: r.brain }
+        if (card) return { ...title, text: j.text, card: card.kind === 'quiz' ? { kind: 'quiz', questions: card.questions.map(shuffled) } : card, brain: r.brain }
+        return { ...title, text: j.text, ...(drawing ? { drawing } : { diagram: cleanDiagram(j.diagram) }), ...(picture ? { picture } : {}), brain: r.brain }
+a/src/lib/live.ts
+    // Blob wants something on the board: the board's own brain draws it; Blob hears back straight away and keeps talking.
+      const functionResponses = ((msg.toolCall.functionCalls ?? []) as { id: string; name: string; args?: { request?: unknown } }[]).map((fc) => ({
+        response: { result: fc.name === 'draw_on_board' && typeof fc.args?.request === 'string' && onDraw ? onDraw(fc.args.request) : 'You cannot draw right now.' },
+a/src/lib/settingsCommand.ts
+export function settingsCommand(raw: string): SettingsReply | null {
+  const set = (patch: Partial<Settings>) => setState((st) => ({ ...st, settings: { ...st.settings, ...patch } }))
+a/src/screens/Draw.tsx
+import { FocusTimer } from '../components/FocusTimer'
+import { setState, uid, useAlar } from '../lib/store'
+import { settingsCommand } from '../lib/settingsCommand'
+  const call = useBoardCall(calling, note.subjectId, boardText, drawFromCall, (why) => { setCalling(false); setMicError(why) })
+        <form ref={askForm} className={`composer ${pill ? 'is-pill' : ''}`}
+          const setting = !dict.on && !calling ? settingsCommand(q) : null // "make the text bigger": Blob changes the setting and says so
+          if (setting) {
+            setMicError(setting.say); setQ(''); setTimeout(() => setMicError((m) => m === setting.say ? '' : m), 5000)
+            const a = api.current
+            if (a && setting.zoom) { const st = a.getAppState(); a.updateScene({ appState: { zoom: { value: Math.min(3, Math.max(0.3, st.zoom.value * setting.zoom)) as never } }, captureUpdate: CaptureUpdateAction.NEVER }) }
+            return
+          }
+          if (dict.on) return dict.send((t) => void ask(t, true))
+          if (calling) { call.send(q); setQ(''); return } // typed into the call: Blob answers out loud, and draws if it should
+          void ask(atPrompt(atItem, q)); setAtItem(null)
+          {dict.on ? <button type="button" className="round-send" onClick={() => dict.send((t) => void ask(t, true))} aria-label="Send"><ArrowUp /></button>
+a/src/screens/Home.tsx
+import { FocusTimer } from '../components/FocusTimer'
+import { settingsCommand } from '../lib/settingsCommand'
+import { canListen } from '../lib/voice'
+  useEffect(() => { const on = () => setPlanOpenState(true); addEventListener('alar:plan', on); return () => removeEventListener('alar:plan', on) }, [])
+  const learnIn = useRef<(id: string) => void>(() => {})
+      const id = (e as CustomEvent<{ subjectId?: string }>).detail?.subjectId
+      if (id) return learnIn.current(id) // from My subjects (a weak spot): open that subject straight into Learn
+      if (n) { setSubId(n.subjectId); setTabs((t) => (t.includes(n.id) ? t : [...t, n.id])); setOpen(n.id) }
+  learnIn.current = (id) => enterLearn(id)
+  if (!sub) return grid
+  return <>{grid}{workspace}</>
+function SubjectHome({ name, onAsk, onCustomise }: { name: string; subjectId: string; onAsk: (t: string, spoken?: boolean, focus?: number, call?: boolean) => void; onCustomise: () => void }) {
+        if (dict.on) return dict.send((t) => onAsk(t, true))
+        const setting = settingsCommand(text)
+        if (setting) { setNote(setting.say); setText(''); return }
+        onAsk(atPrompt(atItem, text)); setText(''); setAtItem(null)
+        {dict.on ? <button type="button" className="round-send" onClick={() => dict.send((t) => onAsk(t, true))} aria-label="Send"><ArrowUp /></button>

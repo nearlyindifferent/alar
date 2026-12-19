@@ -13,12 +13,14 @@ const COLOURS: Record<string, ThemeName> = {
 const ON = /\b(on|enable|start|use|switch to|go)\b/
 const OFF = /\b(off|disable|stop|no more|without|turn off|less)\b/
 
-export function settingsCommand(raw: string): SettingsReply | null {
+export function settingsCommand(raw: string, preview = false): SettingsReply | null {
   const t = raw.trim().toLowerCase().replace(/[.!]+$/, '')
   if (!t || t.length > 80) return null
   if (t.includes('?') && !/^(can|could|would|will) you\b/.test(t)) return null
   const s = getState().settings
-  const set = (patch: Partial<Settings>) => setState((st) => ({ ...st, settings: { ...st.settings, ...patch } }))
+  const set = (patch: Partial<Settings>) => {
+    if (!preview) setState((st) => ({ ...st, settings: { ...st.settings, ...patch } }))
+  }
   const a11y = (patch: NonNullable<Settings['a11y']>) => set({ a11y: { ...s.a11y, ...patch } })
   const name = s.blobName || 'Blob'
 

@@ -1,5 +1,5 @@
 import { AskInput } from '../components/AskInput'
-import { FocusTimer } from '../components/FocusTimer'
+import { FocusTimer, useFocusCommands } from '../components/FocusTimer'
 import { useCallMotion } from '../anim/callMotion'
 import { move, still } from '../anim/startMotion'
 import { useAskPopup } from '../anim/askPopup'
@@ -21,7 +21,7 @@ import { currentQuiz, markElements, markingRequest, quizButtons, quizElements, q
 import '../anim/board.css'
 import { askBoard, askPage, makePicture, type Card, type Diagram } from '../lib/blob'
 import { drawingSkeleton, flowLevels, INKS, type Drawing } from '../lib/sketch'
-import { setState, uid, useAlar } from '../lib/store'
+import { getState, setState, uid, useAlar } from '../lib/store'
 import { addPage, updateNote } from '../lib/subjects'
 import { jpeg, mdBlocks, pageText, sendToPage } from '../lib/page'
 import { proposeCalendar, proposeChapters, wantsCalendar, wantsChapters } from '../lib/organise'
@@ -34,7 +34,7 @@ import { useDictation, Waveform } from '../components/Dictation'
 import { ArrowUp } from '../components/icons'
 import { useBoardCall } from '../components/BoardCall'
 import { pitchCommand } from '../lib/live'
-import { settingsCommand } from '../lib/settingsCommand'
+import { agentCommand, runTool, type AgentContext } from '../lib/agent'
 import { BlobSettings } from './BlobSettings'
 import { openedFrom } from '../anim/blobMotion'
 import { AtMenu, AtToken, applyAt, atPrompt, openLearnTab, useCloseOnOutside, type AtItem } from '../components/AtMenu'
@@ -351,6 +351,15 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     }
   }
 
+  const agent: AgentContext = {
+    subjectId: note.subjectId, boardId: note.id,
+    zoom: factor => {
+      const a = api.current
+      if (!a) return
+      const value = Math.min(3, Math.max(0.3, a.getAppState().zoom.value * factor))
+      a.updateScene({ appState: { zoom: { value: value as never } }, captureUpdate: CaptureUpdateAction.NEVER })
+    },
+  }
   const ask = async (question: string, spoken = false, said?: string | null) => {
     const a = api.current
     if (!a || !question.trim() || running.current) return
@@ -380,6 +389,12 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
       const reply = proposal
         ? { text: plan ? 'Here is my plan. Approve it on the board if it looks right.' : proposal as string, brain: 'openrouter' as const }
         : await askBoard(question.trim(), board, note.subjectId, note.chapter, sel.length || ABOUT_MINE.test(question) ? await pngOf(sel.length ? sel : all.some((e) => !e.locked) ? all.filter((e) => !e.locked) : all) : undefined, !!note.autoTitle)
+      // A Live drawing is already a tool result. Never run actions from it or from a board we left.
+      if (!motion.layer.current) return
+      if (said === undefined && reply.actions?.length) {
+        const ctx = { ...agent, endCall: callingRef.current ? call.end : undefined }
+        reply.text = reply.actions.map(action => runTool(action.name, action.args, ctx)).join(' ')
+      }
       if (reply.ask) setClarify({ ...reply.ask, original: question.trim() })
       if (note.autoTitle && (reply.title || plan)) nameBoard(motion.home.current, note.id, () =>
         updateNote(note.id, { title: reply.title ?? (plan?.what === 'calendar' ? 'Calendar plan' : plan?.what === 'plan' ? `Plan: ${plan.study.goal}` : 'Sorting my notes'), autoTitle: undefined }))
@@ -436,7 +451,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
     void ask(request, false, said)
     return 'Drawing it on the board now; it appears in a few seconds. Talk them through it briefly.'
   }
-  const call = useBoardCall(calling, note.subjectId, boardText, drawFromCall, (why) => { setCalling(false); setMicError(why) })
+  const call = useBoardCall(calling, agent, boardText, drawFromCall, (why) => { setCalling(false); setMicError(why) })
   useEffect(() => { const last = call.lines.at(-1); if (last?.who === 'you') lastSaid.current = last.text }, [call.lines])
   useLayoutEffect(() => {
     if (!calling) return
@@ -575,7 +590,19 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
   useEffect(() => () => { if (focusRef.current) stopFocus(false) }, []) // leaving the board ends focus and keeps the minutes
   useLayoutEffect(() => { if (firstFocus) { setFocus({ planned: firstFocus, studied: 0, away: 0 }); if (!firstAsk) onFirstAskDone?.() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!focusNote) return; const t = setTimeout(() => setFocusNote(''), 6000); return () => clearTimeout(t) }, [focusNote])
+  useFocusCommands(note.id, !!focus, planned => {
+    setPicking(false); setFocus({ planned, studied: 0, away: 0 })
+  }, () => stopFocus(false))
   const left = focus ? Math.max(0, Math.ceil(focus.planned * 60 - focus.studied)) : 0
+  const submit = (input: string, spoken = false) => {
+    const action = !atItem && agentCommand(input)
+    if (action) {
+      setQ(''); setMicError(''); setClarify(null)
+      const result = runTool(action.name, action.args, { ...agent, endCall: calling ? call.end : undefined })
+      if (spoken || calling || getState().settings.voice) say(result, () => {}, () => {}, 'local')
+    } else if (calling) { call.send(input); setQ('') }
+    else { void ask(atPrompt(atItem, input), spoken); setAtItem(null) }
+  }
   const showStart = empty && !busy && !focus && !arriving
 
   // Notes pages from the board: the whole board as notes (+ menu), or what is selected sent to the newest notes page.
@@ -825,7 +852,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
             {locks.length > 0 && <button className="chip" onClick={() => void markQuiz()}>Mark my quiz</button>}
           </div>
         )}
-        <form ref={askForm} className={`composer ${pill ? 'is-pill' : ''}`}
+        <form ref={askForm} data-ask-board={note.id} className={`composer ${pill ? 'is-pill' : ''}`}
           onPointerDownCapture={(e) => {
             if (!e.currentTarget.classList.contains('is-pill') || (e.target as Element).closest('.board-mic, .voice-call')) return
             e.preventDefault(); setBarOpen(true)
@@ -836,16 +863,8 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
           e.preventDefault()
           const pitch = pitchCommand(q)
           if (pitch) { setMicError(pitch); setQ(''); return }
-          const setting = !dict.on && !calling ? settingsCommand(q) : null // "make the text bigger": Blob changes the setting and says so
-          if (setting) {
-            setMicError(setting.say); setQ(''); setTimeout(() => setMicError((m) => m === setting.say ? '' : m), 5000)
-            const a = api.current
-            if (a && setting.zoom) { const st = a.getAppState(); a.updateScene({ appState: { zoom: { value: Math.min(3, Math.max(0.3, st.zoom.value * setting.zoom)) as never } }, captureUpdate: CaptureUpdateAction.NEVER }) }
-            return
-          }
-          if (dict.on) return dict.send((t) => void ask(t, true))
-          if (calling) { call.send(q); setQ(''); return } // typed into the call: Blob answers out loud, and draws if it should
-          void ask(atPrompt(atItem, q)); setAtItem(null)
+          if (dict.on) return dict.send((t) => submit(t, true))
+          submit(q)
         }}>
           <span className="focus-pick plus-pick">
             <button type="button" className={`board-voice ${dict.on ? 'dict-cancel' : picking ? 'on' : ''}`}
@@ -883,7 +902,7 @@ export default function Draw({ note, subjectName, firstAsk, firstSpoken, firstFo
               {I(call.muted ? 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3M3 3l18 18' : 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3')}
             </button>
           </>}
-          {dict.on ? <button type="button" className="round-send" onClick={() => dict.send((t) => void ask(t, true))} aria-label="Send"><ArrowUp /></button>
+          {dict.on ? <button type="button" className="round-send" onClick={() => dict.send((t) => submit(t, true))} aria-label="Send"><ArrowUp /></button>
             : calling && q.trim() ? <button className="round-send" aria-label="Send to the call"><ArrowUp /></button>
             : calling ? <button type="button" className="round-send call-end" onClick={() => setCalling(false)} aria-label="End the call" title="End the call">{I('M6 6l12 12M18 6L6 18')}</button>
             : q.trim() || atItem || busy
