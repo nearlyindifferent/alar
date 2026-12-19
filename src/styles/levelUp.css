@@ -52,7 +52,8 @@
 .lvl:not([data-kind='big']) .lvl-rings { display: none; }
 .lvl-title {
   margin: 0;
-  font-family: Excalifont, var(--hand), var(--font);
+  font-family: var(--font);
+  font-weight: 700;
   font-size: 30px;
   line-height: 1;
 }
