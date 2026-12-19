@@ -31,6 +31,12 @@ New: voice mode emotions and play (src/anim/callExpressions.ts, callPlay.ts, blo
 Codex hit its usage limit at 15:20 (back about 19:39). A second Claude account session can take worktree jobs via SendMessage.
 PC clock says BST: that is Bangladesh time (UTC+6); deadline is 23:59 on this clock.
 
+## State on 19 Dec (evening, 20:50)
+All on master and pushed. Checks: tsc clean, 386 tests pass.
+New: ask bar shows a Tab key chip beside the suggestion (tips and questions can't be taken); 3D cards are grouped with their answer and have a lock button (locked turns in place, unlocked moves with the answer by its top bar); make_notes tool so "make a note of everything we discussed" makes a notes page from the board (typed, board AI and voice call); board answers never show [1] citations; T2 templates (heart, leaf, neuron, eye, states of matter and more).
+Astra's template audit (A44) runs in ../alar-A44; merge only if small and tests pass, then remove the worktree, branch and node_modules/.alar-A44.vite.config.mjs.
+Submission checklist: Desktop/ARIS submission/CHECKLIST.md.
+
 ## Still to do (in this order)
 1. Ask Areeb: deploy to Vercel (live site is still on 6afd1ba), then check it loads and /api/live without the pitch code returns 403.
 2. Ask Areeb: make the GitHub repo public (needed for the form).
